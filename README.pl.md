@@ -4,15 +4,33 @@
 
 Twoje sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Od razu widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę.
 
+**Kierunek: od oglądania do pracy.** Jest już [grywalny proof of concept](#od-oglądania-do-pracy), w którym wysyłasz prompty do Claude Code prosto z osady.
+
 [![Siedmiu bohaterów przy ognisku, w środku demon i archanioł](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/pl.html)
 
-**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Podłączenie Claude Code](#podłączenie-claude-code)
+**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Podłączenie Claude Code](#podłączenie-claude-code) · [Gra](#od-oglądania-do-pracy)
 
 Klimat to ukłon w stronę Heroes of Might and Magic III i Disciples II. Wszystkie modele są rysowane proceduralnie w Three.js, więc nie trzeba niczego pobierać. Całość działa lokalnie.
 
 ![Demo: bohaterowie wychodzą z portalu, pracują, wzywają subagentów i proszą o zgodę](docs/media/demo.gif)
 
 Fragmenty wbudowanego demo. [Cały film, 72 sekundy](https://lukaslewandowski.github.io/agentholm/pl.html#film).
+
+## Od oglądania do pracy
+
+Agentholm zaczął jako podgląd i podgląd zostaje. Następny krok to gra, w której pracujesz zamiast w terminalu: chodzisz po tej samej osadzie, zlecasz zadania Claude'owi i subagentom, czytasz ich raporty jako zwoje i odpowiadasz na prośby o zgodę.
+
+![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
+
+To proof of concept w folderze [`game/`](game/README.md): osobny proces z własnymi zależnościami, więc podgląd zostaje lekki i nadal tylko patrzy.
+
+```bash
+npm install && npm install --prefix game && npm run build --prefix game
+npm run demo --prefix game         # udawany agent, nie zużywa tokenów
+node game/server.ts ~/moj-projekt  # prawdziwy Claude Code w Twoim projekcie
+```
+
+[Dokąd zmierza projekt](docs/direction.pl.md), także dlaczego na razie zostaje w przeglądarce, a nie w Tauri czy Bevy.
 
 ## Narzędzie wybiera miejsce
 
@@ -100,6 +118,7 @@ Otwórz **http://localhost:4041** i kliknij **Symuluj ruch**.
 | `npm run build` | sprawdza typy i buduje frontend do `dist/` |
 | `npm start` | jeden proces na porcie 4040: serwer i zbudowany frontend |
 | `npm run hooks` | zapisuje `claude-settings.local.json` z hookami dla Twojego komputera |
+| `npm run lint` | oxlint dla podglądu i gry |
 | `npm test` | testy logiki, serwera, hooków, stworów i ruchu |
 | `npm run test:e2e` | zbudowana aplikacja w prawdziwej przeglądarce (wymaga Google Chrome) |
 
@@ -143,17 +162,11 @@ Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sze
 
 `hooks/send-event.sh` nie przeszkadza Claude Code: czeka najwyżej sekundę, niczego nie wypisuje i zawsze kończy się kodem 0, także przy wyłączonym serwerze. Po przeniesieniu projektu uruchom `npm run hooks` jeszcze raz.
 
-## Gra (proof of concept)
-
-Agentholm tylko podgląda. Gra w folderze [`game/`](game/README.md) pozwala pracować: chodzisz po tej samej osadzie, wysyłasz prompty do Claude Code, czytasz raporty subagentów jako zwoje i odpowiadasz na prośby o zgodę. To osobny proces z własnymi zależnościami, więc podgląd zostaje tak lekki i bierny jak dotąd.
-
-![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
-
 ## Dobrze wiedzieć
 
 - **Bardzo długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w osadzie są jeszcze jego subagenci. Próg to `callTimeoutMs` w `server/registry.ts`.
 - **Wykrzyknik znika z opóźnieniem.** Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.
-- **Dane zostają u Ciebie.** Serwer słucha tylko na `127.0.0.1` i odrzuca żądania z obcych stron. Trzyma w pamięci nazwę narzędzia i krótki opis (nazwa pliku, opis polecenia albo samo polecenie, gdy prosi o zgodę), bez treści plików i promptów.
+- **Dane zostają u Ciebie.** Serwer podglądu słucha tylko na `127.0.0.1` i odrzuca żądania z obcych stron. Trzyma w pamięci nazwę narzędzia i krótki opis (nazwa pliku, opis polecenia albo samo polecenie, gdy prosi o zgodę), bez treści plików i promptów.
 - **Zajęty port 4040?** Często używa go ngrok. Ustaw `AGENTHOLM_PORT=4050` dla serwera, a dla hooków `AGENTHOLM_URL=http://localhost:4050`.
 
 ## Własne modele .glb
@@ -174,7 +187,9 @@ src/world/models.ts     podmiana na .glb
 src/world/figure.ts     zachowanie postaci: marsz, praca, odejście
 src/hud.ts              panel z listą i kroniką
 hooks/send-event.sh     hook Claude Code
+game/                   gra: praca z Claude Code prosto z osady
 docs/                   strona z prezentacją
+docs/direction.pl.md    dokąd zmierza projekt i dlaczego
 ```
 
 ## Licencja

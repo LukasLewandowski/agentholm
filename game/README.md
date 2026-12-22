@@ -17,7 +17,7 @@ npm run demo --prefix game     # a scripted agent: runs nothing, uses no tokens
 node game/server.ts ~/my-project
 ```
 
-The server prints a link and, on macOS, opens it. Options: `--resume <session id>` (also for sessions started in the terminal), `--model`, `--port` (4050 by default), `--no-open`.
+The server prints a link and, on macOS, opens it. Options: `--resume <session id>` (also for sessions started in the terminal), `--model`, `--port` (4060 by default), `--no-open`.
 
 ## Play
 
@@ -42,7 +42,7 @@ Whoever can write to this server can run commands on your computer. So it listen
 
 ## Not there yet
 
-One project and one main conversation at a time. No image pasting, no `@file` completion, no list of slash commands (typing one, such as `/compact`, works).
+One project and one main conversation at a time. No image pasting, no `@file` completion, no list of slash commands (typing one, such as `/compact`, works). See [where the project is going](../docs/direction.md).
 
 ## How it fits together
 

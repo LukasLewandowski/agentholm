@@ -4,15 +4,33 @@
 
 Your Claude Code sessions and subagents, live, as creatures in a dark-fantasy 3D settlement. See at a glance who is reading, who is writing code, who is running commands, and who is waiting for your approval.
 
+**The direction: from watching to working.** A [playable proof of concept](#from-watching-to-working) already lets you prompt Claude Code from inside the settlement.
+
 [![Seven heroes around a campfire, a demon and an archangel in the middle](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/)
 
-**[See the full preview with video](https://lukaslewandowski.github.io/agentholm/)** · [Quick start](#quick-start) · [Connect Claude Code](#connect-claude-code)
+**[See the full preview with video](https://lukaslewandowski.github.io/agentholm/)** · [Quick start](#quick-start) · [Connect Claude Code](#connect-claude-code) · [The game](#from-watching-to-working)
 
 The look is inspired by Heroes of Might and Magic III and Disciples II. Every model is drawn procedurally in Three.js, so there are no assets to download. Everything runs on your machine.
 
 ![Demo: heroes leave the portal, work, summon subagents and ask for approval](docs/media/demo.gif)
 
 Clips from the built-in demo. [Watch the whole 72-second video](https://lukaslewandowski.github.io/agentholm/#film).
+
+## From watching to working
+
+Agentholm began as a viewer, and the viewer stays. The next step is a game you can work from instead of a terminal: you walk around the same settlement, give tasks to Claude and your subagents, read their reports as scrolls and answer permission requests.
+
+![A subagent's report open as a scroll while Claude asks to edit a file](docs/media/game.jpg)
+
+It is a proof of concept in [`game/`](game/README.md): a separate process with its own dependencies, so the viewer stays light and still only watches.
+
+```bash
+npm install && npm install --prefix game && npm run build --prefix game
+npm run demo --prefix game        # a scripted agent, uses no tokens
+node game/server.ts ~/my-project  # real Claude Code in your project
+```
+
+[Where the project is going](docs/direction.md), including why it stays in the browser for now and does not move to Tauri or Bevy yet.
 
 ## The tool picks the place
 
@@ -100,6 +118,7 @@ Open **http://localhost:4041** and click **Symuluj ruch** (simulate activity). T
 | `npm run build` | type check and frontend build into `dist/` |
 | `npm start` | one process on port 4040: server plus the built frontend |
 | `npm run hooks` | writes `claude-settings.local.json` with hooks for your machine |
+| `npm run lint` | oxlint for the viewer and the game |
 | `npm test` | logic, server, hook, creature and movement tests |
 | `npm run test:e2e` | the built app in a real browser (needs Google Chrome) |
 
@@ -143,17 +162,11 @@ The default is the full set. `npm run hooks -- --basic` writes only the six basi
 
 `hooks/send-event.sh` stays out of the way: it waits one second at most, prints nothing and always exits with 0, even when the server is down. If you move the project, run `npm run hooks` again.
 
-## The game (proof of concept)
-
-Agentholm only watches. The game in [`game/`](game/README.md) lets you work: you walk around the same settlement, send prompts to Claude Code, read subagent reports as scrolls and answer permission requests. It is a separate process with its own dependencies, so the viewer stays as light and as passive as before.
-
-![A subagent's report open as a scroll while Claude asks to edit a file](docs/media/game.jpg)
-
 ## Good to know
 
 - **Very long commands look like rest.** Hooks are silent while a tool is running, so after 10 minutes the agent goes back to the fire, unless its subagents are still around. The threshold is `callTimeoutMs` in `server/registry.ts`.
 - **The exclamation mark lingers.** Claude Code does not report the approval itself, so the mark goes out when the approved tool finishes. An unanswered request waits for 12 hours.
-- **Your data stays local.** The server listens on `127.0.0.1` only and rejects requests from other sites. It keeps the tool name and a short description in memory (file name, command description, or the command itself when it needs approval), never file contents or prompts.
+- **Your data stays local.** The viewer's server listens on `127.0.0.1` only and rejects requests from other sites. It keeps the tool name and a short description in memory (file name, command description, or the command itself when it needs approval), never file contents or prompts.
 - **Port 4040 is taken?** ngrok often uses it. Set `AGENTHOLM_PORT=4050` for the server and `AGENTHOLM_URL=http://localhost:4050` for the hooks.
 
 ## Your own .glb models
@@ -174,7 +187,9 @@ src/world/models.ts     swapping in .glb models
 src/world/figure.ts     movement: walking, working, leaving
 src/hud.ts              panel with the roster and the log
 hooks/send-event.sh     Claude Code hook
+game/                   the game: work with Claude Code from the settlement
 docs/                   the preview page
+docs/direction.md       where the project is going and why
 ```
 
 ## License
