@@ -2,15 +2,22 @@
 
 [English version](direction.md)
 
-Agentholm zaczął jako coś do oglądania: sesje Claude Code jako stwory w osadzie. Teraz kierunek to **miejsce do pracy**. Zamiast przełączać karty terminala, żeby przeczytać, co napisał każdy agent, chodzisz po jednej osadzie i tam zlecasz zadania, czytasz raporty i odpowiadasz na prośby.
+Agentholm to **jedna osada i dwa tryby**. Wybierasz na ekranie startowym:
 
-| | Podgląd (główny folder repo) | Gra ([`game/`](../game/README.md)) |
+| | Oglądaj | Graj ([`game/`](../game/README.md)) |
 |---|---|---|
-| Co robi | pokazuje sesje uruchomione gdziekolwiek | sama uruchamia Claude Code |
+| Po co | widzieć od razu, co robią agenci | pracować w osadzie zamiast w terminalu |
+| Co robi | pokazuje sesje uruchomione gdziekolwiek | sam uruchamia Claude Code |
 | Skąd ma dane | hooki, w jedną stronę | Claude Agent SDK, w obie strony |
 | Stan | działa, zostaje bierny i lekki | proof of concept |
 
-Podgląd nie znika. Dzieli scenę z grą i jest bezpiecznym wyborem, gdy chcesz tylko patrzeć.
+Zaczęło się od oglądania i ten tryb zostaje. Projekt rośnie w stronę gry: zamiast przełączać karty terminala, żeby przeczytać, co napisał każdy agent, chodzisz po jednej osadzie i tam zlecasz zadania, czytasz raporty i odpowiadasz na prośby.
+
+## Jeden projekt czy dwa?
+
+**Decyzja (grudzień 2026): jeden projekt, jedna nazwa, dwa tryby.** Oba tryby mają te same budynki, stwory i ruch postaci, więc przy dwóch repo każdą poprawkę trzeba by robić dwa razy. Pod spodem pozostają rozdzielone: oglądanie ma własny serwer, który nie potrafi uruchomić agenta, a zależności gry instalują się tylko na życzenie.
+
+Osobne repo ma sens, jeśli powstanie gra dla ludzi, którzy nie używają Claude Code.
 
 ## Od czego zależy, czy gra zostanie
 
@@ -25,7 +32,7 @@ Od jednego pytania: czy po tygodniu nadal otwierasz ją do prawdziwej pracy? Wyn
 1. Używać POC w prawdziwym projekcie i zapisywać każdy powrót do terminala.
 2. Zmierzyć zużycie pamięci i GPU, a potem rysować mniej klatek, gdy nic się nie dzieje.
 3. Jeśli gra jest używana na co dzień, spróbować aplikacji na komputer w Tauri.
-4. Później: kilka projektów naraz, podpowiedzi `@pliki`, wklejanie obrazów, lista komend.
+4. Później: sesje z terminali jako goście w grze, żeby oba tryby spotkały się w jednej osadzie; kilka projektów w jednej osadzie, podpowiedzi `@pliki`, wklejanie obrazów, lista komend.
 
 ## Przeglądarka, Tauri czy Bevy?
 

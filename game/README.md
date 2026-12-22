@@ -1,6 +1,6 @@
-# Agentholm: the game
+# Agentholm: the Play mode
 
-A proof of concept. Instead of opening Claude Code in a terminal, you open a settlement: you are the knight, Claude is the mage at your side, and the subagents defined in your repository live by the campfire. They do real work in your project.
+A proof of concept of the second gate on the [start screen](../README.md#watch-or-play). Instead of opening Claude Code in a terminal, you open a settlement: you are the knight, Claude is the mage at your side, and the subagents defined in your repository live by the campfire. They do real work in your project.
 
 The interface is in Polish.
 
@@ -11,13 +11,14 @@ You need Node.js 22.18 or newer and a working Claude Code login or `ANTHROPIC_AP
 ```bash
 npm install                    # in the repository root: the scene, three.js, Vite
 npm install --prefix game      # Claude Agent SDK, about 400 MB with its bundled Claude Code
-npm run build --prefix game
+npm run build && npm run build --prefix game
 
-npm run demo --prefix game     # a scripted agent: runs nothing, uses no tokens
-node game/server.ts ~/my-project
+npm start                      # choose Graj (play), then a project or the demo
+npm start -- play ~/my-project # or skip the start screen
+npm run demo --prefix game     # only the demo: runs nothing, uses no tokens
 ```
 
-The server prints a link and, on macOS, opens it. Options: `--resume <session id>` (also for sessions started in the terminal), `--model`, `--port` (4060 by default), `--no-open`.
+Each project you choose on the start screen gets its own game, so two can run in two tabs. `npm start -- play` also takes options: `--resume <session id>` (also for sessions started in the terminal), `--model`, `--port` (4060 by default), `--no-open`.
 
 ## Play
 
@@ -38,7 +39,7 @@ The server prints a link and, on macOS, opens it. Options: `--resume <session id
 
 ## Security
 
-Whoever can write to this server can run commands on your computer. So it listens on `127.0.0.1` only, checks `Host` and `Origin`, and requires a random token that is new on every start. The token is in the link after `#`: do not share it. Agent output is sanitised before it is shown, and images from the network are blocked.
+Whoever can write to this server can run commands on your computer. So it listens on `127.0.0.1` only, checks `Host` and `Origin`, and requires a random token that is new on every start. The token is in the link after `#`: do not share it. The start screen is protected the same way, because it can start the game. Agent output is sanitised before it is shown, and images from the network are blocked.
 
 ## Not there yet
 

@@ -2,17 +2,24 @@
 
 [Polska wersja](direction.pl.md)
 
-Agentholm started as something to look at: your Claude Code sessions as creatures in a settlement. The direction now is **a place to work from**. Instead of switching between terminal tabs to read what each agent wrote, you walk around one settlement, give tasks, read reports and answer requests there.
+Agentholm is **one settlement with two modes**. You choose on the start screen:
 
-| | Viewer (repository root) | Game ([`game/`](../game/README.md)) |
+| | Watch | Play ([`game/`](../game/README.md)) |
 |---|---|---|
+| For | seeing at a glance what your agents do | working from the settlement instead of a terminal |
 | What it does | shows sessions started anywhere | runs Claude Code itself |
 | How it gets data | hooks, one way | Claude Agent SDK, both ways |
 | Status | works, stays passive and light | proof of concept |
 
-The viewer is not going away. It shares the scene with the game and is the safe choice when you only want to watch.
+It started as something to look at, and that mode stays. Play is where the project grows: instead of switching between terminal tabs to read what each agent wrote, you walk around one settlement, give tasks, read reports and answer requests there.
 
-## What decides whether the game stays
+## One project or two?
+
+**Decision (December 2026): one project, one name, two modes.** Both modes share the buildings, the creatures and the way they move, so two repositories would mean fixing everything twice. Under the hood they stay apart: Watch has its own server that cannot start an agent, and the dependencies of Play are installed only on request.
+
+A separate repository makes sense if a game appears for people who do not use Claude Code.
+
+## What decides whether Play stays
 
 One question: after a week, do you still open it for real work? Three rules follow from it.
 
@@ -25,7 +32,7 @@ One question: after a week, do you still open it for real work? Three rules foll
 1. Use the proof of concept on a real project and note every return to the terminal.
 2. Measure memory and GPU use, then draw fewer frames when nothing happens.
 3. If it is used daily, try it as a desktop app in Tauri.
-4. Later: several projects at once, `@file` completion, pasting images, a list of slash commands.
+4. Later: sessions from your terminals as guests in the game, so both modes meet in one settlement; several projects in one settlement, `@file` completion, pasting images, a list of slash commands.
 
 ## Browser, Tauri or Bevy?
 
