@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  // Only rules that point at real mistakes. Style is left to the author.
+  "categories": { "correctness": "error" },
+  "rules": {
+    // Loops here copy a Map on purpose, because they remove its entries along the way.
+    "unicorn/no-useless-spread": "off"
+  },
+  "env": { "browser": true, "node": true, "es2024": true },
+  "ignorePatterns": ["dist", "docs", "public"]
+}
