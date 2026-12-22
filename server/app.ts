@@ -117,7 +117,7 @@ async function readBody(req: IncomingMessage): Promise<string | null> {
   return size > MAX_BODY ? null : Buffer.concat(chunks).toString('utf8');
 }
 
-async function serveStatic(root: string, path: string, res: ServerResponse): Promise<void> {
+export async function serveStatic(root: string, path: string, res: ServerResponse): Promise<void> {
   let decoded: string;
   try {
     decoded = decodeURIComponent(path);
@@ -137,7 +137,7 @@ async function serveStatic(root: string, path: string, res: ServerResponse): Pro
   });
 }
 
-function json(res: ServerResponse, status: number, body: unknown): void {
+export function json(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
 }
