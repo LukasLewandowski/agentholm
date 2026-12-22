@@ -11,14 +11,14 @@ const HELP = `Użycie: node server.ts [folder projektu] [opcje]
 
   --resume <id>   wznów sesję Claude Code, także zaczętą w terminalu
   --model <nazwa> model głównego agenta (domyślnie z Twoich ustawień)
-  --port <numer>  domyślnie 4050
+  --port <numer>  domyślnie 4060
   --no-open       nie otwieraj przeglądarki
   --demo          udawany agent: niczego nie uruchamia i nie zużywa limitu`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    resume: { type: 'string' }, model: { type: 'string' }, port: { type: 'string', default: '4050' },
+    resume: { type: 'string' }, model: { type: 'string' }, port: { type: 'string', default: '4060' },
     'no-open': { type: 'boolean', default: false }, demo: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   },
 });
@@ -52,7 +52,7 @@ if (values.resume && !values.demo) {
 }
 
 app.server.on('error', (error: NodeJS.ErrnoException) => {
-  fail(error.code === 'EADDRINUSE' ? `Port ${values.port} jest zajęty. Podaj inny: --port 4060` : String(error));
+  fail(error.code === 'EADDRINUSE' ? `Port ${values.port} jest zajęty. Podaj inny: --port 4061` : String(error));
 });
 app.server.listen(Number(values.port), '127.0.0.1', () => {
   const url = `http://localhost:${values.port}/#${app.token}`;

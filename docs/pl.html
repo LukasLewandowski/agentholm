@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Agentholm</title>
-<meta name="description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto czeka na Twoją zgodę.">
+<meta name="description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Jest też gra, w której pracujesz prosto z osady.">
 <link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Agentholm">
-<meta property="og:description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto czeka na Twoją zgodę.">
+<meta property="og:description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Jest też gra, w której pracujesz prosto z osady.">
 <meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
 <meta property="og:locale" content="pl_PL">
@@ -60,6 +60,11 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .marks button:hover,.marks button[aria-current=true]{background:var(--blood);border-color:var(--gilt)}
 .marks time{margin-right:7px;color:var(--gilt);font-variant-numeric:tabular-nums}
 
+/* Gra: kierunek projektu */
+.play .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(24px,4vw,56px);align-items:center}
+.play p{margin-top:14px}
+.play img{border:2px solid #83693a;outline:1px solid #000}
+
 /* Miejsca */
 .places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 22px;margin-top:34px}
 .places img{aspect-ratio:4/3;object-fit:cover;background:#000}
@@ -109,7 +114,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .guide h2+.notes{margin-top:26px}
 .guide .second{margin-top:64px}
 
-@media(max-width:1000px){.places{grid-template-columns:repeat(2,minmax(0,1fr))} .alert .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.places{grid-template-columns:repeat(2,minmax(0,1fr))} .alert .in,.play .in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.steps,.notes{grid-template-columns:minmax(0,1fr)}.hero img{height:56vh}.hero .in{margin-top:-110px}}
 @media(max-width:560px){.places{grid-template-columns:minmax(0,1fr)}.heroes,.units{grid-template-columns:repeat(2,minmax(0,1fr))}.heroes figure:nth-child(n){grid-column:auto}.heroes figure:first-child{grid-column:span 2}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -121,8 +126,8 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <img src="media/hero.jpg" width="2000" height="1000" alt="Siedmiu bohaterów przy ognisku: w środku demon ze skrzydłami i archanioł z płonącym mieczem, po bokach licz, kowal, rycerz, mag i minotaur">
   <div class="in">
     <h1>Agentholm</h1>
-    <p>Twoje sesje i subagenci Claude Code jako stwory w mrocznej osadzie 3D. Na żywo widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę.</p>
-    <div class="go"><a href="#film">Obejrzyj demo</a><a href="#uruchom">Jak uruchomić</a><a href="https://github.com/LukasLewandowski/agentholm">Kod na GitHubie</a><a href="index.html" lang="en" hreflang="en">English</a></div>
+    <p>Twoje sesje i subagenci Claude Code jako stwory w mrocznej osadzie 3D. Na żywo widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę. Następny krok to gra, w której się pracuje.</p>
+    <div class="go"><a href="#film">Obejrzyj demo</a><a href="#gra">Zobacz grę</a><a href="#uruchom">Jak uruchomić</a><a href="https://github.com/LukasLewandowski/agentholm">Kod na GitHubie</a><a href="index.html" lang="en" hreflang="en">English</a></div>
   </div>
 </header>
 
@@ -141,6 +146,25 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
       <button data-t="55"><time>0:55</time>Odpoczynek przy ognisku</button>
     </div>
     <p class="lead">Nagranie prawdziwej aplikacji po kliknięciu „Symuluj ruch”. Kamera była sterowana skryptem, w aplikacji obracasz ją myszą. Film nie ma dźwięku.</p>
+  </div>
+</section>
+
+<section class="band play" id="gra">
+  <div class="in">
+    <div>
+      <h2>Od oglądania do pracy</h2>
+      <p>Agentholm zaczął jako podgląd i podgląd zostaje. Teraz kierunek to gra, w której pracujesz zamiast w terminalu.</p>
+      <p>Jesteś rycerzem, a Claude to mag u Twojego boku. Subagenci z Twojego repo mieszkają przy ognisku, biorą zadania i przynoszą raporty jako zwoje. Gdy agent potrzebuje zgody, przybiega do Ciebie z diffem.</p>
+      <p>To grywalny proof of concept. Demo poniżej niczego nie uruchamia i nie zużywa tokenów.</p>
+      <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
+cd agentholm
+npm install
+npm install --prefix game
+npm run build --prefix game
+npm run demo --prefix game</pre></div>
+      <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">Jak grać (po angielsku)</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.pl.md">Dokąd zmierza projekt i dlaczego jeszcze nie Tauri ani Bevy</a></p>
+    </div>
+    <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="Gra: raport z code review otwarty jako zwój, a obok prośba Claude'a o zgodę na edycję pliku">
   </div>
 </section>
 
@@ -250,7 +274,7 @@ claude --settings ./claude-settings.local.json</pre></div>
     <ul class="notes">
       <li><b>Bardzo długie polecenia wyglądają jak odpoczynek.</b> Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w osadzie są jeszcze jego subagenci.</li>
       <li><b>Wykrzyknik znika z opóźnieniem.</b> Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.</li>
-      <li><b>Dane zostają u Ciebie.</b> Serwer słucha tylko na <code>127.0.0.1</code> i pamięta nazwę narzędzia z krótkim opisem (albo polecenie, które prosi o zgodę), bez treści plików i promptów.</li>
+      <li><b>Dane zostają u Ciebie.</b> Serwer podglądu słucha tylko na <code>127.0.0.1</code> i pamięta nazwę narzędzia z krótkim opisem (albo polecenie, które prosi o zgodę), bez treści plików i promptów.</li>
       <li><b>Hook nie blokuje pracy.</b> Czeka najwyżej sekundę i zawsze kończy się powodzeniem, także przy wyłączonym serwerze.</li>
       <li><b>Własne modele.</b> Pliki <code>.glb</code> wrzuć do <code>public/models/</code> i dopisz do <code>manifest.json</code>. Kod zostaje bez zmian.</li>
       <li><b>Zajęty port 4040.</b> Uruchom serwer z <code>AGENTHOLM_PORT=4050</code>, a hookom ustaw <code>AGENTHOLM_URL=http://localhost:4050</code>.</li>
