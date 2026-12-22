@@ -31,6 +31,8 @@ const WALK_RADIUS = 18;
 
 /** Wypycha idącego z murów i pilnuje, żeby nie wyszedł z osady. Ślizga się po ścianie, zamiast stawać. */
 export function keepClear(position: THREE.Vector3, girth = 0.6): void {
+  const r = Math.hypot(position.x, position.z);
+  if (r > WALK_RADIUS) position.multiplyScalar(WALK_RADIUS / r);
   for (const { center, radius } of OBSTACLES) {
     const dx = position.x - center.x;
     const dz = position.z - center.z;
@@ -40,9 +42,14 @@ export function keepClear(position: THREE.Vector3, girth = 0.6): void {
     const scale = distance > 0.001 ? min / distance : 0;
     position.x = scale ? center.x + dx * scale : center.x + min;
     position.z = center.z + dz * scale;
+    if (Math.hypot(position.x, position.z) <= WALK_RADIUS) continue;
+    // Mur wystaje za granicę. Cofnięcie do niej wepchnęłoby w ścianę, więc stajemy tam, gdzie się stykają.
+    const far = center.length();
+    const angle = Math.atan2(center.z, center.x);
+    const spread = Math.acos((far ** 2 + WALK_RADIUS ** 2 - min ** 2) / (2 * far * WALK_RADIUS));
+    const side = angleDelta(angle, Math.atan2(position.z, position.x)) < 0 ? -1 : 1;
+    position.copy(polar(WALK_RADIUS, angle + side * spread));
   }
-  const r = Math.hypot(position.x, position.z);
-  if (r > WALK_RADIUS) position.multiplyScalar(WALK_RADIUS / r);
 }
 
 export const LAKE = { center: polar(24.5, 162 * DEG), radius: 6 };
