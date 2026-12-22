@@ -1,0 +1,28 @@
+{
+  "name": "agentholm-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Gra na scenie Agentholm: Ty chodzisz po osadzie, agenci Claude Code robią prawdziwą robotę",
+  "license": "MIT",
+  "bin": {
+    "agentholm-game": "./server.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "node server.ts",
+    "demo": "node server.ts --demo",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:e2e": "vite build --logLevel error && node --test test/e2e/game.test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.356",
+    "dompurify": "^3.5.2",
+    "highlight.js": "^11.13.0",
+    "marked": "^18.4.4",
+    "zod": "^4.6.7"
+  }
+}

@@ -3,15 +3,24 @@ import type { AgentState, LocationId } from '../../shared/protocol.ts';
 import { BANNERS } from '../../shared/protocol.ts';
 import type { Action, CreatureView } from './creatures/rig.ts';
 import { Kit, gem, plate } from './kit.ts';
-import { ROAD_RADIUS, angleDelta, polar } from './layout.ts';
+import { ROAD_RADIUS, angleDelta, keepClear, polar } from './layout.ts';
 import type { Slot } from './places/place.ts';
 
 const SPEED = 6.2;
 /** Minimalny pobyt przy budynku. Read trwa milisekundy, a praca ma być widoczna. */
 const MIN_STAY = 2.2;
 
+/** Przy bohaterze gry: gdzie postać staje i jak daleko go puści, zanim znów ruszy. */
+const ESCORT_NEAR = 2.2;
+const ESCORT_FAR = 3.4;
+
 const WORK: Record<LocationId, Action> = {
   library: 'cast', forge: 'hammer', arena: 'slash', portal: 'summon', tavern: 'idle',
+};
+
+/** Tyle o agencie musi wiedzieć scena. 'player' znaczy: trzyma się bohatera, którym kieruje człowiek (folder game/). */
+export type Citizen = Pick<AgentState, 'id' | 'kind' | 'name' | 'species' | 'color' | 'status' | 'attention'> & {
+  location: LocationId | 'player';
 };
 
 export interface Berth extends Slot {
@@ -29,7 +38,9 @@ export interface Booking {
 export class Figure {
   readonly root = new THREE.Group();
   readonly view: CreatureView;
-  agent: AgentState;
+  agent: Citizen;
+  /** Biegnie do bohatera, cokolwiek robi: ma prośbę albo zwój. */
+  calling = false;
   /** Miejsce, przy którym postać stoi; null w drodze. */
   berth: Berth | null = null;
   gone = false;
@@ -43,12 +54,13 @@ export class Figure {
   private heading = 0;
   private lane: number;
   private leaving = false;
+  private marching = false;
   private doorway: THREE.Vector3;
   private mark = createMark();
   private halo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private size = 0;
 
-  constructor(agent: AgentState, view: CreatureView, booking: Booking, doorway: THREE.Vector3) {
+  constructor(agent: Citizen, view: CreatureView, booking: Booking, doorway: THREE.Vector3) {
     this.agent = agent;
     this.view = view;
     this.booking = booking;
@@ -67,21 +79,32 @@ export class Figure {
 
   /** Od razu na miejscu, bez marszu z portalu. Dla agentów, którzy byli tu przed otwarciem strony. */
   settle(): void {
+    this.size = 1;
+    if (this.agent.location === 'player') return;
     this.berth = this.booking.claim(this.agent.location);
     this.root.position.copy(this.berth.position);
     const { x, z } = this.berth.look;
     this.heading = Math.atan2(x - this.root.position.x, z - this.root.position.z);
-    this.size = 1;
   }
 
   leave(): void {
     this.leaving = true;
   }
 
+  /** Czy trzyma się bohatera, zamiast stać przy budynku. Najpierw kończy to, co widać. */
+  get escorting(): boolean {
+    return !this.leaving && (this.calling || (this.agent.location === 'player' && this.stayed >= MIN_STAY));
+  }
+
   /** Zwraca true, gdy cios właśnie trafił. */
-  update(dt: number, t: number): boolean {
-    this.decide();
-    if (this.path) this.walk(dt);
+  update(dt: number, t: number, player: THREE.Vector3 | null = null): boolean {
+    const escorting = player !== null && this.escorting;
+    if (!escorting) {
+      this.marching = false;
+      this.decide();
+    }
+    if (escorting) this.escort(player, dt);
+    else if (this.path) this.walk(dt);
     else this.stand(dt);
 
     const goal = this.leaving && !this.path && this.berth === null && this.target === null ? 0 : 1;
@@ -98,7 +121,7 @@ export class Figure {
     this.halo.scale.setScalar(1 + pulse * 0.25);
     this.halo.material.opacity = 0.5 + pulse * 0.45;
 
-    const action: Action = this.path ? 'walk' : this.isWorking ? WORK[this.berth!.location] : 'idle';
+    const action: Action = this.path || this.marching ? 'walk' : this.isWorking ? WORK[this.berth!.location] : 'idle';
     const struck = this.view.animate(action, t, dt);
     return struck && this.isWorking;
   }
@@ -116,9 +139,10 @@ export class Figure {
       return;
     }
     const here = this.berth?.location;
-    if (here === this.agent.location || this.stayed < MIN_STAY) return;
+    const { location } = this.agent;
+    if (location === 'player' || here === location || this.stayed < MIN_STAY) return;
     this.depart();
-    this.target = this.booking.claim(this.agent.location);
+    this.target = this.booking.claim(location);
     this.setPath(this.target.position);
   }
 
@@ -145,6 +169,24 @@ export class Figure {
     this.stayed = 0;
     this.berth = this.target;
     this.target = null;
+  }
+
+  /** Prosto do bohatera i stop obok niego. Bez wyznaczonej drogi, bo cel się rusza. */
+  private escort(player: THREE.Vector3, dt: number): void {
+    this.depart();
+    if (this.target) this.booking.release(this.target);
+    this.target = this.path = null;
+    this.stayed = Infinity;
+    const { position } = this.root;
+    const [dx, dz] = [player.x - position.x, player.z - position.z];
+    const distance = Math.hypot(dx, dz);
+    this.marching = distance > (this.marching ? ESCORT_NEAR + 0.05 : ESCORT_FAR);
+    if (this.marching) {
+      const step = Math.min(SPEED * (distance > 8 ? 1.6 : 1.1) * dt, distance - ESCORT_NEAR);
+      position.set(position.x + (dx / distance) * step, 0, position.z + (dz / distance) * step);
+      keepClear(position);
+    }
+    this.turn(Math.atan2(dx, dz), dt);
   }
 
   private stand(dt: number): void {

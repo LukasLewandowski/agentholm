@@ -143,6 +143,12 @@ Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sze
 
 `hooks/send-event.sh` nie przeszkadza Claude Code: czeka najwyżej sekundę, niczego nie wypisuje i zawsze kończy się kodem 0, także przy wyłączonym serwerze. Po przeniesieniu projektu uruchom `npm run hooks` jeszcze raz.
 
+## Gra (proof of concept)
+
+Agentholm tylko podgląda. Gra w folderze [`game/`](game/README.md) pozwala pracować: chodzisz po tej samej osadzie, wysyłasz prompty do Claude Code, czytasz raporty subagentów jako zwoje i odpowiadasz na prośby o zgodę. To osobny proces z własnymi zależnościami, więc podgląd zostaje tak lekki i bierny jak dotąd.
+
+![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
+
 ## Dobrze wiedzieć
 
 - **Bardzo długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w osadzie są jeszcze jego subagenci. Próg to `callTimeoutMs` w `server/registry.ts`.

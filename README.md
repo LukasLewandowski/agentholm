@@ -143,6 +143,12 @@ The default is the full set. `npm run hooks -- --basic` writes only the six basi
 
 `hooks/send-event.sh` stays out of the way: it waits one second at most, prints nothing and always exits with 0, even when the server is down. If you move the project, run `npm run hooks` again.
 
+## The game (proof of concept)
+
+Agentholm only watches. The game in [`game/`](game/README.md) lets you work: you walk around the same settlement, send prompts to Claude Code, read subagent reports as scrolls and answer permission requests. It is a separate process with its own dependencies, so the viewer stays as light and as passive as before.
+
+![A subagent's report open as a scroll while Claude asks to edit a file](docs/media/game.jpg)
+
 ## Good to know
 
 - **Very long commands look like rest.** Hooks are silent while a tool is running, so after 10 minutes the agent goes back to the fire, unless its subagents are still around. The threshold is `callTimeoutMs` in `server/registry.ts`.
