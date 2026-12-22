@@ -27,13 +27,13 @@ A Claude Code hook reports the tool name, and the creature walks to where that k
   <tr>
     <td width="33%" valign="top"><img src="docs/media/portal.gif" alt="Summoning portal"><br><b>Summoning portal</b><br><code>Agent</code>: a hero summons a subagent, which leaves the same way</td>
     <td width="33%" valign="top"><img src="docs/media/wiwerna.gif" alt="Subagents at work"><br><b>Subagents at work</b><br>A summoned creature walks between buildings on its own, in the colour of its session</td>
-    <td width="33%" valign="top"><img src="docs/media/ognisko.gif" alt="Tavern campfire"><br><b>Tavern campfire</b><br><code>Stop</code>, <code>Notification</code>, or 30 seconds without events</td>
+    <td width="33%" valign="top"><img src="docs/media/ognisko.gif" alt="Tavern campfire"><br><b>Tavern campfire</b><br><code>Stop</code>, <code>Notification</code>, or 30 seconds without events, unless a tool is running</td>
   </tr>
 </table>
 
 ## An exclamation mark means an agent needs you
 
-It appears on a permission request or a notification. The same agent is highlighted in the panel together with the request, here `git push --force`. The panel also shows every agent's state, its last tool and a short event log.
+It appears on a permission request, a question, or a notification that waits for your answer. The reminder Claude Code sends a minute after every finished turn does not count. The same agent is highlighted in the panel together with the request, here `git push --force`. The panel also shows every agent's state, its last tool and a short event log.
 
 ![The whole settlement with the panel: the Knight is waiting for approval](docs/media/panel.jpg)
 
@@ -139,15 +139,15 @@ claude --settings ./claude-settings.local.json
 
 To keep it, move the `hooks` key from that file into `~/.claude/settings.json`, or into `$CLAUDE_CONFIG_DIR/settings.json` if you use that variable.
 
-The default is the full set. `npm run hooks -- --basic` writes only the six basic hooks: `SessionStart`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `SubagentStop` and `Stop`. Without `Notification` you get no exclamation mark for notifications, and without `SessionEnd` a closed session sits by the fire for another 30 minutes. The templates are `claude-settings-snippet.json` and `claude-settings-snippet.full.json`.
+The default is the full set. `npm run hooks -- --basic` writes only the six basic hooks: `SessionStart`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `SubagentStop` and `Stop`. Without `Notification` you get no exclamation mark for notifications, and without `SessionEnd` a closed session sits by the fire for another 30 minutes. Without `Interrupt`, a tool you stopped with Esc can look busy for up to 10 minutes. The templates are `claude-settings-snippet.json` and `claude-settings-snippet.full.json`.
 
 `hooks/send-event.sh` stays out of the way: it waits one second at most, prints nothing and always exits with 0, even when the server is down. If you move the project, run `npm run hooks` again.
 
 ## Good to know
 
-- **Long commands look like rest.** Hooks are silent while a tool is running, so after 30 seconds the agent goes back to the fire. The threshold is `idleAfterMs` in `server/registry.ts`.
-- **The exclamation mark lingers.** Claude Code does not report the approval itself, so the mark goes out when the approved tool finishes.
-- **Your data stays local.** The server listens on `127.0.0.1` only and rejects requests from other sites. It keeps the tool name and a short description in memory (file name, command description), never file contents or prompts.
+- **Very long commands look like rest.** Hooks are silent while a tool is running, so after 10 minutes the agent goes back to the fire, unless its subagents are still around. The threshold is `callTimeoutMs` in `server/registry.ts`.
+- **The exclamation mark lingers.** Claude Code does not report the approval itself, so the mark goes out when the approved tool finishes. An unanswered request waits for 12 hours.
+- **Your data stays local.** The server listens on `127.0.0.1` only and rejects requests from other sites. It keeps the tool name and a short description in memory (file name, command description, or the command itself when it needs approval), never file contents or prompts.
 - **Port 4040 is taken?** ngrok often uses it. Set `AGENTHOLM_PORT=4050` for the server and `AGENTHOLM_URL=http://localhost:4050` for the hooks.
 
 ## Your own .glb models

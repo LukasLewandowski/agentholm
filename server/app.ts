@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
+import { pipeline } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { ServerMessage } from '../shared/protocol.ts';
 import { Demo } from './demo.ts';
@@ -73,6 +74,8 @@ export function createApp(options: AppOptions = {}): { server: Server; close: ()
 
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/ws' || !isLocal(req)) {
+      // Po 'upgrade' Node nie pilnuje już błędów gniazda, a nieobsłużony wywraca proces.
+      socket.on('error', () => socket.destroy());
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
@@ -128,7 +131,10 @@ async function serveStatic(root: string, path: string, res: ServerResponse): Pro
     'content-type': MIME[extname(file)] ?? 'application/octet-stream',
     'content-length': info.size,
   });
-  createReadStream(file).pipe(res);
+  // pipeline zamyka oba strumienie także po błędzie odczytu, np. gdy build podmienia pliki.
+  pipeline(createReadStream(file), res, (error) => {
+    if (error && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('Błąd wysyłania pliku:', error);
+  });
 }
 
 function json(res: ServerResponse, status: number, body: unknown): void {

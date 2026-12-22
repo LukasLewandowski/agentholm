@@ -33,7 +33,11 @@ test('scenariusz demo: trzech bohaterów, dwa stwory, prośba o zgodę i powrót
     assert.ok(who().includes('code-reviewer'));
     assert.equal(registry.snapshot().agents.find((a) => a.name === 'Rycerz')!.attention, false);
 
-    forward(30);
+    forward(17);
+    assert.equal(place('Mag'), 'tavern');
+    assert.equal(registry.snapshot().agents.find((a) => a.name === 'Mag')!.attention, true);
+
+    forward(13);
     assert.deepEqual(who(), ['Kowal', 'Mag', 'Rycerz']);
     assert.ok(registry.snapshot().agents.every((a) => a.location === 'tavern'));
 

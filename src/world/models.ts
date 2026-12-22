@@ -33,7 +33,13 @@ export class ModelLibrary {
     const library = new ModelLibrary();
     const response = await fetch(`${base}manifest.json`).catch(() => null);
     if (!response?.ok) return library;
-    const manifest = (await response.json()) as Manifest;
+    let manifest: Manifest;
+    try {
+      manifest = (await response.json()) as Manifest;
+    } catch (error) {
+      console.warn('Błąd składni w manifest.json, zostają modele proceduralne.', error);
+      return library;
+    }
     const loader = new GLTFLoader();
     const fetchModel = async (entry: ModelEntry, use: (gltf: GLTF) => void) => {
       try {
