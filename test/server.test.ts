@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import type { AddressInfo } from 'node:net';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { type AddressInfo, connect, type Socket } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { WebSocket } from 'ws';
@@ -66,6 +68,37 @@ test('obce strony nie mogą słać zdarzeń ani podsłuchiwać', async () => {
 test('pliki statyczne nie wychodzą poza katalog', async () => {
   assert.equal((await fetch(`${base}/%2e%2e%2f%2e%2e%2fpackage.json`)).status, 404);
   assert.equal((await fetch(`${base}/%`)).status, 400);
+});
+
+test('plik, którego nie da się odczytać, nie wywraca serwera', { timeout: 5000 }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'agentholm-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  writeFileSync(join(dir, 'index.html'), '<h1>osada</h1>');
+  writeFileSync(join(dir, 'zamkniety.js'), 'x');
+  chmodSync(join(dir, 'zamkniety.js'), 0o000);
+
+  const site = createApp({ staticDir: dir });
+  site.server.listen(0, '127.0.0.1');
+  await once(site.server, 'listening');
+  t.after(() => site.close());
+  const url = `http://127.0.0.1:${(site.server.address() as AddressInfo).port}`;
+
+  await fetch(`${url}/zamkniety.js`, { signal: AbortSignal.timeout(2000) }).then((r) => r.text()).catch(() => {});
+  const page = await fetch(url);
+  assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
+  assert.equal(await page.text(), '<h1>osada</h1>');
+});
+
+test('zerwane w trakcie odmowy połączenie WebSocket nie wywraca serwera', { timeout: 5000 }, async () => {
+  const client = connect((app.server.address() as AddressInfo).port, '127.0.0.1');
+  client.on('error', () => {});
+  client.write('GET /ws HTTP/1.1\r\nHost: localhost\r\nOrigin: https://evil.example\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n');
+  const [, socket] = (await once(app.server, 'upgrade')) as [unknown, Socket];
+  // Serwer już odmówił; udajemy, że w tej chwili przyszedł RST.
+  socket.destroy(new Error('ECONNRESET'));
+  await new Promise((done) => socket.once('close', done));
+  client.destroy();
+  assert.equal((await fetch(`${base}/state`)).status, 200);
 });
 
 test('POST /demo wprowadza Maga', async () => {

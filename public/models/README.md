@@ -1,6 +1,6 @@
 # Własne modele
 
-Wrzuć tu pliki `.glb` (np. z paczek KayKit albo Kenney) i opisz je w `manifest.json`. Czego nie wpiszesz, zostaje proceduralne. Gdy plik się nie wczyta, w konsoli pojawi się ostrzeżenie i też zostanie wersja proceduralna.
+Wrzuć tu pliki `.glb` (np. z paczek KayKit albo Kenney) i opisz je w `manifest.json`. Czego nie wpiszesz, zostaje proceduralne. Gdy plik się nie wczyta, w konsoli pojawi się ostrzeżenie i też zostanie wersja proceduralna. Tak samo przy błędzie składni w `manifest.json`: wtedy wszystkie modele są proceduralne.
 
 ```json
 {
