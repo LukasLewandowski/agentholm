@@ -154,7 +154,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.gif" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="Rycerz na arenie z wykrzyknikiem nad głową"></picture><h3>Arena</h3><p>Polecenia <code>Bash</code>. Rycerz tłucze manekiny, dopóki nie poprosi Cię o zgodę.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.gif" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="Oko Otchłani wylatuje z zielonego portalu"></picture><h3>Portal przywołań</h3><p>Narzędzie <code>Agent</code>. Bohater wzywa subagenta, który po pracy tędy wraca.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.gif" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="Wiwerna pracuje przy kowadle"></picture><h3>Subagent przy pracy</h3><p>Przywołany stwór sam chodzi po budynkach i nosi barwę sesji, która go wezwała.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.gif" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="Rycerz i mag przy ognisku, nad magiem wykrzyknik"></picture><h3>Ognisko przed tawerną</h3><p>Koniec pracy, powiadomienie albo 30 sekund ciszy. Tu agenci odpoczywają.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.gif" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="Rycerz i mag przy ognisku, nad magiem wykrzyknik"></picture><h3>Ognisko przed tawerną</h3><p>Koniec pracy, powiadomienie albo 30 sekund ciszy, chyba że działa narzędzie. Tu agenci odpoczywają.</p></article>
     </div>
   </div>
 </section>
@@ -163,7 +163,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <div class="in">
     <div>
       <h2>Wykrzyknik znaczy: agent czeka na Ciebie</h2>
-      <p>Pojawia się przy prośbie o zgodę i przy powiadomieniu. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj <code>git push --force</code>.</p>
+      <p>Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które czeka na Twoją odpowiedź. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj <code>git push --force</code>.</p>
       <p>Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę zdarzeń.</p>
     </div>
     <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="Widok całej osady z panelem: Rycerz czeka na zgodę, nad jego głową płonie wykrzyknik">
@@ -242,15 +242,15 @@ curl -X POST localhost:4040/event \
         <div class="code"><pre>npm run hooks
 claude --settings ./claude-settings.local.json</pre></div>
         <p>Na stałe: przenieś klucz <code>hooks</code> z tego pliku do <code>~/.claude/settings.json</code>. Jeśli używasz <code>CLAUDE_CONFIG_DIR</code>, właściwy jest <code>settings.json</code> z tamtego katalogu.</p>
-        <p><code>npm run hooks -- --basic</code> zapisuje tylko sześć podstawowych hooków. Bez hooka <code>Notification</code> nie zobaczysz wykrzyknika przy powiadomieniach.</p>
+        <p><code>npm run hooks -- --basic</code> zapisuje tylko sześć podstawowych hooków. Bez hooka <code>Notification</code> nie zobaczysz wykrzyknika przy powiadomieniach, a bez <code>Interrupt</code> narzędzie przerwane klawiszem Esc może wyglądać na zajęte nawet przez 10 minut.</p>
       </div>
     </div>
 
     <h2 class="second">Dobrze wiedzieć</h2>
     <ul class="notes">
-      <li><b>Długie polecenia wyglądają jak odpoczynek.</b> Hooki milczą, gdy narzędzie pracuje, więc po 30 sekundach agent wraca do ogniska.</li>
-      <li><b>Wykrzyknik znika z opóźnieniem.</b> Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia.</li>
-      <li><b>Dane zostają u Ciebie.</b> Serwer słucha tylko na <code>127.0.0.1</code> i pamięta nazwę narzędzia z krótkim opisem, bez treści plików i promptów.</li>
+      <li><b>Bardzo długie polecenia wyglądają jak odpoczynek.</b> Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w osadzie są jeszcze jego subagenci.</li>
+      <li><b>Wykrzyknik znika z opóźnieniem.</b> Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.</li>
+      <li><b>Dane zostają u Ciebie.</b> Serwer słucha tylko na <code>127.0.0.1</code> i pamięta nazwę narzędzia z krótkim opisem (albo polecenie, które prosi o zgodę), bez treści plików i promptów.</li>
       <li><b>Hook nie blokuje pracy.</b> Czeka najwyżej sekundę i zawsze kończy się powodzeniem, także przy wyłączonym serwerze.</li>
       <li><b>Własne modele.</b> Pliki <code>.glb</code> wrzuć do <code>public/models/</code> i dopisz do <code>manifest.json</code>. Kod zostaje bez zmian.</li>
       <li><b>Zajęty port 4040.</b> Uruchom serwer z <code>AGENTHOLM_PORT=4050</code>, a hookom ustaw <code>AGENTHOLM_URL=http://localhost:4050</code>.</li>

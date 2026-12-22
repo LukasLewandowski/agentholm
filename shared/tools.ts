@@ -52,6 +52,12 @@ export function describeInput(input: unknown): string | null {
   return text && clip(text);
 }
 
+/** Przy zgodzie liczy się samo polecenie, a nie opis, który dał mu Claude. */
+export function describeRequest(input: unknown): string | null {
+  const command = typeof input === 'object' && input !== null ? str((input as Record<string, unknown>).command) : null;
+  return command ? clip(command, 120) : describeInput(input);
+}
+
 export function clip(text: string, max = 90): string {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;

@@ -50,6 +50,7 @@ const SCRIPT: Step[] = [
   [40, MAG, 'PreToolUse', 'Write', { file_path: 'zwoj.md' }],
 
   [48, SMOK, 'SubagentStop'],
+  [48, MAG, 'PostToolUse', 'Write', { file_path: 'zwoj.md' }],
   [49, RYCERZ, 'Stop'],
   [51, MAG, 'Notification'],
   [54, KOWAL, 'Stop'],

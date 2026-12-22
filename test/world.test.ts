@@ -34,6 +34,15 @@ const agent = (id: string, location: LocationId, extra: Partial<AgentState> = {}
   location, tool: null, detail: null, attention: false, message: null, lastEventAt: 0, ...extra,
 });
 
+test('błąd składni w manifest.json zostawia modele proceduralne, a nie pustą stronę', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('{ "creatures": {}, }'));
+  const warn = t.mock.method(console, 'warn', () => {});
+  const models = await ModelLibrary.load();
+  assert.equal(models.building('forge'), undefined);
+  assert.ok(models.creature('knight', 0).height > 1);
+  assert.match(String(warn.mock.calls[0]?.arguments[0]), /manifest\.json/);
+});
+
 for (const species of SPECIES) {
   test(`${SPECIES_LABEL[species]}: ma poprawną bryłę i zadaje ciosy w każdej pracy`, () => {
     const view = buildCreature(species, 3);

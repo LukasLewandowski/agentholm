@@ -154,7 +154,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.gif" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="The Knight in the arena with an exclamation mark above the head"></picture><h3>Arena</h3><p><code>Bash</code> commands. The Knight beats up training dummies until it has to ask for your approval.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.gif" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="The Eye of the Abyss flies out of the green portal"></picture><h3>Summoning portal</h3><p>The <code>Agent</code> tool. A hero summons a subagent, which leaves the same way when it is done.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.gif" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="A wyvern works at the anvil"></picture><h3>Subagents at work</h3><p>A summoned creature walks between buildings on its own, in the colour of the session that called it.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.gif" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="The Knight and the Mage by the campfire, an exclamation mark above the Mage"></picture><h3>Tavern campfire</h3><p>Work finished, a notification, or 30 seconds of silence. This is where agents rest.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.gif" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="The Knight and the Mage by the campfire, an exclamation mark above the Mage"></picture><h3>Tavern campfire</h3><p>Work finished, a notification, or 30 seconds of silence, unless a tool is running. This is where agents rest.</p></article>
     </div>
   </div>
 </section>
@@ -163,7 +163,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <div class="in">
     <div>
       <h2>An exclamation mark means an agent needs you</h2>
-      <p>It appears on a permission request or a notification. The same agent is highlighted in the panel together with the request, here <code>git push --force</code>.</p>
+      <p>It appears on a permission request, a question, or a notification that waits for your answer. The same agent is highlighted in the panel together with the request, here <code>git push --force</code>.</p>
       <p>The panel also shows every agent's state, its last tool and a short event log.</p>
     </div>
     <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="The whole settlement with the panel: the Knight is waiting for approval under a burning exclamation mark">
@@ -242,15 +242,15 @@ curl -X POST localhost:4040/event \
         <div class="code"><pre>npm run hooks
 claude --settings ./claude-settings.local.json</pre></div>
         <p>To keep it, move the <code>hooks</code> key from that file into <code>~/.claude/settings.json</code>. If you use <code>CLAUDE_CONFIG_DIR</code>, it goes into <code>settings.json</code> in that directory.</p>
-        <p><code>npm run hooks -- --basic</code> writes only the six basic hooks. Without the <code>Notification</code> hook you get no exclamation mark for notifications.</p>
+        <p><code>npm run hooks -- --basic</code> writes only the six basic hooks. Without the <code>Notification</code> hook you get no exclamation mark for notifications, and without <code>Interrupt</code> a tool you stopped with Esc can look busy for up to 10 minutes.</p>
       </div>
     </div>
 
     <h2 class="second">Good to know</h2>
     <ul class="notes">
-      <li><b>Long commands look like rest.</b> Hooks are silent while a tool is running, so after 30 seconds the agent goes back to the fire.</li>
-      <li><b>The exclamation mark lingers.</b> Claude Code does not report the approval itself, so the mark goes out when the approved tool finishes.</li>
-      <li><b>Your data stays local.</b> The server listens on <code>127.0.0.1</code> only and remembers the tool name with a short description, never file contents or prompts.</li>
+      <li><b>Very long commands look like rest.</b> Hooks are silent while a tool is running, so after 10 minutes the agent goes back to the fire, unless its subagents are still around.</li>
+      <li><b>The exclamation mark lingers.</b> Claude Code does not report the approval itself, so the mark goes out when the approved tool finishes. An unanswered request waits for 12 hours.</li>
+      <li><b>Your data stays local.</b> The server listens on <code>127.0.0.1</code> only and remembers the tool name with a short description (or the command that needs approval), never file contents or prompts.</li>
       <li><b>The hook never blocks.</b> It waits one second at most and always succeeds, even when the server is down.</li>
       <li><b>Bring your own models.</b> Drop <code>.glb</code> files into <code>public/models/</code> and list them in <code>manifest.json</code>. The code stays the same.</li>
       <li><b>Port 4040 is taken.</b> Start the server with <code>AGENTHOLM_PORT=4050</code> and give the hooks <code>AGENTHOLM_URL=http://localhost:4050</code>.</li>
