@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agentholm</title>
+<meta name="description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who is waiting for your approval.">
+<link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/">
+<link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
+<link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Agentholm">
+<meta property="og:description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who is waiting for your approval.">
+<meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/">
+<meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 3h24v13c0 7-6 11-12 14C10 27 4 23 4 16z' fill='%23c8322b' stroke='%23edb845' stroke-width='3'/></svg>">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Grenze;font-weight:400;src:url(fonts/grenze-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0;font-display:swap}
+@font-face{font-family:Grenze;font-weight:400;src:url(fonts/grenze-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+@font-face{font-family:Grenze;font-weight:600;src:url(fonts/grenze-latin-ext-600-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0;font-display:swap}
+@font-face{font-family:Grenze;font-weight:600;src:url(fonts/grenze-latin-600-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+@font-face{font-family:Gotisch;font-weight:100 900;src:url(fonts/grenze-gotisch-latin-ext-wght-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0;font-display:swap}
+@font-face{font-family:Gotisch;font-weight:100 900;src:url(fonts/grenze-gotisch-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+
+:root{color-scheme:dark;--soot:#1a1513;--clay:#2b1713;--blood:#6b1d17;--gilt:#d0aa63;--vellum:#e6d9bf;--dim:#b3a48b;--page:#cfbf9c;--ink:#21160f;--spirit:#4fc795}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{background:var(--soot);color:var(--vellum);font:18px/1.5 Grenze,Georgia,serif;overflow-x:clip}
+img,video{display:block;width:100%;max-width:100%;height:auto}
+h1,h2{font-family:Gotisch,Grenze,Georgia,serif;font-weight:600;line-height:1.02;text-wrap:balance}
+h1{font-size:clamp(46px,8vw,92px);color:#f2e4c6}
+h2{font-size:clamp(34px,4.4vw,50px);color:var(--gilt)}
+h3{font-size:22px;font-weight:600;line-height:1.15}
+p{max-width:62ch;text-wrap:pretty}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--spirit);outline-offset:3px}
+code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.band{padding-block:clamp(44px,6vw,88px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin-inline:auto}
+.lead{margin-top:14px;color:var(--dim);font-size:20px}
+
+/* Otwarcie: drużyna przy ognisku, podpis pod spodem na tej samej ziemi. */
+.hero{position:relative;background:var(--clay)}
+.hero img{height:min(74vh,900px);min-height:340px;object-fit:cover;object-position:46% 62%;-webkit-mask-image:linear-gradient(#000 40%,#0006 78%,#0000);mask-image:linear-gradient(#000 40%,#0006 78%,#0000)}
+.hero .in{position:relative;z-index:1;margin-top:-128px;padding:0 max(5vw,16px) 44px;max-width:calc(1240px + 10vw)}
+.hero p{margin-top:12px;font-size:clamp(19px,2vw,23px);max-width:50ch}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.go a,.copy{display:inline-flex;align-items:center;min-height:46px;padding:0 20px 2px;font:600 19px/1 Grenze,serif;text-decoration:none;color:#f0dfb8;background:linear-gradient(#7a231b,#43110e);border:1px solid #a5823f;box-shadow:inset 0 0 0 2px #2a0b09;cursor:pointer}
+.go a:hover,.copy:hover{background:linear-gradient(#942c21,#551612)}
+.go a+a{background:#0003;box-shadow:none}
+.go a+a:hover{background:#0004}
+
+/* Film */
+.film{background:var(--clay);padding-top:28px}
+.film video{border:2px solid #83693a;outline:1px solid #000;background:#000;aspect-ratio:16/9}
+.marks{display:flex;gap:8px;overflow-x:auto;padding:14px 2px 10px;scrollbar-width:thin;scrollbar-color:#83693a #0000}
+.marks button{flex:none;min-height:46px;padding:5px 14px 7px;text-align:left;font:400 17px/1.15 Grenze,serif;color:var(--vellum);background:#0003;border:1px solid #6b5230;cursor:pointer}
+.marks button:hover,.marks button[aria-current=true]{background:var(--blood);border-color:var(--gilt)}
+.marks time{margin-right:7px;color:var(--gilt);font-variant-numeric:tabular-nums}
+
+/* Miejsca */
+.places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 22px;margin-top:34px}
+.places img{aspect-ratio:4/3;object-fit:cover;background:#000}
+.places h3{margin-top:14px;color:#f2e4c6}
+.places p{margin-top:4px;color:var(--dim)}
+.places code{color:var(--vellum)}
+
+/* Wykrzyknik */
+.alert{background:var(--blood)}
+.alert h2{color:#f6e3bb}
+.alert .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.alert p{margin-top:14px;color:#f0d9c0}
+.alert img{border:2px solid #c79a4b;outline:1px solid #200}
+
+/* Bestiariusz */
+.beasts{display:grid;gap:8px;margin-top:18px}
+.heroes{grid-template-columns:repeat(12,minmax(0,1fr))}
+.heroes figure{grid-column:span 3}
+.heroes figure:nth-child(-n+3){grid-column:span 4}
+.units{grid-template-columns:repeat(4,minmax(0,1fr))}
+.units img{aspect-ratio:1;object-position:50% 40%}
+.beasts figure{position:relative;overflow:hidden;background:#000}
+.beasts img{aspect-ratio:10/11;object-fit:cover}
+.beasts figcaption{position:absolute;inset:auto 0 0;padding:34px 12px 10px;line-height:1.15;background:linear-gradient(#0000,#120b08e8 60%)}
+.beasts b{display:block;font-weight:600;font-size:21px;color:#f2e4c6}
+.beasts span{font-size:16px;color:#cdbd9f}
+.clips{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:34px}
+.clips img{aspect-ratio:4/3}
+.kind{margin-top:34px;color:#f2e4c6}
+
+/* Instrukcja na pergaminie */
+.guide{background:var(--page);color:var(--ink)}
+.guide h2{color:#5a1510}
+.guide .lead{color:#4d3b28}
+.guide :focus-visible{outline-color:#5a1510}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px clamp(24px,4vw,56px);margin-top:34px}
+.steps h3{color:#5a1510;font-size:26px}
+.steps p{margin-top:8px}
+.steps code{background:#0000001a;padding:0 4px}
+.code{position:relative;margin-top:14px;background:#1d1512;color:#e6d9bf;border:1px solid #5a4327}
+.code pre{overflow-x:auto;padding:16px 16px 62px;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;scrollbar-width:thin;scrollbar-color:#83693a #0000}
+.code i{font-style:normal;color:#a8957a}
+.copy{position:absolute;right:8px;bottom:8px;min-height:44px;padding:0 16px 2px;font-size:17px}
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px clamp(24px,4vw,56px);margin-top:26px;padding:0;list-style:none}
+.notes li{padding-top:12px;border-top:1px solid #21160f55}
+.notes b{font-weight:600}
+.guide h2+.notes{margin-top:26px}
+.guide .second{margin-top:64px}
+
+@media(max-width:1000px){.places{grid-template-columns:repeat(2,minmax(0,1fr))} .alert .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.steps,.notes{grid-template-columns:minmax(0,1fr)}.hero img{height:56vh}.hero .in{margin-top:-110px}}
+@media(max-width:560px){.places{grid-template-columns:minmax(0,1fr)}.heroes,.units{grid-template-columns:repeat(2,minmax(0,1fr))}.heroes figure:nth-child(n){grid-column:auto}.heroes figure:first-child{grid-column:span 2}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <img src="media/hero.jpg" width="2000" height="1000" alt="Seven heroes around a campfire: a winged demon and an archangel with a burning sword in the middle, with a lich, smith, knight, mage and minotaur around them">
+  <div class="in">
+    <h1>Agentholm</h1>
+    <p>Your Claude Code sessions and subagents as creatures in a dark 3D settlement. See live who is reading, who is writing code, who is running commands, and who is waiting for your approval.</p>
+    <div class="go"><a href="#film">Watch the demo</a><a href="#run">How to run it</a><a href="https://github.com/LukasLewandowski/agentholm">Code on GitHub</a><a href="pl.html" lang="pl" hreflang="pl">Polski</a></div>
+  </div>
+</header>
+
+<main>
+<section class="band film" id="film">
+  <div class="in">
+    <video id="demo" controls playsinline muted preload="metadata" poster="media/poster.jpg" width="1280" height="720"><source src="media/demo.mp4" type="video/mp4"></video>
+    <div class="marks" id="marks" role="group" aria-label="Scenes in the video">
+      <button data-t="4.2"><time>0:04</time>Heroes leave the portal</button>
+      <button data-t="14"><time>0:14</time>The Mage searches the code</button>
+      <button data-t="18.5"><time>0:18</time>The Smith edits a file</button>
+      <button data-t="21.7"><time>0:21</time>An Explore subagent arrives</button>
+      <button data-t="24.6"><time>0:24</time>The Knight asks for approval</button>
+      <button data-t="34.8"><time>0:34</time>The Smith summons a wyvern</button>
+      <button data-t="46.2"><time>0:46</time>The Knight reads in the tower</button>
+      <button data-t="55"><time>0:55</time>Rest by the campfire</button>
+    </div>
+    <p class="lead">The real app, recorded after clicking “Symuluj ruch” (simulate activity). A script moved the camera here; in the app you turn it with the mouse. The video has no sound, and the in-app interface is in Polish for now.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>The tool picks the place</h2>
+    <p class="lead">A Claude Code hook reports the tool name, and the creature walks to where that kind of work is done.</p>
+    <div class="places">
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wieza.jpg"><img loading="lazy" src="media/wieza.gif" style="background:url(media/wieza.jpg) center/cover" width="460" height="346" alt="The Mage casts a spell at a crystal in front of the tower"></picture><h3>Mage Tower</h3><p>Reading and searching: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>. MCP tools end up here too.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/kuznia.jpg"><img loading="lazy" src="media/kuznia.gif" style="background:url(media/kuznia.jpg) center/cover" width="460" height="346" alt="The Smith hammers on the anvil next to the furnace"></picture><h3>Forge</h3><p>Changing files: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>. Every hammer blow throws sparks.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.gif" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="The Knight in the arena with an exclamation mark above the head"></picture><h3>Arena</h3><p><code>Bash</code> commands. The Knight beats up training dummies until it has to ask for your approval.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.gif" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="The Eye of the Abyss flies out of the green portal"></picture><h3>Summoning portal</h3><p>The <code>Agent</code> tool. A hero summons a subagent, which leaves the same way when it is done.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.gif" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="A wyvern works at the anvil"></picture><h3>Subagents at work</h3><p>A summoned creature walks between buildings on its own, in the colour of the session that called it.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.gif" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="The Knight and the Mage by the campfire, an exclamation mark above the Mage"></picture><h3>Tavern campfire</h3><p>Work finished, a notification, or 30 seconds of silence. This is where agents rest.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="band alert">
+  <div class="in">
+    <div>
+      <h2>An exclamation mark means an agent needs you</h2>
+      <p>It appears on a permission request or a notification. The same agent is highlighted in the panel together with the request, here <code>git push --force</code>.</p>
+      <p>The panel also shows every agent's state, its last tool and a short event log.</p>
+    </div>
+    <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="The whole settlement with the panel: the Knight is waiting for approval under a burning exclamation mark">
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>Bestiary</h2>
+    <p class="lead">Colour is the session, species is the role. The cape, the ring on the ground and the portrait frame share one colour between a hero and its subagents. Each new session gets a random hero.</p>
+    <div class="beasts clips">
+      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/archaniol.jpg"><img loading="lazy" src="media/archaniol.gif" style="background:url(media/archaniol.jpg) center/cover" width="560" height="420" alt="The Archangel cuts a training dummy with a burning sword"></picture><figcaption><b>Archangel in the arena</b></figcaption></figure>
+      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/demon-kuznia.jpg"><img loading="lazy" src="media/demon.gif" style="background:url(media/demon-kuznia.jpg) center/cover" width="560" height="420" alt="The Demon swings a cleaver at the anvil"></picture><figcaption><b>Demon in the forge</b></figcaption></figure>
+    </div>
+    <h3 class="kind">Heroes: main sessions</h3>
+    <div class="beasts heroes" id="heroes">
+      <figure><img loading="lazy" src="media/demon.jpg" width="600" height="660" alt=""><figcaption><b>Demon</b><span>a cleaver and a handful of fire</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/archangel.jpg" width="600" height="660" alt=""><figcaption><b>Archangel</b><span>a burning sword</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/mage.jpg" width="600" height="660" alt=""><figcaption><b>Mage</b><span>a crystal staff</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/smith.jpg" width="600" height="660" alt=""><figcaption><b>Smith</b><span>a war hammer</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/knight.jpg" width="600" height="660" alt=""><figcaption><b>Knight</b><span>sword and shield</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/minotaur.jpg" width="600" height="660" alt=""><figcaption><b>Minotaur</b><span>a double-bladed axe</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/lich.jpg" width="600" height="660" alt=""><figcaption><b>Lich</b><span>a scythe and soul fire</span></figcaption></figure>
+    </div>
+    <h3 class="kind">Summoned creatures: subagents</h3>
+    <div class="beasts units">
+      <figure><img loading="lazy" src="media/eye.jpg" width="600" height="660" alt=""><figcaption><b>Eye of the Abyss</b><span>Explore</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/treant.jpg" width="600" height="660" alt=""><figcaption><b>Treant</b><span>Plan</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/golem.jpg" width="600" height="660" alt=""><figcaption><b>Golem</b><span>general-purpose</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/dragon.jpg" width="600" height="660" alt=""><figcaption><b>Wyvern</b><span>other types</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/skeleton.jpg" width="600" height="660" alt=""><figcaption><b>Skeleton</b><span>other types</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/imp.jpg" width="600" height="660" alt=""><figcaption><b>Gargoyle</b><span>other types</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/hound.jpg" width="600" height="660" alt=""><figcaption><b>Cerberus</b><span>other types</span></figcaption></figure>
+      <figure><img loading="lazy" src="media/wraith.jpg" width="600" height="660" alt=""><figcaption><b>Wraith</b><span>other types</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band guide" id="run">
+  <div class="in">
+    <h2>How to run it</h2>
+    <p class="lead">You need Node.js 22.18 or newer. Everything runs on your machine.</p>
+    <div class="steps">
+      <div>
+        <h3>Quick start</h3>
+        <p>Then open <code>http://localhost:4041</code>.</p>
+        <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
+cd agentholm
+npm install
+npm run dev</pre></div>
+        <p>For everyday use a single process on port 4040 is lighter: <code>npm run build</code> once, then <code>npm start</code>.</p>
+      </div>
+      <div>
+        <h3>Demo without Claude Code</h3>
+        <p>Click “Symuluj ruch” in the panel or send a request. The Mage, the Smith, the Knight and two summoned creatures work for about a minute.</p>
+        <div class="code"><pre>curl -X POST localhost:4040/demo</pre></div>
+      </div>
+      <div>
+        <h3>Your own events</h3>
+        <p>The server takes the same JSON that the hooks send.</p>
+        <div class="code"><pre><i># the agent walks to the forge</i>
+curl -X POST localhost:4040/event \
+  -d '{"session_id":"test","hook_event_name":"PreToolUse","tool_name":"Edit"}'
+
+<i># exclamation mark above the head</i>
+curl -X POST localhost:4040/event \
+  -d '{"session_id":"test","hook_event_name":"PermissionRequest","tool_name":"Bash","message":"May I delete dist?"}'
+
+<i># end of the session</i>
+curl -X POST localhost:4040/event \
+  -d '{"session_id":"test","hook_event_name":"SessionEnd"}'</pre></div>
+      </div>
+      <div>
+        <h3>Connect Claude Code</h3>
+        <p>Generate the settings and try them on a single session. Your own settings stay untouched.</p>
+        <div class="code"><pre>npm run hooks
+claude --settings ./claude-settings.local.json</pre></div>
+        <p>To keep it, move the <code>hooks</code> key from that file into <code>~/.claude/settings.json</code>. If you use <code>CLAUDE_CONFIG_DIR</code>, it goes into <code>settings.json</code> in that directory.</p>
+        <p><code>npm run hooks -- --basic</code> writes only the six basic hooks. Without the <code>Notification</code> hook you get no exclamation mark for notifications.</p>
+      </div>
+    </div>
+
+    <h2 class="second">Good to know</h2>
+    <ul class="notes">
+      <li><b>Long commands look like rest.</b> Hooks are silent while a tool is running, so after 30 seconds the agent goes back to the fire.</li>
+      <li><b>The exclamation mark lingers.</b> Claude Code does not report the approval itself, so the mark goes out when the approved tool finishes.</li>
+      <li><b>Your data stays local.</b> The server listens on <code>127.0.0.1</code> only and remembers the tool name with a short description, never file contents or prompts.</li>
+      <li><b>The hook never blocks.</b> It waits one second at most and always succeeds, even when the server is down.</li>
+      <li><b>Bring your own models.</b> Drop <code>.glb</code> files into <code>public/models/</code> and list them in <code>manifest.json</code>. The code stays the same.</li>
+      <li><b>Port 4040 is taken.</b> Start the server with <code>AGENTHOLM_PORT=4050</code> and give the hooks <code>AGENTHOLM_URL=http://localhost:4050</code>.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<script>
+{
+  const video = document.getElementById('demo');
+  const marks = [...document.querySelectorAll('#marks button')];
+  for (const mark of marks) mark.addEventListener('click', () => {
+    video.currentTime = Number(mark.dataset.t);
+    video.play().catch(() => {});
+  });
+  video.addEventListener('timeupdate', () => {
+    const now = marks.findLast((m) => video.currentTime >= Number(m.dataset.t) - 0.05);
+    for (const m of marks) m.setAttribute('aria-current', String(m === now));
+  });
+  for (const box of document.querySelectorAll('.code')) {
+    const button = document.createElement('button');
+    button.className = 'copy';
+    button.type = 'button';
+    button.textContent = 'Copy';
+    button.addEventListener('click', async () => {
+      const pre = box.querySelector('pre');
+      try {
+        await navigator.clipboard.writeText(pre.textContent);
+        button.textContent = 'Copied';
+      } catch {
+        getSelection().selectAllChildren(pre);
+        button.textContent = 'Selected, press copy';
+      }
+      setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+    });
+    box.append(button);
+  }
+}
+</script>
+</body>
+</html>

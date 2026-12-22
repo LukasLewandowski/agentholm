@@ -1,0 +1,149 @@
+import * as THREE from 'three';
+import type { AgentState, LocationId } from '../../shared/protocol.ts';
+import { type Berth, type Booking, Figure } from './figure.ts';
+import { createGround } from './ground.ts';
+import type { ModelLibrary } from './models.ts';
+import { Particles } from './particles.ts';
+import { createArena } from './places/arena.ts';
+import { createForge } from './places/forge.ts';
+import { createLibrary } from './places/library.ts';
+import { type Place, rand, site, vec } from './places/place.ts';
+import { createPortal } from './places/portal.ts';
+import { createTavern } from './places/tavern.ts';
+import type { Stage } from './stage.ts';
+
+/** Świat gry: miejsca, postacie i efekty. Przyjmuje stan agentów, resztę animuje sam. */
+export class Village implements Booking {
+  readonly figures = new Map<string, Figure>();
+  private leaving: Figure[] = [];
+  private stage: Stage;
+  private models: ModelLibrary;
+  private places: Record<LocationId, Place>;
+  private doorway: THREE.Vector3;
+  private taken = new Map<LocationId, Set<number>>();
+  private spots = new Map<LocationId, THREE.Vector3[]>();
+  private fx = { glow: new Particles(900, true), flame: new Particles(220, true, 'flame'), smoke: new Particles(260, false) };
+  private ground = createGround();
+  private motes = 0;
+  private mist = 0;
+
+  constructor(stage: Stage, models: ModelLibrary) {
+    this.stage = stage;
+    this.models = models;
+    const portal = createPortal(this.fx);
+    this.doorway = portal.doorway;
+    this.places = {
+      library: createLibrary(this.fx),
+      forge: createForge(this.fx),
+      arena: createArena(this.fx),
+      tavern: createTavern(this.fx),
+      portal,
+    };
+    stage.scene.add(this.ground.group, this.fx.smoke.points, this.fx.flame.points, this.fx.glow.points);
+    for (const [id, place] of Object.entries(this.places) as [LocationId, Place][]) {
+      const model = models.building(id);
+      if (model) {
+        // Własny model zastępuje bryły, ale miejsca dla agentów i efekty zostają.
+        for (const child of [...place.group.children]) if (!(child instanceof THREE.Light)) child.visible = false;
+        const holder = site(id);
+        holder.add(model);
+        stage.scene.add(holder);
+      }
+      stage.scene.add(place.group);
+    }
+  }
+
+  /** `settled`: agent był tu już wcześniej, więc nie wchodzi przez portal. */
+  upsert(agent: AgentState, settled = false): void {
+    const known = this.figures.get(agent.id);
+    if (known) {
+      known.agent = agent;
+      return;
+    }
+    const figure = new Figure(agent, this.models.creature(agent.species, agent.color), this, this.doorway);
+    this.figures.set(agent.id, figure);
+    this.stage.scene.add(figure.root);
+    if (settled) figure.settle();
+    else this.places.portal.strike(0);
+  }
+
+  remove(id: string): void {
+    const figure = this.figures.get(id);
+    if (!figure) return;
+    figure.leave();
+    this.figures.delete(id);
+    this.leaving.push(figure);
+  }
+
+  claim(location: LocationId): Berth {
+    const taken = this.taken.get(location) ?? new Set();
+    this.taken.set(location, taken);
+    let index = 0;
+    while (taken.has(index)) index++;
+    taken.add(index);
+    const { slots } = this.places[location];
+    return { position: this.spot(location, index).clone(), look: slots[index % slots.length]!.look, location, index };
+  }
+
+  /** Gdy zabraknie miejsc, kolejni stają dalej od celu, aż znajdą wolne pole. */
+  private spot(location: LocationId, index: number): THREE.Vector3 {
+    const { slots } = this.places[location];
+    const spots = this.spots.get(location) ?? slots.map((s) => s.position);
+    this.spots.set(location, spots);
+    while (spots.length <= index) {
+      const slot = slots[spots.length % slots.length]!;
+      const back = slot.position.clone().sub(slot.look).setY(0).normalize().multiplyScalar(0.5);
+      const position = slot.position.clone();
+      do position.add(back); while (spots.some((s) => s.distanceTo(position) < 1.3));
+      spots.push(position);
+    }
+    return spots[index]!;
+  }
+
+  release(berth: Berth): void {
+    this.taken.get(berth.location)?.delete(berth.index);
+  }
+
+  update(dt: number, t: number): void {
+    const busy: Record<LocationId, number> = { library: 0, forge: 0, arena: 0, tavern: 0, portal: 0 };
+    for (const figure of [...this.figures.values(), ...this.leaving]) {
+      const struck = figure.update(dt, t);
+      if (!figure.isWorking || !figure.berth) continue;
+      busy[figure.berth.location]++;
+      if (struck) this.places[figure.berth.location].strike(figure.berth.index);
+    }
+    this.leaving = this.leaving.filter((figure) => {
+      if (!figure.gone) return true;
+      figure.dispose();
+      this.places.portal.strike(0);
+      return false;
+    });
+    for (const [id, place] of Object.entries(this.places) as [LocationId, Place][]) place.update(dt, t, busy[id]);
+
+    this.motes += dt * 5;
+    while (this.motes > 1) {
+      this.motes--;
+      const a = Math.random() * 6.28;
+      const r = rand(6, 27);
+      this.fx.glow.emit({
+        position: vec(Math.cos(a) * r, rand(0.4, 4.5), Math.sin(a) * r), velocity: vec(rand(-0.3, 0.3), rand(0, 0.25), rand(-0.3, 0.3)),
+        color: '#ff9a4a', size: rand(0.04, 0.09), life: rand(4, 8), sway: 0.7, power: 1.6,
+      });
+    }
+    // Mgła pełzająca nisko od strony lasu.
+    this.mist += dt * 4.5;
+    while (this.mist > 1) {
+      this.mist--;
+      const a = Math.random() * 6.28;
+      const r = rand(13, 30);
+      this.fx.smoke.emit({
+        position: vec(Math.cos(a) * r, rand(0.2, 0.9), Math.sin(a) * r), velocity: vec(rand(0.2, 0.7), 0.02, rand(-0.2, 0.2)),
+        color: '#59606a', size: rand(5, 9), grow: 1.5, life: rand(8, 13), alpha: 0.1,
+      });
+    }
+    this.ground.update(t);
+    this.fx.glow.update(dt, this.stage.renderer, this.stage.camera);
+    this.fx.flame.update(dt, this.stage.renderer, this.stage.camera);
+    this.fx.smoke.update(dt, this.stage.renderer, this.stage.camera);
+  }
+}

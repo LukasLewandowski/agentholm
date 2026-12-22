@@ -1,0 +1,40 @@
+{
+  "name": "agentholm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Watch your Claude Code sessions and subagents live as dark-fantasy creatures in a 3D settlement",
+  "license": "MIT",
+  "homepage": "https://lukaslewandowski.github.io/agentholm/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LukasLewandowski/agentholm.git"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n serwer,vite -c yellow,cyan \"node --watch server.ts\" \"vite\"",
+    "build": "tsc --noEmit && vite build",
+    "start": "node server.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "hooks": "node hooks/settings.ts",
+    "test:e2e": "vite build --logLevel error && node --test test/e2e/smoke.test.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/grenze-gotisch": "^5.3.1",
+    "@fontsource/grenze": "^5.3.1",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "@types/ws": "^8.18.2",
+    "concurrently": "^10.1.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

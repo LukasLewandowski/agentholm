@@ -1,0 +1,176 @@
+# Agentholm
+
+[English version](README.md)
+
+Twoje sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Od razu widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę.
+
+[![Siedmiu bohaterów przy ognisku, w środku demon i archanioł](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/pl.html)
+
+**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Podłączenie Claude Code](#podłączenie-claude-code)
+
+Klimat to ukłon w stronę Heroes of Might and Magic III i Disciples II. Wszystkie modele są rysowane proceduralnie w Three.js, więc nie trzeba niczego pobierać. Całość działa lokalnie.
+
+![Demo: bohaterowie wychodzą z portalu, pracują, wzywają subagentów i proszą o zgodę](docs/media/demo.gif)
+
+Fragmenty wbudowanego demo. [Cały film, 72 sekundy](https://lukaslewandowski.github.io/agentholm/pl.html#film).
+
+## Narzędzie wybiera miejsce
+
+Hook Claude Code zgłasza nazwę narzędzia, a postać idzie tam, gdzie taką pracę się wykonuje.
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="docs/media/wieza.gif" alt="Wieża Maga"><br><b>Wieża Maga</b><br>Czytanie i szukanie: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code> oraz narzędzia nieznane, np. MCP</td>
+    <td width="33%" valign="top"><img src="docs/media/kuznia.gif" alt="Kuźnia"><br><b>Kuźnia</b><br>Zmiany w plikach: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>, <code>NotebookEdit</code></td>
+    <td width="33%" valign="top"><img src="docs/media/arena.gif" alt="Arena"><br><b>Arena</b><br>Polecenia: <code>Bash</code></td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><img src="docs/media/portal.gif" alt="Portal przywołań"><br><b>Portal przywołań</b><br><code>Agent</code>: bohater wzywa subagenta, który tędy też odchodzi</td>
+    <td width="33%" valign="top"><img src="docs/media/wiwerna.gif" alt="Subagent przy pracy"><br><b>Subagent przy pracy</b><br>Przywołany stwór sam chodzi po budynkach, w barwie swojej sesji</td>
+    <td width="33%" valign="top"><img src="docs/media/ognisko.gif" alt="Ognisko przed tawerną"><br><b>Ognisko przed tawerną</b><br><code>Stop</code>, <code>Notification</code> albo 30 sekund bez zdarzeń</td>
+  </tr>
+</table>
+
+## Wykrzyknik znaczy: agent czeka na Ciebie
+
+Pojawia się przy prośbie o zgodę i przy powiadomieniu. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj `git push --force`. Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę.
+
+![Cała osada z panelem: Rycerz czeka na zgodę](docs/media/panel.jpg)
+
+## Bestiariusz
+
+**Kolor to sesja.** Peleryna, krąg na ziemi i ramka portretu mają tę samą barwę u bohatera i wszystkich jego subagentów. **Gatunek to rola.** Główne sesje są bohaterami losowanymi dla każdej nowej sesji, a subagenci przywołanymi stworami.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/media/archaniol.gif" alt="Archanioł na arenie"><br><b>Archanioł na arenie</b></td>
+    <td width="50%" align="center"><img src="docs/media/demon.gif" alt="Demon w kuźni"><br><b>Demon w kuźni</b></td>
+  </tr>
+</table>
+
+### Bohaterowie: główne sesje
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/media/demon.jpg" width="190" alt="Demon"><br><b>Demon</b></td>
+    <td align="center"><img src="docs/media/archangel.jpg" width="190" alt="Archanioł"><br><b>Archanioł</b></td>
+    <td align="center"><img src="docs/media/mage.jpg" width="190" alt="Mag"><br><b>Mag</b></td>
+    <td align="center"><img src="docs/media/smith.jpg" width="190" alt="Kowal"><br><b>Kowal</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/media/knight.jpg" width="190" alt="Rycerz"><br><b>Rycerz</b></td>
+    <td align="center"><img src="docs/media/minotaur.jpg" width="190" alt="Minotaur"><br><b>Minotaur</b></td>
+    <td align="center"><img src="docs/media/lich.jpg" width="190" alt="Licz"><br><b>Licz</b></td>
+  </tr>
+</table>
+
+### Przywołane stwory: subagenci
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/media/eye.jpg" width="190" alt="Oko Otchłani"><br><b>Oko Otchłani</b><br><sub>Explore</sub></td>
+    <td align="center"><img src="docs/media/treant.jpg" width="190" alt="Ent"><br><b>Ent</b><br><sub>Plan</sub></td>
+    <td align="center"><img src="docs/media/golem.jpg" width="190" alt="Golem"><br><b>Golem</b><br><sub>general-purpose</sub></td>
+    <td align="center"><img src="docs/media/dragon.jpg" width="190" alt="Wiwerna"><br><b>Wiwerna</b><br><sub>pozostałe typy</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/media/skeleton.jpg" width="190" alt="Kościej"><br><b>Kościej</b><br><sub>pozostałe typy</sub></td>
+    <td align="center"><img src="docs/media/imp.jpg" width="190" alt="Gargulec"><br><b>Gargulec</b><br><sub>pozostałe typy</sub></td>
+    <td align="center"><img src="docs/media/hound.jpg" width="190" alt="Cerber"><br><b>Cerber</b><br><sub>pozostałe typy</sub></td>
+    <td align="center"><img src="docs/media/wraith.jpg" width="190" alt="Upiór"><br><b>Upiór</b><br><sub>pozostałe typy</sub></td>
+  </tr>
+</table>
+
+## Uruchomienie
+
+Wymagany Node.js 22.18 lub nowszy.
+
+```bash
+git clone https://github.com/LukasLewandowski/agentholm.git
+cd agentholm
+npm install
+npm run dev
+```
+
+Otwórz **http://localhost:4041** i kliknij **Symuluj ruch**.
+
+| Polecenie | Co robi |
+|---|---|
+| `npm run dev` | serwer zdarzeń (4040) i frontend Vite (4041) |
+| `npm run build` | sprawdza typy i buduje frontend do `dist/` |
+| `npm start` | jeden proces na porcie 4040: serwer i zbudowany frontend |
+| `npm run hooks` | zapisuje `claude-settings.local.json` z hookami dla Twojego komputera |
+| `npm test` | testy logiki, serwera, hooków, stworów i ruchu |
+| `npm run test:e2e` | zbudowana aplikacja w prawdziwej przeglądarce (wymaga Google Chrome) |
+
+Na co dzień lżejszy jest `npm start`. Najpierw raz uruchom `npm run build`, potem otwieraj http://localhost:4040.
+
+## Test bez Claude Code
+
+```bash
+# Demo: Mag, Kowal i Rycerz oraz dwa przywołane stwory (ok. minuty)
+curl -X POST localhost:4040/demo
+
+# Własny agent idzie do kuźni
+curl -X POST localhost:4040/event -d '{"session_id":"test","hook_event_name":"PreToolUse","tool_name":"Edit"}'
+
+# Prośba o zgodę: wykrzyknik nad głową
+curl -X POST localhost:4040/event -d '{"session_id":"test","hook_event_name":"PermissionRequest","tool_name":"Bash","message":"Mogę usunąć dist?"}'
+
+# Subagent wychodzi z portalu i idzie do wieży
+curl -X POST localhost:4040/event -d '{"session_id":"test","agent_id":"a1","agent_type":"Explore","hook_event_name":"PreToolUse","tool_name":"Grep"}'
+
+# Koniec pracy subagenta i całej sesji
+curl -X POST localhost:4040/event -d '{"session_id":"test","agent_id":"a1","hook_event_name":"SubagentStop"}'
+curl -X POST localhost:4040/event -d '{"session_id":"test","hook_event_name":"SessionEnd"}'
+
+# Aktualny stan
+curl localhost:4040/state
+```
+
+## Podłączenie Claude Code
+
+Wygeneruj ustawienia i wypróbuj je na jednej sesji. Twoje własne ustawienia zostają bez zmian:
+
+```bash
+npm run hooks
+claude --settings ./claude-settings.local.json
+```
+
+Na stałe: przenieś klucz `hooks` z tego pliku do `~/.claude/settings.json`, a jeśli używasz `CLAUDE_CONFIG_DIR`, do `$CLAUDE_CONFIG_DIR/settings.json`.
+
+Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sześć podstawowych hooków: `SessionStart`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `SubagentStop` i `Stop`. Bez `Notification` nie zobaczysz wykrzyknika przy powiadomieniach, a bez `SessionEnd` zamknięta sesja siedzi przy ognisku jeszcze 30 minut. Szablony to `claude-settings-snippet.json` i `claude-settings-snippet.full.json`.
+
+`hooks/send-event.sh` nie przeszkadza Claude Code: czeka najwyżej sekundę, niczego nie wypisuje i zawsze kończy się kodem 0, także przy wyłączonym serwerze. Po przeniesieniu projektu uruchom `npm run hooks` jeszcze raz.
+
+## Dobrze wiedzieć
+
+- **Długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 30 sekundach agent wraca do ogniska. Próg to `idleAfterMs` w `server/registry.ts`.
+- **Wykrzyknik znika z opóźnieniem.** Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia.
+- **Dane zostają u Ciebie.** Serwer słucha tylko na `127.0.0.1` i odrzuca żądania z obcych stron. Trzyma w pamięci nazwę narzędzia i krótki opis (nazwa pliku, opis polecenia), bez treści plików i promptów.
+- **Zajęty port 4040?** Często używa go ngrok. Ustaw `AGENTHOLM_PORT=4050` dla serwera, a dla hooków `AGENTHOLM_URL=http://localhost:4050`.
+
+## Własne modele .glb
+
+Wrzuć pliki do `public/models/` i dopisz je do `manifest.json`. Kod zostaje bez zmian. Szczegóły: [public/models/README.md](public/models/README.md). Mapę narzędzi zmienisz w `shared/tools.ts`.
+
+## Struktura
+
+```
+server.ts               start serwera
+server/registry.ts      zdarzenia hooków → stan agentów (cała logika)
+server/app.ts           HTTP, WebSocket, pliki statyczne
+server/demo.ts          scenariusz demo
+shared/                 wspólne typy i mapa narzędzi
+src/world/places/       budynki
+src/world/creatures/    stwory i ich animacje
+src/world/models.ts     podmiana na .glb
+src/world/figure.ts     zachowanie postaci: marsz, praca, odejście
+src/hud.ts              panel z listą i kroniką
+hooks/send-event.sh     hook Claude Code
+docs/                   strona z prezentacją
+```
+
+## Licencja
+
+[MIT](LICENSE). Fonty Grenze i Grenze Gotisch są na licencji [SIL Open Font License](docs/fonts/LICENSE). To projekt fanowski, niezwiązany z Anthropic, Ubisoftem ani twórcami Disciples, i nie zawiera żadnych materiałów z tych gier.
