@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Agentholm</title>
-<meta name="description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Jest też gra, w której pracujesz prosto z osady.">
+<meta name="description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Możesz też zagrać i pracować prosto z osady.">
 <link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Agentholm">
-<meta property="og:description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Jest też gra, w której pracujesz prosto z osady.">
+<meta property="og:description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Możesz też zagrać i pracować prosto z osady.">
 <meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
 <meta property="og:locale" content="pl_PL">
@@ -126,8 +126,8 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <img src="media/hero.jpg" width="2000" height="1000" alt="Siedmiu bohaterów przy ognisku: w środku demon ze skrzydłami i archanioł z płonącym mieczem, po bokach licz, kowal, rycerz, mag i minotaur">
   <div class="in">
     <h1>Agentholm</h1>
-    <p>Twoje sesje i subagenci Claude Code jako stwory w mrocznej osadzie 3D. Na żywo widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę. Następny krok to gra, w której się pracuje.</p>
-    <div class="go"><a href="#film">Obejrzyj demo</a><a href="#gra">Zobacz grę</a><a href="#uruchom">Jak uruchomić</a><a href="https://github.com/LukasLewandowski/agentholm">Kod na GitHubie</a><a href="index.html" lang="en" hreflang="en">English</a></div>
+    <p>Twoje sesje i subagenci Claude Code jako stwory w mrocznej osadzie 3D. Na żywo widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę. Możesz ich oglądać albo wejść i stamtąd pracować.</p>
+    <div class="go"><a href="#film">Obejrzyj demo</a><a href="#gra">Oglądaj albo graj</a><a href="#uruchom">Jak uruchomić</a><a href="https://github.com/LukasLewandowski/agentholm">Kod na GitHubie</a><a href="index.html" lang="en" hreflang="en">English</a></div>
   </div>
 </header>
 
@@ -152,16 +152,17 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 <section class="band play" id="gra">
   <div class="in">
     <div>
-      <h2>Od oglądania do pracy</h2>
-      <p>Agentholm zaczął jako podgląd i podgląd zostaje. Teraz kierunek to gra, w której pracujesz zamiast w terminalu.</p>
-      <p>Jesteś rycerzem, a Claude to mag u Twojego boku. Subagenci z Twojego repo mieszkają przy ognisku, biorą zadania i przynoszą raporty jako zwoje. Gdy agent potrzebuje zgody, przybiega do Ciebie z diffem.</p>
-      <p>To grywalny proof of concept. Demo poniżej niczego nie uruchamia i nie zużywa tokenów.</p>
+      <h2>Oglądaj albo graj</h2>
+      <p>Jedna osada, dwa tryby. <b>Oglądaj</b> pokazuje sesje z Twoich terminali i nigdy nie uruchamia agentów. <b>Graj</b> służy do pracy w samej osadzie.</p>
+      <p>W grze jesteś rycerzem, a Claude to mag u Twojego boku. Subagenci z Twojego repo mieszkają przy ognisku, biorą zadania i przynoszą raporty jako zwoje. Gdy agent potrzebuje zgody, przybiega do Ciebie z diffem.</p>
+      <p>Tryb gry to proof of concept z własnymi zależnościami, ponad 400 MB. Jego demo niczego nie uruchamia i nie zużywa tokenów.</p>
       <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
 npm install --prefix game
+npm run build
 npm run build --prefix game
-npm run demo --prefix game</pre></div>
+npm start</pre></div>
       <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">Jak grać (po angielsku)</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.pl.md">Dokąd zmierza projekt i dlaczego jeszcze nie Tauri ani Bevy</a></p>
     </div>
     <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="Gra: raport z code review otwarty jako zwój, a obok prośba Claude'a o zgodę na edycję pliku">
@@ -233,12 +234,12 @@ npm run demo --prefix game</pre></div>
     <div class="steps">
       <div>
         <h3>Start</h3>
-        <p>Potem otwórz <code>http://localhost:4041</code>.</p>
         <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
-npm run dev</pre></div>
-        <p>Na co dzień lżejszy jest jeden proces na porcie 4040: raz <code>npm run build</code>, potem <code>npm start</code>.</p>
+npm run build
+npm start</pre></div>
+        <p>Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z terminala. Potem wybierz „Oglądaj” albo „Graj”.</p>
       </div>
       <div>
         <h3>Demo bez Claude Code</h3>

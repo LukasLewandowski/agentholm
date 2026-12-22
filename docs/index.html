@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Agentholm</title>
-<meta name="description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who needs you, or try the game and work from the settlement itself.">
+<meta name="description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who needs you, or play and work from the settlement itself.">
 <link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Agentholm">
-<meta property="og:description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who needs you, or try the game and work from the settlement itself.">
+<meta property="og:description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who needs you, or play and work from the settlement itself.">
 <meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/">
 <meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
 <meta property="og:locale" content="en_US">
@@ -126,8 +126,8 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <img src="media/hero.jpg" width="2000" height="1000" alt="Seven heroes around a campfire: a winged demon and an archangel with a burning sword in the middle, with a lich, smith, knight, mage and minotaur around them">
   <div class="in">
     <h1>Agentholm</h1>
-    <p>Your Claude Code sessions and subagents as creatures in a dark 3D settlement. See live who is reading, who is writing code, who is running commands, and who is waiting for your approval. The next step is a game you work from.</p>
-    <div class="go"><a href="#film">Watch the demo</a><a href="#game">See the game</a><a href="#run">How to run it</a><a href="https://github.com/LukasLewandowski/agentholm">Code on GitHub</a><a href="pl.html" lang="pl" hreflang="pl">Polski</a></div>
+    <p>Your Claude Code sessions and subagents as creatures in a dark 3D settlement. See live who is reading, who is writing code, who is running commands, and who is waiting for your approval. Watch them, or walk in and work from there.</p>
+    <div class="go"><a href="#film">Watch the demo</a><a href="#game">Watch or play</a><a href="#run">How to run it</a><a href="https://github.com/LukasLewandowski/agentholm">Code on GitHub</a><a href="pl.html" lang="pl" hreflang="pl">Polski</a></div>
   </div>
 </header>
 
@@ -152,16 +152,17 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 <section class="band play" id="game">
   <div class="in">
     <div>
-      <h2>From watching to working</h2>
-      <p>Agentholm began as a viewer, and the viewer stays. The direction now is a game you work from instead of a terminal.</p>
-      <p>You are the knight and Claude is the mage at your side. Subagents from your repository live by the campfire, take tasks and bring their reports back as scrolls. When an agent needs approval, it runs to you with the diff.</p>
-      <p>It is a playable proof of concept. The demo below runs nothing and uses no tokens.</p>
+      <h2>Watch or play</h2>
+      <p>One settlement, two modes. <b>Watch</b> shows the sessions from your terminals and never starts an agent. <b>Play</b> is for working from the settlement itself.</p>
+      <p>In Play you are the knight and Claude is the mage at your side. Subagents from your repository live by the campfire, take tasks and bring their reports back as scrolls. When an agent needs approval, it runs to you with the diff.</p>
+      <p>Play is a proof of concept with its own dependencies, over 400 MB. Its demo runs nothing and uses no tokens.</p>
       <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
 npm install --prefix game
+npm run build
 npm run build --prefix game
-npm run demo --prefix game</pre></div>
+npm start</pre></div>
       <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">How to play</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.md">Where the project is going, and why not Tauri or Bevy yet</a></p>
     </div>
     <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="The game: a code review report open as a scroll, and next to it Claude asking for approval to edit a file">
@@ -233,12 +234,12 @@ npm run demo --prefix game</pre></div>
     <div class="steps">
       <div>
         <h3>Quick start</h3>
-        <p>Then open <code>http://localhost:4041</code>.</p>
         <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
-npm run dev</pre></div>
-        <p>For everyday use a single process on port 4040 is lighter: <code>npm run build</code> once, then <code>npm start</code>.</p>
+npm run build
+npm start</pre></div>
+        <p>The start screen opens by itself on macOS. Elsewhere open the printed link. Then choose “Oglądaj” (watch) or “Graj” (play).</p>
       </div>
       <div>
         <h3>Demo without Claude Code</h3>

@@ -4,11 +4,11 @@
 
 Your Claude Code sessions and subagents, live, as creatures in a dark-fantasy 3D settlement. See at a glance who is reading, who is writing code, who is running commands, and who is waiting for your approval.
 
-**The direction: from watching to working.** A [playable proof of concept](#from-watching-to-working) already lets you prompt Claude Code from inside the settlement.
+**One settlement, two modes.** Watch the sessions you run in your terminals, or [play](#watch-or-play): walk in as a knight and work with Claude Code from there.
 
 [![Seven heroes around a campfire, a demon and an archangel in the middle](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/)
 
-**[See the full preview with video](https://lukaslewandowski.github.io/agentholm/)** · [Quick start](#quick-start) · [Connect Claude Code](#connect-claude-code) · [The game](#from-watching-to-working)
+**[See the full preview with video](https://lukaslewandowski.github.io/agentholm/)** · [Quick start](#quick-start) · [Connect Claude Code](#connect-claude-code) · [Watch or play](#watch-or-play)
 
 The look is inspired by Heroes of Might and Magic III and Disciples II. Every model is drawn procedurally in Three.js, so there are no assets to download. Everything runs on your machine.
 
@@ -16,21 +16,26 @@ The look is inspired by Heroes of Might and Magic III and Disciples II. Every mo
 
 Clips from the built-in demo. [Watch the whole 72-second video](https://lukaslewandowski.github.io/agentholm/#film).
 
-## From watching to working
+## Watch or play
 
-Agentholm began as a viewer, and the viewer stays. The next step is a game you can work from instead of a terminal: you walk around the same settlement, give tasks to Claude and your subagents, read their reports as scrolls and answer permission requests.
+`npm start` opens the settlement with two gates.
+
+![The start screen: the settlement at night with two gates, Watch and Play](docs/media/start.jpg)
+
+- **Watch** (*Oglądaj*) shows the sessions you run in your terminals. It never starts or controls an agent.
+- **Play** (*Graj*) is for working from the settlement instead of a terminal. You walk around, give tasks to Claude and your subagents, read their reports as scrolls and answer permission requests.
 
 ![A subagent's report open as a scroll while Claude asks to edit a file](docs/media/game.jpg)
 
-It is a proof of concept in [`game/`](game/README.md): a separate process with its own dependencies, so the viewer stays light and still only watches.
+Play is a proof of concept. It has its own dependencies (over 400 MB), so watching stays light and you install it only if you want it:
 
 ```bash
-npm install && npm install --prefix game && npm run build --prefix game
-npm run demo --prefix game        # a scripted agent, uses no tokens
-node game/server.ts ~/my-project  # real Claude Code in your project
+npm install --prefix game && npm run build --prefix game
+npm start                       # choose Play, then your project or the demo
+npm start -- play ~/my-project  # or walk straight in
 ```
 
-[Where the project is going](docs/direction.md), including why it stays in the browser for now and does not move to Tauri or Bevy yet.
+The demo has a scripted agent: it runs nothing and uses no tokens. Read [how to play](game/README.md) and [where the project is going](docs/direction.md), including why it stays in the browser for now and does not move to Tauri or Bevy yet.
 
 ## The tool picks the place
 
@@ -107,22 +112,25 @@ You need Node.js 22.18 or newer.
 git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
-npm run dev
+npm run build
+npm start
 ```
 
-Open **http://localhost:4041** and click **Symuluj ruch** (simulate activity). The in-app interface is in Polish for now.
+The start screen opens by itself on macOS. Elsewhere open the printed link. Choose **Oglądaj** (watch) and click **Symuluj ruch** (simulate activity). The in-app interface is in Polish for now.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | event server (4040) and the Vite frontend (4041) |
+| `npm start` | start screen (4042) and the viewer (4040), which listens for hooks right away |
+| `npm start -- watch` | the viewer only |
+| `npm start -- play <folder>` | the game only, in the given project |
+| `npm run dev` | for work on the viewer: event server (4040) and the Vite frontend (4041) |
 | `npm run build` | type check and frontend build into `dist/` |
-| `npm start` | one process on port 4040: server plus the built frontend |
 | `npm run hooks` | writes `claude-settings.local.json` with hooks for your machine |
 | `npm run lint` | oxlint for the viewer and the game |
 | `npm test` | logic, server, hook, creature and movement tests |
 | `npm run test:e2e` | the built app in a real browser (needs Google Chrome) |
 
-For everyday use `npm start` is lighter. Run `npm run build` once first, then open http://localhost:4040.
+Add `--no-open` to any `npm start` to keep the browser closed.
 
 ## Try it without Claude Code
 
@@ -176,16 +184,19 @@ Drop files into `public/models/` and list them in `manifest.json`. The code stay
 ## Structure
 
 ```
-server.ts               starts the server
+start.ts                npm start: the start screen and both modes
+server.ts               starts the viewer's server
 server/registry.ts      hook events → agent state (all the logic)
 server/app.ts           HTTP, WebSocket, static files
 server/demo.ts          demo script
+server/launcher.ts      start screen server
 shared/                 shared types and the tool map
 src/world/places/       buildings
 src/world/creatures/    creatures and their animations
 src/world/models.ts     swapping in .glb models
 src/world/figure.ts     movement: walking, working, leaving
 src/hud.ts              panel with the roster and the log
+src/start/              start screen
 hooks/send-event.sh     Claude Code hook
 game/                   the game: work with Claude Code from the settlement
 docs/                   the preview page

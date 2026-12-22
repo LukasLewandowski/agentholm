@@ -4,11 +4,11 @@
 
 Twoje sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Od razu widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę.
 
-**Kierunek: od oglądania do pracy.** Jest już [grywalny proof of concept](#od-oglądania-do-pracy), w którym wysyłasz prompty do Claude Code prosto z osady.
+**Jedna osada, dwa tryby.** Oglądaj sesje uruchomione w terminalach albo [graj](#oglądaj-albo-graj): wejdź do osady jako rycerz i stamtąd pracuj z Claude Code.
 
 [![Siedmiu bohaterów przy ognisku, w środku demon i archanioł](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/pl.html)
 
-**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Podłączenie Claude Code](#podłączenie-claude-code) · [Gra](#od-oglądania-do-pracy)
+**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Podłączenie Claude Code](#podłączenie-claude-code) · [Oglądaj albo graj](#oglądaj-albo-graj)
 
 Klimat to ukłon w stronę Heroes of Might and Magic III i Disciples II. Wszystkie modele są rysowane proceduralnie w Three.js, więc nie trzeba niczego pobierać. Całość działa lokalnie.
 
@@ -16,21 +16,26 @@ Klimat to ukłon w stronę Heroes of Might and Magic III i Disciples II. Wszystk
 
 Fragmenty wbudowanego demo. [Cały film, 72 sekundy](https://lukaslewandowski.github.io/agentholm/pl.html#film).
 
-## Od oglądania do pracy
+## Oglądaj albo graj
 
-Agentholm zaczął jako podgląd i podgląd zostaje. Następny krok to gra, w której pracujesz zamiast w terminalu: chodzisz po tej samej osadzie, zlecasz zadania Claude'owi i subagentom, czytasz ich raporty jako zwoje i odpowiadasz na prośby o zgodę.
+`npm start` otwiera osadę z dwiema bramami.
+
+![Ekran startowy: nocna osada i dwie bramy, Oglądaj i Graj](docs/media/start.jpg)
+
+- **Oglądaj** pokazuje sesje uruchomione w Twoich terminalach. Nigdy nie uruchamia agentów i nimi nie steruje.
+- **Graj** służy do pracy w osadzie zamiast w terminalu. Chodzisz po niej, zlecasz zadania Claude'owi i subagentom, czytasz ich raporty jako zwoje i odpowiadasz na prośby o zgodę.
 
 ![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
 
-To proof of concept w folderze [`game/`](game/README.md): osobny proces z własnymi zależnościami, więc podgląd zostaje lekki i nadal tylko patrzy.
+Tryb gry to proof of concept. Ma własne zależności (ponad 400 MB), więc oglądanie zostaje lekkie, a grę instalujesz tylko wtedy, gdy chcesz:
 
 ```bash
-npm install && npm install --prefix game && npm run build --prefix game
-npm run demo --prefix game         # udawany agent, nie zużywa tokenów
-node game/server.ts ~/moj-projekt  # prawdziwy Claude Code w Twoim projekcie
+npm install --prefix game && npm run build --prefix game
+npm start                        # wybierz Graj, a potem swój projekt albo demo
+npm start -- play ~/moj-projekt  # albo wejdź od razu
 ```
 
-[Dokąd zmierza projekt](docs/direction.pl.md), także dlaczego na razie zostaje w przeglądarce, a nie w Tauri czy Bevy.
+W demo gra udawany agent: niczego nie uruchamia i nie zużywa tokenów. Przeczytaj, [jak grać](game/README.md) (po angielsku) i [dokąd zmierza projekt](docs/direction.pl.md), także dlaczego na razie zostaje w przeglądarce, a nie w Tauri czy Bevy.
 
 ## Narzędzie wybiera miejsce
 
@@ -107,22 +112,25 @@ Wymagany Node.js 22.18 lub nowszy.
 git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
-npm run dev
+npm run build
+npm start
 ```
 
-Otwórz **http://localhost:4041** i kliknij **Symuluj ruch**.
+Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z terminala. Wybierz **Oglądaj** i kliknij **Symuluj ruch**.
 
 | Polecenie | Co robi |
 |---|---|
-| `npm run dev` | serwer zdarzeń (4040) i frontend Vite (4041) |
+| `npm start` | ekran startowy (4042) i podgląd (4040), który od razu słucha hooków |
+| `npm start -- watch` | sam podgląd |
+| `npm start -- play <folder>` | sama gra, w podanym projekcie |
+| `npm run dev` | do pracy nad podglądem: serwer zdarzeń (4040) i frontend Vite (4041) |
 | `npm run build` | sprawdza typy i buduje frontend do `dist/` |
-| `npm start` | jeden proces na porcie 4040: serwer i zbudowany frontend |
 | `npm run hooks` | zapisuje `claude-settings.local.json` z hookami dla Twojego komputera |
 | `npm run lint` | oxlint dla podglądu i gry |
 | `npm test` | testy logiki, serwera, hooków, stworów i ruchu |
 | `npm run test:e2e` | zbudowana aplikacja w prawdziwej przeglądarce (wymaga Google Chrome) |
 
-Na co dzień lżejszy jest `npm start`. Najpierw raz uruchom `npm run build`, potem otwieraj http://localhost:4040.
+Z `--no-open` żadne z poleceń `npm start` nie otworzy przeglądarki.
 
 ## Test bez Claude Code
 
@@ -176,16 +184,19 @@ Wrzuć pliki do `public/models/` i dopisz je do `manifest.json`. Kod zostaje bez
 ## Struktura
 
 ```
-server.ts               start serwera
+start.ts                npm start: ekran startowy i oba tryby
+server.ts               start serwera podglądu
 server/registry.ts      zdarzenia hooków → stan agentów (cała logika)
 server/app.ts           HTTP, WebSocket, pliki statyczne
 server/demo.ts          scenariusz demo
+server/launcher.ts      serwer ekranu startowego
 shared/                 wspólne typy i mapa narzędzi
 src/world/places/       budynki
 src/world/creatures/    stwory i ich animacje
 src/world/models.ts     podmiana na .glb
 src/world/figure.ts     zachowanie postaci: marsz, praca, odejście
 src/hud.ts              panel z listą i kroniką
+src/start/              ekran startowy
 hooks/send-event.sh     hook Claude Code
 game/                   gra: praca z Claude Code prosto z osady
 docs/                   strona z prezentacją
