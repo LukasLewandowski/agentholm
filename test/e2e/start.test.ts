@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync } from 'node:fs';
+import { type AddressInfo, createServer } from 'node:net';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { chromium } from 'playwright-core';
+
+const ROOT = join(import.meta.dirname, '../..');
+const ready = existsSync(join(ROOT, 'game/dist/index.html')) && existsSync(join(ROOT, 'game/node_modules'));
+
+async function freePort(): Promise<number> {
+  const probe = createServer().listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address() as AddressInfo;
+  probe.close();
+  await once(probe, 'close');
+  return port;
+}
+
+/** Prawdziwe `npm start`: ekran startowy, podgląd i gra w osobnych procesach. */
+test('z ekranu startowego do podglądu i do gry', { timeout: 60_000, skip: ready ? false : 'gra nie jest zbudowana' }, async (t) => {
+  const viewerPort = await freePort();
+  const app: ChildProcess = spawn(process.execPath, ['start.ts', '--no-open'], {
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, AGENTHOLM_PORT: String(viewerPort), AGENTHOLM_START_PORT: String(await freePort()) },
+  });
+  t.after(() => app.kill('SIGKILL'));
+  let output = '';
+  const link = await new Promise<string>((found) => app.stdout!.on('data', (data) => {
+    output += data;
+    const url = /Agentholm: (http\S+)/.exec(output)?.[1];
+    if (url) found(url);
+  }));
+
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+
+  await page.goto(link);
+  await page.getByRole('button', { name: /^Oglądaj/ }).click();
+  await page.getByText('Agentholm jest pusty').waitFor();
+  assert.equal(new URL(page.url()).port, String(viewerPort));
+
+  await page.goto(new URL(link).origin);
+  await page.getByRole('button', { name: /^Graj/ }).click();
+  await page.getByLabel('Folder projektu').fill('/nie/ma/takiego');
+  await page.keyboard.press('Enter');
+  await page.getByText('Nie ma takiego folderu').waitFor();
+  problems.length = 0; // Chrome wypisuje w konsoli każdą odpowiedź 400, także tę zamierzoną.
+
+  await page.getByRole('button', { name: 'Najpierw demo' }).click();
+  await page.locator('.party', { hasText: 'code-reviewer' }).waitFor();
+  const game = new URL(page.url()).origin;
+  assert.deepEqual(problems, []);
+
+  // Koniec ekranu startowego kończy też podgląd i grę.
+  app.kill('SIGTERM');
+  assert.deepEqual(await once(app, 'exit'), [0, null]);
+  for (const url of [game, `http://localhost:${viewerPort}`]) await assert.rejects(fetch(url), url);
+});

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
+import { openBrowser } from '../server/guard.ts';
 import { demoAgent } from './server/demo.ts';
 import { createGame } from './server/game.ts';
 
@@ -55,17 +56,23 @@ app.server.on('error', (error: NodeJS.ErrnoException) => {
   fail(error.code === 'EADDRINUSE' ? `Port ${values.port} jest zajęty. Podaj inny: --port 4061` : String(error));
 });
 app.server.listen(Number(values.port), '127.0.0.1', () => {
-  const url = `http://localhost:${values.port}/#${app.token}`;
+  const url = `http://localhost:${(app.server.address() as AddressInfo).port}/#${app.token}`;
   console.log(`${values.demo ? 'Demo' : 'Projekt'}: ${cwd}\nGra: ${url}\nLink zawiera token, który pozwala sterować agentem. Nie udostępniaj go.`);
-  if (!values['no-open'] && process.platform === 'darwin') spawn('open', [url], { stdio: 'ignore', detached: true }).unref();
+  if (!values['no-open']) openBrowser(url);
+  process.send?.({ url }); // Ekran startowy czeka na link.
   session.start().catch(() => {}); // Powód trafia do rozmowy w grze.
 });
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    const id = world.realm.sessionId;
-    if (id && !values.demo) console.log(`\nWznowisz tę rozmowę przez --resume ${id}`);
-    session.close();
-    void app.close().then(() => process.exit(0));
-  });
-}
+let stopping = false;
+const stop = () => {
+  if (stopping) return;
+  stopping = true;
+  const id = world.realm.sessionId;
+  if (id && !values.demo) console.log(`\nWznowisz tę rozmowę przez --resume ${id}`);
+  session.close();
+  void app.close().then(() => process.exit(0));
+};
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+// Ekran startowy zniknął bez pożegnania: agent nie może zostać bez opieki.
+process.on('disconnect', stop);
