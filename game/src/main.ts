@@ -124,7 +124,8 @@ addEventListener('keydown', (e) => {
   if (resident) approach(resident.id);
   else if (e.key === 'Enter') composer.open(null);
   else if (e.code === 'KeyE') approach(nearest ?? COMPANION);
-  else if (e.code === 'KeyR') reader.isOpen && !reader.unreadCount ? reader.close() : reader.openLatest();
+  else if (e.code === 'KeyR' && reader.isOpen && !reader.unreadCount) reader.close();
+  else if (e.code === 'KeyR') reader.openLatest();
   else if (e.code === 'KeyP') send({ type: 'interrupt' });
   else return;
   player.halt();
