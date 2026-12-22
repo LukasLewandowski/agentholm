@@ -2,7 +2,7 @@ import type {
   AgentState, HeroSpecies, LogEntry, ServerMessage, Species, UnitSpecies,
 } from '../shared/protocol.ts';
 import { BANNERS, LOCATION_LABEL } from '../shared/protocol.ts';
-import { ASKS_HUMAN, clip, describeInput, locationForTool, toolLabel } from '../shared/tools.ts';
+import { ASKS_HUMAN, clip, describeInput, describeRequest, locationForTool, toolLabel } from '../shared/tools.ts';
 
 const HEROES: HeroSpecies[] = ['mage', 'smith', 'knight', 'minotaur', 'lich', 'archangel', 'demon'];
 const UNITS: UnitSpecies[] = ['golem', 'dragon', 'skeleton', 'imp', 'treant', 'eye', 'hound', 'wraith'];
@@ -14,6 +14,14 @@ const UNIT_FOR_TYPE: Record<string, UnitSpecies> = {
   'general-purpose': 'golem',
 };
 
+/**
+ * Powiadomienia, po których sesja naprawdę stoi i czeka na człowieka. Reszta (idle_prompt minutę
+ * po każdym Stop, auth_success itd.) tylko informuje, więc nie daje wykrzyknika.
+ */
+const NEEDS_HUMAN = new Set([
+  'permission_prompt', 'elicitation_dialog', 'elicitation_url_dialog', 'agent_needs_input', 'quota_auto_resume_stale',
+]);
+
 const LOG_SIZE = 40;
 /** Równoległe narzędzia startują w tej samej chwili; ich PreToolUse nie kasuje wykrzyknika. */
 const PARALLEL_WINDOW_MS = 1000;
@@ -22,15 +30,29 @@ export interface RegistryOptions {
   emit: (message: ServerMessage) => void;
   now?: () => number;
   idleAfterMs?: number;
+  /** Hooki milczą, gdy narzędzie działa. Tyle czekamy na jego koniec, zanim uznamy, że zdarzenie przepadło. */
+  callTimeoutMs?: number;
   /** Sesja bez zdarzeń przez ten czas znika (np. zamknięta bez hooka SessionEnd). */
   staleAfterMs?: number;
+  /** To samo dla agenta z wykrzyknikiem: prośba ma przetrwać noc. */
+  askingStaleAfterMs?: number;
+}
+
+/** Wywołanie narzędzia, które ruszyło i jeszcze się nie skończyło. */
+interface Call {
+  at: number;
+  signature: string;
+  tool: string;
+  detail: string | null;
 }
 
 /** Stan, którego przeglądarka nie potrzebuje. */
 interface Internal {
   state: AgentState;
-  currentCall: string | null;
-  asking: { call: string | null; at: number } | null;
+  /** Trwające wywołania według tool_use_id, od najstarszego. */
+  calls: Map<string, Call>;
+  /** PermissionRequest nie niesie tool_use_id, więc prośbę wiąże z narzędziem sygnatura. */
+  asking: { signature: string | null; at: number } | null;
 }
 
 interface HookEvent {
@@ -40,6 +62,8 @@ interface HookEvent {
   agent_type: string | null;
   tool_name: string | null;
   tool_input: unknown;
+  tool_use_id: string | null;
+  notification_type: string | null;
   message: string | null;
   cwd: string | null;
   source: string | null;
@@ -57,13 +81,17 @@ export class AgentRegistry {
   private emit: (message: ServerMessage) => void;
   private now: () => number;
   private idleAfterMs: number;
+  private callTimeoutMs: number;
   private staleAfterMs: number;
+  private askingStaleAfterMs: number;
 
   constructor(options: RegistryOptions) {
     this.emit = options.emit;
     this.now = options.now ?? Date.now;
     this.idleAfterMs = options.idleAfterMs ?? 30_000;
+    this.callTimeoutMs = options.callTimeoutMs ?? 10 * 60_000;
     this.staleAfterMs = options.staleAfterMs ?? 30 * 60_000;
+    this.askingStaleAfterMs = options.askingStaleAfterMs ?? 12 * 60 * 60_000;
   }
 
   snapshot(): Extract<ServerMessage, { type: 'snapshot' }> {
@@ -101,11 +129,17 @@ export class AgentRegistry {
   /** Wołane co sekundę: usypia nieaktywnych i usuwa porzuconych. */
   tick(): void {
     const now = this.now();
-    for (const [id, { state }] of this.agents) {
+    // Bohater czekający na subagenta sam nie wysyła zdarzeń, ale jego sesja żyje.
+    const withUnits = new Set([...this.agents.values()].filter((a) => a.state.kind === 'unit').map((a) => a.state.sessionId));
+    for (const [id, agent] of this.agents) {
+      const { state } = agent;
       const silence = now - state.lastEventAt;
-      if (silence >= this.staleAfterMs) {
+      const leads = state.kind === 'hero' && withUnits.has(state.sessionId);
+      const busy = agent.calls.size > 0 && (leads || silence < this.callTimeoutMs);
+      if (silence >= (agent.asking ? this.askingStaleAfterMs : this.staleAfterMs) && !leads) {
         this.remove(id);
-      } else if (silence >= this.idleAfterMs && state.status !== 'idle') {
+      } else if (silence >= this.idleAfterMs && state.status !== 'idle' && !agent.asking && !busy) {
+        agent.calls.clear();
         rest(state);
         this.emit({ type: 'agent', agent: state });
       }
@@ -116,21 +150,23 @@ export class AgentRegistry {
     const { state } = agent;
     const tool = event.tool_name;
     const detail = describeInput(event.tool_input);
-    const call = tool && `${tool}|${detail ?? ''}`;
+    const signature = tool && `${tool}|${detail ?? ''}`;
     const what = tool && (detail ? `${toolLabel(tool)}: ${detail}` : toolLabel(tool));
 
     switch (event.hook_event_name) {
       case 'PreToolUse': {
-        if (!tool) break;
-        const parallel = agent.asking && this.now() - agent.asking.at < PARALLEL_WINDOW_MS;
-        if (parallel) break;
+        if (!tool || !signature) break;
+        const now = this.now();
+        const besideRequest = agent.asking !== null && now - agent.asking.at < PARALLEL_WINDOW_MS;
+        const newest = newestCall(agent);
+        // Odmowa i blokada nie dają PostToolUse. Nowa tura narzędzi znaczy, że poprzednia już się skończyła.
+        if (!besideRequest && newest && now - newest.at >= PARALLEL_WINDOW_MS) agent.calls.clear();
+        const call: Call = { at: now, signature, tool, detail };
+        agent.calls.set(event.tool_use_id ?? signature, call);
+        if (besideRequest) break;
         clearAttention(agent);
-        agent.currentCall = call;
-        state.status = 'working';
-        state.location = locationForTool(tool);
-        state.tool = toolLabel(tool);
-        state.detail = detail;
-        if (ASKS_HUMAN.has(tool)) this.ask(agent, call, 'Czeka na Twoją odpowiedź');
+        work(state, call);
+        if (ASKS_HUMAN.has(tool)) this.ask(agent, signature, 'Czeka na Twoją odpowiedź');
         this.say(state, `${what} (${LOCATION_LABEL[state.location]})`, state.attention);
         break;
       }
@@ -139,43 +175,46 @@ export class AgentRegistry {
       case 'PostToolUseFailure': {
         const failed = event.hook_event_name === 'PostToolUseFailure';
         if (failed && what) this.say(state, `nie powiodło się: ${what}`);
-        if (agent.asking && agent.asking.call === call) clearAttention(agent);
-        const stillAsking = agent.asking !== null;
-        const olderParallelCall = agent.currentCall !== null && agent.currentCall !== call;
-        if (stillAsking || olderParallelCall) break;
-        agent.currentCall = null;
-        state.status = 'thinking';
+        if (signature) agent.calls.delete(event.tool_use_id ?? signature);
+        if (agent.asking && agent.asking.signature === signature) clearAttention(agent);
+        if (agent.asking) break;
+        const running = newestCall(agent);
+        if (running) work(state, running);
+        else state.status = 'thinking';
         break;
       }
 
-      case 'PermissionRequest':
-        if (tool) {
-          state.location = locationForTool(tool);
-          state.tool = toolLabel(tool);
-          state.detail = detail;
-        }
-        agent.currentCall = call;
-        this.ask(agent, call, event.message ?? (what ? `Prosi o zgodę: ${what}` : 'Prosi o zgodę'));
+      case 'PermissionRequest': {
+        if (tool) work(state, { tool, detail });
+        const request = tool && [toolLabel(tool), describeRequest(event.tool_input)].filter(Boolean).join(': ');
+        this.ask(agent, signature, event.message ?? (request ? `Prosi o zgodę: ${request}` : 'Prosi o zgodę'));
         this.say(state, state.message!, true);
         break;
+      }
 
-      case 'Notification':
-        state.location = 'tavern';
-        this.ask(agent, agent.asking?.call ?? null, event.message ?? 'Ma dla Ciebie wiadomość');
+      case 'Notification': {
+        if (event.notification_type && !NEEDS_HUMAN.has(event.notification_type)) break;
+        // permission_prompt przychodzi kilka sekund po PermissionRequest i mówi mniej niż on.
+        if (agent.asking) break;
+        const running = newestCall(agent);
+        if (!running) state.location = 'tavern';
+        this.ask(agent, running?.signature ?? null, event.message ?? 'Ma dla Ciebie wiadomość');
         this.say(state, state.message!, true);
         break;
+      }
 
       case 'SessionStart':
         // Kompaktowanie kontekstu też zgłasza SessionStart, ale w środku pracy.
         if (event.source === 'compact') break;
         clearAttention(agent);
+        agent.calls.clear();
         rest(state);
         break;
 
       case 'SubagentStart':
       case 'UserPromptSubmit':
         clearAttention(agent);
-        agent.currentCall = null;
+        agent.calls.clear();
         state.status = 'thinking';
         break;
 
@@ -183,15 +222,15 @@ export class AgentRegistry {
       case 'StopFailure':
       case 'Interrupt':
         clearAttention(agent);
-        agent.currentCall = null;
+        agent.calls.clear();
         rest(state);
         this.say(state, event.hook_event_name === 'Stop' ? 'skończył, odpoczywa' : 'przerwał pracę');
         break;
     }
   }
 
-  private ask(agent: Internal, call: string | null, message: string): void {
-    agent.asking = { call, at: this.now() };
+  private ask(agent: Internal, signature: string | null, message: string): void {
+    agent.asking = { signature, at: this.now() };
     agent.state.status = 'waiting';
     agent.state.attention = true;
     agent.state.message = clip(message, 140);
@@ -210,7 +249,7 @@ export class AgentRegistry {
       ?? (kind === 'unit' ? event.agent_type ?? 'subagent' : folder ?? `sesja ${event.session_id.slice(0, 6)}`);
 
     const agent: Internal = {
-      currentCall: null,
+      calls: new Map(),
       asking: null,
       state: {
         id,
@@ -259,6 +298,17 @@ function rest(state: AgentState): void {
   state.location = 'tavern';
 }
 
+function work(state: AgentState, { tool, detail }: Pick<Call, 'tool' | 'detail'>): void {
+  state.status = 'working';
+  state.location = locationForTool(tool);
+  state.tool = toolLabel(tool);
+  state.detail = detail;
+}
+
+function newestCall(agent: Internal): Call | undefined {
+  return [...agent.calls.values()].at(-1);
+}
+
 function clearAttention(agent: Internal): void {
   agent.asking = null;
   agent.state.attention = false;
@@ -291,6 +341,8 @@ function parse(raw: unknown): HookEvent | string {
     agent_type: text('agent_type'),
     tool_name: text('tool_name')?.slice(0, 200) ?? null,
     tool_input: r.tool_input,
+    tool_use_id: text('tool_use_id')?.slice(0, 200) ?? null,
+    notification_type: text('notification_type'),
     message: text('message'),
     cwd: text('cwd'),
     source: text('source'),

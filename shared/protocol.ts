@@ -23,7 +23,7 @@ export interface AgentState {
   /** Ostatnie narzędzie. Zostaje po zakończeniu pracy, żeby HUD mógł je pokazać. */
   tool: string | null;
   detail: string | null;
-  /** Wykrzyknik nad głową. Przeżywa przejście w idle, bo prośba nadal wisi. */
+  /** Wykrzyknik nad głową. Trwa, dopóki prośba nie zostanie rozstrzygnięta. */
   attention: boolean;
   message: string | null;
   lastEventAt: number;

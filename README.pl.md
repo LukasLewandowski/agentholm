@@ -27,13 +27,13 @@ Hook Claude Code zgłasza nazwę narzędzia, a postać idzie tam, gdzie taką pr
   <tr>
     <td width="33%" valign="top"><img src="docs/media/portal.gif" alt="Portal przywołań"><br><b>Portal przywołań</b><br><code>Agent</code>: bohater wzywa subagenta, który tędy też odchodzi</td>
     <td width="33%" valign="top"><img src="docs/media/wiwerna.gif" alt="Subagent przy pracy"><br><b>Subagent przy pracy</b><br>Przywołany stwór sam chodzi po budynkach, w barwie swojej sesji</td>
-    <td width="33%" valign="top"><img src="docs/media/ognisko.gif" alt="Ognisko przed tawerną"><br><b>Ognisko przed tawerną</b><br><code>Stop</code>, <code>Notification</code> albo 30 sekund bez zdarzeń</td>
+    <td width="33%" valign="top"><img src="docs/media/ognisko.gif" alt="Ognisko przed tawerną"><br><b>Ognisko przed tawerną</b><br><code>Stop</code>, <code>Notification</code> albo 30 sekund bez zdarzeń, chyba że działa narzędzie</td>
   </tr>
 </table>
 
 ## Wykrzyknik znaczy: agent czeka na Ciebie
 
-Pojawia się przy prośbie o zgodę i przy powiadomieniu. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj `git push --force`. Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę.
+Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które czeka na Twoją odpowiedź. Przypomnienie, które Claude Code wysyła minutę po każdej skończonej turze, się nie liczy. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj `git push --force`. Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę.
 
 ![Cała osada z panelem: Rycerz czeka na zgodę](docs/media/panel.jpg)
 
@@ -139,15 +139,15 @@ claude --settings ./claude-settings.local.json
 
 Na stałe: przenieś klucz `hooks` z tego pliku do `~/.claude/settings.json`, a jeśli używasz `CLAUDE_CONFIG_DIR`, do `$CLAUDE_CONFIG_DIR/settings.json`.
 
-Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sześć podstawowych hooków: `SessionStart`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `SubagentStop` i `Stop`. Bez `Notification` nie zobaczysz wykrzyknika przy powiadomieniach, a bez `SessionEnd` zamknięta sesja siedzi przy ognisku jeszcze 30 minut. Szablony to `claude-settings-snippet.json` i `claude-settings-snippet.full.json`.
+Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sześć podstawowych hooków: `SessionStart`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `SubagentStop` i `Stop`. Bez `Notification` nie zobaczysz wykrzyknika przy powiadomieniach, a bez `SessionEnd` zamknięta sesja siedzi przy ognisku jeszcze 30 minut. Bez `Interrupt` narzędzie przerwane klawiszem Esc może wyglądać na zajęte nawet przez 10 minut. Szablony to `claude-settings-snippet.json` i `claude-settings-snippet.full.json`.
 
 `hooks/send-event.sh` nie przeszkadza Claude Code: czeka najwyżej sekundę, niczego nie wypisuje i zawsze kończy się kodem 0, także przy wyłączonym serwerze. Po przeniesieniu projektu uruchom `npm run hooks` jeszcze raz.
 
 ## Dobrze wiedzieć
 
-- **Długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 30 sekundach agent wraca do ogniska. Próg to `idleAfterMs` w `server/registry.ts`.
-- **Wykrzyknik znika z opóźnieniem.** Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia.
-- **Dane zostają u Ciebie.** Serwer słucha tylko na `127.0.0.1` i odrzuca żądania z obcych stron. Trzyma w pamięci nazwę narzędzia i krótki opis (nazwa pliku, opis polecenia), bez treści plików i promptów.
+- **Bardzo długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w osadzie są jeszcze jego subagenci. Próg to `callTimeoutMs` w `server/registry.ts`.
+- **Wykrzyknik znika z opóźnieniem.** Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.
+- **Dane zostają u Ciebie.** Serwer słucha tylko na `127.0.0.1` i odrzuca żądania z obcych stron. Trzyma w pamięci nazwę narzędzia i krótki opis (nazwa pliku, opis polecenia albo samo polecenie, gdy prosi o zgodę), bez treści plików i promptów.
 - **Zajęty port 4040?** Często używa go ngrok. Ustaw `AGENTHOLM_PORT=4050` dla serwera, a dla hooków `AGENTHOLM_URL=http://localhost:4050`.
 
 ## Własne modele .glb
