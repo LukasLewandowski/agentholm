@@ -1,7 +1,8 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { type IncomingMessage, type Server, createServer } from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { type Server, createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { json, serveStatic } from '../../server/app.ts';
+import { hardenHeaders, ownHost, sameToken } from '../../server/guard.ts';
 import type { ClientMessage, ServerMessage } from '../shared/protocol.ts';
 
 const HELLO_TIMEOUT_MS = 5000;
@@ -27,10 +28,7 @@ export function createApp({ staticDir, snapshot, onMessage }: AppOptions): {
   const server = createServer((req, res) => {
     if (!ownHost(req)) return json(res, 403, { error: 'dozwolone tylko z localhost' });
     if (req.method !== 'GET') return json(res, 405, { error: 'tylko GET' });
-    // Token jest w adresie po „#”, ale na wszelki wypadek nie wysyłamy go też w Referer.
-    res.setHeader('referrer-policy', 'no-referrer');
-    res.setHeader('x-frame-options', 'DENY');
-    res.setHeader('content-security-policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws: blob:; frame-ancestors 'none'");
+    hardenHeaders(res);
     serveStatic(staticDir, new URL(req.url ?? '/', 'http://localhost').pathname, res).catch((error: unknown) => {
       console.error('Błąd obsługi żądania:', error);
       res.destroy();
@@ -56,7 +54,7 @@ export function createApp({ staticDir, snapshot, onMessage }: AppOptions): {
           if (trusted.has(client)) onMessage(message);
           return;
         }
-        if (!same(message.token, token)) return client.close(4401, 'zły token');
+        if (!sameToken(message.token, token)) return client.close(4401, 'zły token');
         clearTimeout(timeout);
         trusted.add(client);
         client.send(JSON.stringify(snapshot()));
@@ -77,17 +75,6 @@ export function createApp({ staticDir, snapshot, onMessage }: AppOptions): {
       await new Promise((done) => server.close(done));
     },
   };
-}
-
-/** Nagłówek Host musi wskazywać ten serwer, co odcina DNS rebinding. */
-function ownHost(req: IncomingMessage): boolean {
-  const port = req.socket.localPort;
-  return req.headers.host === `localhost:${port}` || req.headers.host === `127.0.0.1:${port}`;
-}
-
-function same(a: string, b: string): boolean {
-  const [x, y] = [Buffer.from(a), Buffer.from(b)];
-  return x.length === y.length && timingSafeEqual(x, y);
 }
 
 function parse(data: string): ClientMessage | null {
