@@ -22,6 +22,7 @@ server.listen(port, '127.0.0.1', () => {
   if (built) console.log(`Zbudowany frontend: http://localhost:${port}`);
 });
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+// 'disconnect': zniknął ekran startowy, który uruchomił ten serwer.
+for (const signal of ['SIGINT', 'SIGTERM', 'disconnect'] as const) {
   process.once(signal, () => void close().then(() => process.exit(0)));
 }

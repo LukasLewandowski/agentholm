@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Agentholm</title>
-<meta name="description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who is waiting for your approval.">
+<meta name="description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who needs you, or play and work from the settlement itself.">
 <link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Agentholm">
-<meta property="og:description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who is waiting for your approval.">
+<meta property="og:description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who needs you, or play and work from the settlement itself.">
 <meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/">
 <meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
 <meta property="og:locale" content="en_US">
@@ -60,6 +60,11 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .marks button:hover,.marks button[aria-current=true]{background:var(--blood);border-color:var(--gilt)}
 .marks time{margin-right:7px;color:var(--gilt);font-variant-numeric:tabular-nums}
 
+/* Gra: kierunek projektu */
+.play .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(24px,4vw,56px);align-items:center}
+.play p{margin-top:14px}
+.play img{border:2px solid #83693a;outline:1px solid #000}
+
 /* Miejsca */
 .places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 22px;margin-top:34px}
 .places img{aspect-ratio:4/3;object-fit:cover;background:#000}
@@ -109,7 +114,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .guide h2+.notes{margin-top:26px}
 .guide .second{margin-top:64px}
 
-@media(max-width:1000px){.places{grid-template-columns:repeat(2,minmax(0,1fr))} .alert .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.places{grid-template-columns:repeat(2,minmax(0,1fr))} .alert .in,.play .in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.steps,.notes{grid-template-columns:minmax(0,1fr)}.hero img{height:56vh}.hero .in{margin-top:-110px}}
 @media(max-width:560px){.places{grid-template-columns:minmax(0,1fr)}.heroes,.units{grid-template-columns:repeat(2,minmax(0,1fr))}.heroes figure:nth-child(n){grid-column:auto}.heroes figure:first-child{grid-column:span 2}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -121,8 +126,8 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <img src="media/hero.jpg" width="2000" height="1000" alt="Seven heroes around a campfire: a winged demon and an archangel with a burning sword in the middle, with a lich, smith, knight, mage and minotaur around them">
   <div class="in">
     <h1>Agentholm</h1>
-    <p>Your Claude Code sessions and subagents as creatures in a dark 3D settlement. See live who is reading, who is writing code, who is running commands, and who is waiting for your approval.</p>
-    <div class="go"><a href="#film">Watch the demo</a><a href="#run">How to run it</a><a href="https://github.com/LukasLewandowski/agentholm">Code on GitHub</a><a href="pl.html" lang="pl" hreflang="pl">Polski</a></div>
+    <p>Your Claude Code sessions and subagents as creatures in a dark 3D settlement. See live who is reading, who is writing code, who is running commands, and who is waiting for your approval. Watch them, or walk in and work from there.</p>
+    <div class="go"><a href="#film">Watch the demo</a><a href="#game">Watch or play</a><a href="#run">How to run it</a><a href="https://github.com/LukasLewandowski/agentholm">Code on GitHub</a><a href="pl.html" lang="pl" hreflang="pl">Polski</a></div>
   </div>
 </header>
 
@@ -141,6 +146,26 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
       <button data-t="55"><time>0:55</time>Rest by the campfire</button>
     </div>
     <p class="lead">The real app, recorded after clicking “Symuluj ruch” (simulate activity). A script moved the camera here; in the app you turn it with the mouse. The video has no sound, and the in-app interface is in Polish for now.</p>
+  </div>
+</section>
+
+<section class="band play" id="game">
+  <div class="in">
+    <div>
+      <h2>Watch or play</h2>
+      <p>One settlement, two modes. <b>Watch</b> shows the sessions from your terminals and never starts an agent. <b>Play</b> is for working from the settlement itself.</p>
+      <p>In Play you are the knight and Claude is the mage at your side. Subagents from your repository live by the campfire, take tasks and bring their reports back as scrolls. When an agent needs approval, it runs to you with the diff.</p>
+      <p>Play is a proof of concept with its own dependencies, over 400 MB. Its demo runs nothing and uses no tokens.</p>
+      <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
+cd agentholm
+npm install
+npm install --prefix game
+npm run build
+npm run build --prefix game
+npm start</pre></div>
+      <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">How to play</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.md">Where the project is going, and why not Tauri or Bevy yet</a></p>
+    </div>
+    <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="The game: a code review report open as a scroll, and next to it Claude asking for approval to edit a file">
   </div>
 </section>
 
@@ -209,12 +234,12 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
     <div class="steps">
       <div>
         <h3>Quick start</h3>
-        <p>Then open <code>http://localhost:4041</code>.</p>
         <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
-npm run dev</pre></div>
-        <p>For everyday use a single process on port 4040 is lighter: <code>npm run build</code> once, then <code>npm start</code>.</p>
+npm run build
+npm start</pre></div>
+        <p>The start screen opens by itself on macOS. Elsewhere open the printed link. Then choose “Oglądaj” (watch) or “Graj” (play).</p>
       </div>
       <div>
         <h3>Demo without Claude Code</h3>
@@ -250,7 +275,7 @@ claude --settings ./claude-settings.local.json</pre></div>
     <ul class="notes">
       <li><b>Very long commands look like rest.</b> Hooks are silent while a tool is running, so after 10 minutes the agent goes back to the fire, unless its subagents are still around.</li>
       <li><b>The exclamation mark lingers.</b> Claude Code does not report the approval itself, so the mark goes out when the approved tool finishes. An unanswered request waits for 12 hours.</li>
-      <li><b>Your data stays local.</b> The server listens on <code>127.0.0.1</code> only and remembers the tool name with a short description (or the command that needs approval), never file contents or prompts.</li>
+      <li><b>Your data stays local.</b> The viewer's server listens on <code>127.0.0.1</code> only and remembers the tool name with a short description (or the command that needs approval), never file contents or prompts.</li>
       <li><b>The hook never blocks.</b> It waits one second at most and always succeeds, even when the server is down.</li>
       <li><b>Bring your own models.</b> Drop <code>.glb</code> files into <code>public/models/</code> and list them in <code>manifest.json</code>. The code stays the same.</li>
       <li><b>Port 4040 is taken.</b> Start the server with <code>AGENTHOLM_PORT=4050</code> and give the hooks <code>AGENTHOLM_URL=http://localhost:4050</code>.</li>

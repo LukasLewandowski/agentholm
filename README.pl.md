@@ -4,15 +4,38 @@
 
 Twoje sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Od razu widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę.
 
+**Jedna osada, dwa tryby.** Oglądaj sesje uruchomione w terminalach albo [graj](#oglądaj-albo-graj): wejdź do osady jako rycerz i stamtąd pracuj z Claude Code.
+
 [![Siedmiu bohaterów przy ognisku, w środku demon i archanioł](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/pl.html)
 
-**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Podłączenie Claude Code](#podłączenie-claude-code)
+**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Podłączenie Claude Code](#podłączenie-claude-code) · [Oglądaj albo graj](#oglądaj-albo-graj)
 
 Klimat to ukłon w stronę Heroes of Might and Magic III i Disciples II. Wszystkie modele są rysowane proceduralnie w Three.js, więc nie trzeba niczego pobierać. Całość działa lokalnie.
 
 ![Demo: bohaterowie wychodzą z portalu, pracują, wzywają subagentów i proszą o zgodę](docs/media/demo.gif)
 
 Fragmenty wbudowanego demo. [Cały film, 72 sekundy](https://lukaslewandowski.github.io/agentholm/pl.html#film).
+
+## Oglądaj albo graj
+
+`npm start` otwiera osadę z dwiema bramami.
+
+![Ekran startowy: nocna osada i dwie bramy, Oglądaj i Graj](docs/media/start.jpg)
+
+- **Oglądaj** pokazuje sesje uruchomione w Twoich terminalach. Nigdy nie uruchamia agentów i nimi nie steruje.
+- **Graj** służy do pracy w osadzie zamiast w terminalu. Chodzisz po niej, zlecasz zadania Claude'owi i subagentom, czytasz ich raporty jako zwoje i odpowiadasz na prośby o zgodę.
+
+![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
+
+Tryb gry to proof of concept. Ma własne zależności (ponad 400 MB), więc oglądanie zostaje lekkie, a grę instalujesz tylko wtedy, gdy chcesz:
+
+```bash
+npm install --prefix game && npm run build --prefix game
+npm start                        # wybierz Graj, a potem swój projekt albo demo
+npm start -- play ~/moj-projekt  # albo wejdź od razu
+```
+
+W demo gra udawany agent: niczego nie uruchamia i nie zużywa tokenów. Przeczytaj, [jak grać](game/README.md) (po angielsku) i [dokąd zmierza projekt](docs/direction.pl.md), także dlaczego na razie zostaje w przeglądarce, a nie w Tauri czy Bevy.
 
 ## Narzędzie wybiera miejsce
 
@@ -89,21 +112,25 @@ Wymagany Node.js 22.18 lub nowszy.
 git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
-npm run dev
+npm run build
+npm start
 ```
 
-Otwórz **http://localhost:4041** i kliknij **Symuluj ruch**.
+Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z terminala. Wybierz **Oglądaj** i kliknij **Symuluj ruch**.
 
 | Polecenie | Co robi |
 |---|---|
-| `npm run dev` | serwer zdarzeń (4040) i frontend Vite (4041) |
+| `npm start` | ekran startowy (4042) i podgląd (4040), który od razu słucha hooków |
+| `npm start -- watch` | sam podgląd |
+| `npm start -- play <folder>` | sama gra, w podanym projekcie |
+| `npm run dev` | do pracy nad podglądem: serwer zdarzeń (4040) i frontend Vite (4041) |
 | `npm run build` | sprawdza typy i buduje frontend do `dist/` |
-| `npm start` | jeden proces na porcie 4040: serwer i zbudowany frontend |
 | `npm run hooks` | zapisuje `claude-settings.local.json` z hookami dla Twojego komputera |
+| `npm run lint` | oxlint dla podglądu i gry |
 | `npm test` | testy logiki, serwera, hooków, stworów i ruchu |
 | `npm run test:e2e` | zbudowana aplikacja w prawdziwej przeglądarce (wymaga Google Chrome) |
 
-Na co dzień lżejszy jest `npm start`. Najpierw raz uruchom `npm run build`, potem otwieraj http://localhost:4040.
+Z `--no-open` żadne z poleceń `npm start` nie otworzy przeglądarki.
 
 ## Test bez Claude Code
 
@@ -147,7 +174,7 @@ Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sze
 
 - **Bardzo długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w osadzie są jeszcze jego subagenci. Próg to `callTimeoutMs` w `server/registry.ts`.
 - **Wykrzyknik znika z opóźnieniem.** Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.
-- **Dane zostają u Ciebie.** Serwer słucha tylko na `127.0.0.1` i odrzuca żądania z obcych stron. Trzyma w pamięci nazwę narzędzia i krótki opis (nazwa pliku, opis polecenia albo samo polecenie, gdy prosi o zgodę), bez treści plików i promptów.
+- **Dane zostają u Ciebie.** Serwer podglądu słucha tylko na `127.0.0.1` i odrzuca żądania z obcych stron. Trzyma w pamięci nazwę narzędzia i krótki opis (nazwa pliku, opis polecenia albo samo polecenie, gdy prosi o zgodę), bez treści plików i promptów.
 - **Zajęty port 4040?** Często używa go ngrok. Ustaw `AGENTHOLM_PORT=4050` dla serwera, a dla hooków `AGENTHOLM_URL=http://localhost:4050`.
 
 ## Własne modele .glb
@@ -157,18 +184,23 @@ Wrzuć pliki do `public/models/` i dopisz je do `manifest.json`. Kod zostaje bez
 ## Struktura
 
 ```
-server.ts               start serwera
+start.ts                npm start: ekran startowy i oba tryby
+server.ts               start serwera podglądu
 server/registry.ts      zdarzenia hooków → stan agentów (cała logika)
 server/app.ts           HTTP, WebSocket, pliki statyczne
 server/demo.ts          scenariusz demo
+server/launcher.ts      serwer ekranu startowego
 shared/                 wspólne typy i mapa narzędzi
 src/world/places/       budynki
 src/world/creatures/    stwory i ich animacje
 src/world/models.ts     podmiana na .glb
 src/world/figure.ts     zachowanie postaci: marsz, praca, odejście
 src/hud.ts              panel z listą i kroniką
+src/start/              ekran startowy
 hooks/send-event.sh     hook Claude Code
+game/                   gra: praca z Claude Code prosto z osady
 docs/                   strona z prezentacją
+docs/direction.pl.md    dokąd zmierza projekt i dlaczego
 ```
 
 ## Licencja

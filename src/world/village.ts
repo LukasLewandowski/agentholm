@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { AgentState, LocationId } from '../../shared/protocol.ts';
-import { type Berth, type Booking, Figure } from './figure.ts';
+import type { LocationId } from '../../shared/protocol.ts';
+import { type Berth, type Booking, type Citizen, Figure } from './figure.ts';
 import { createGround } from './ground.ts';
 import type { ModelLibrary } from './models.ts';
 import { Particles } from './particles.ts';
@@ -54,7 +54,7 @@ export class Village implements Booking {
   }
 
   /** `settled`: agent był tu już wcześniej, więc nie wchodzi przez portal. */
-  upsert(agent: AgentState, settled = false): void {
+  upsert(agent: Citizen, settled = false): void {
     const known = this.figures.get(agent.id);
     if (known) {
       known.agent = agent;
@@ -100,18 +100,35 @@ export class Village implements Booking {
     return spots[index]!;
   }
 
+  /** Kilku naraz przy bohaterze: rozsuwamy ich, żeby nie stali w sobie. */
+  private spread(): void {
+    const crowd = [...this.figures.values()].filter((f) => f.escorting).map((f) => f.root.position);
+    for (const [i, a] of crowd.entries()) {
+      for (const b of crowd.slice(i + 1)) {
+        const [dx, dz] = [b.x - a.x || 0.01, b.z - a.z];
+        const distance = Math.hypot(dx, dz);
+        if (distance >= 1.7) continue;
+        const push = (1.7 - distance) / 2 / distance;
+        a.set(a.x - dx * push, 0, a.z - dz * push);
+        b.set(b.x + dx * push, 0, b.z + dz * push);
+      }
+    }
+  }
+
   release(berth: Berth): void {
     this.taken.get(berth.location)?.delete(berth.index);
   }
 
-  update(dt: number, t: number): void {
+  /** `player`: bohater, którym kieruje człowiek. Zwykły podgląd go nie ma. */
+  update(dt: number, t: number, player: THREE.Vector3 | null = null): void {
     const busy: Record<LocationId, number> = { library: 0, forge: 0, arena: 0, tavern: 0, portal: 0 };
     for (const figure of [...this.figures.values(), ...this.leaving]) {
-      const struck = figure.update(dt, t);
+      const struck = figure.update(dt, t, player);
       if (!figure.isWorking || !figure.berth) continue;
       busy[figure.berth.location]++;
       if (struck) this.places[figure.berth.location].strike(figure.berth.index);
     }
+    if (player) this.spread();
     this.leaving = this.leaving.filter((figure) => {
       if (!figure.gone) return true;
       figure.dispose();

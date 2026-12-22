@@ -5,6 +5,8 @@ import { type AgentState, type LocationId, SPECIES_LABEL, type Species } from '.
 import { buildCreature } from '../src/world/creatures/index.ts';
 import type { Action } from '../src/world/creatures/rig.ts';
 import { ModelLibrary } from '../src/world/models.ts';
+import type { Figure } from '../src/world/figure.ts';
+import { keepClear } from '../src/world/layout.ts';
 import type { Stage } from '../src/world/stage.ts';
 import { Village } from '../src/world/village.ts';
 
@@ -135,4 +137,45 @@ test('odchodzący agent znika w portalu i zwalnia miejsce', () => {
   run(15);
   assert.equal(scene.children.includes(root), false);
   assert.equal(village.claim('forge').index, berth!.index);
+});
+
+test('w grze towarzysz idzie za graczem, wezwany przybiega od pracy, a budynki omija', () => {
+  const { village } = world();
+  const player = new THREE.Vector3(0, 0, 9);
+  const step = (seconds: number, t0 = 0) => {
+    for (let t = t0; t < t0 + seconds; t += 1 / 30) {
+      village.update(1 / 30, t, player);
+      for (const f of village.figures.values()) assert.ok(Math.hypot(f.root.position.x, f.root.position.z) > 1.4, 'nikt nie wchodzi w ognisko');
+    }
+  };
+  village.upsert({ ...agent('towarzysz', 'tavern'), location: 'player' }, true);
+  village.upsert(agent('smok', 'forge', { kind: 'unit' }), true);
+  const [friend, dragon] = ['towarzysz', 'smok'].map((id) => village.figures.get(id)!) as [Figure, Figure];
+  step(6);
+  assert.ok(friend.root.position.distanceTo(player) < 3.6);
+  assert.equal(dragon.berth?.location, 'forge');
+
+  player.set(-9, 0, -4);
+  dragon.calling = true;
+  step(8);
+  assert.ok(friend.root.position.distanceTo(player) < 3.6);
+  assert.ok(dragon.root.position.distanceTo(player) < 3.6);
+  assert.ok(friend.root.position.distanceTo(dragon.root.position) > 1.2, 'nie stoją w sobie');
+
+  dragon.calling = false;
+  step(8);
+  assert.equal(dragon.berth?.location, 'forge');
+});
+
+test('granica osady nie wpycha nikogo z powrotem w ścianę budynku', () => {
+  for (let x = -20; x <= 20; x += 0.5) {
+    for (let z = -20; z <= 20; z += 0.5) {
+      const once = new THREE.Vector3(x, 0, z);
+      keepClear(once);
+      const twice = once.clone();
+      keepClear(twice);
+      assert.ok(once.length() < 18.01, `${x}, ${z} wychodzi z osady`);
+      assert.ok(twice.distanceTo(once) < 0.01, `${x}, ${z} kończy w ścianie`);
+    }
+  }
 });
