@@ -34,7 +34,7 @@ jobs:
       - run: npm run lint
 
   viewer:
-    name: Viewer (tests, build)
+    name: Viewer (typecheck, tests, build)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -44,11 +44,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
 
   game:
-    name: Game (tests, build)
+    name: Game (typecheck, tests, build)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -63,5 +64,6 @@ jobs:
       - run: npm ci
       # Without optional packages: they hold the Claude Code program (over 300 MB), which tests do not start.
       - run: npm ci --prefix game --omit=optional
+      - run: npm run typecheck --prefix game
       - run: npm test --prefix game
       - run: npm run build --prefix game
