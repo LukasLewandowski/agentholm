@@ -1,6 +1,6 @@
 # Agentholm: the Play mode
 
-The second gate on the [start screen](../README.md#watch-or-play). Instead of opening Claude Code in a terminal, you walk into an encampment as a knight. Every task you give becomes a quest with its own hero, and the heroes do real work in your repositories.
+The second gate on the [start screen](../README.md#quick-start). Instead of opening Claude Code in a terminal, you walk into an encampment as a knight. Every task you give becomes a quest with its own hero, and the heroes do real work in your repositories.
 
 The interface is in Polish.
 

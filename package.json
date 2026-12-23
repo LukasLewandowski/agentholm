@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Watch your Claude Code sessions and subagents live as dark-fantasy creatures in a 3D encampment, or play and work from there",
+  "description": "A dark-fantasy RPG for working with Claude Code: send agents on quests in your repos, review their diffs and level up for finished work. Or just watch your terminal sessions as creatures in a 3D encampment.",
   "license": "MIT",
   "homepage": "https://lukaslewandowski.github.io/agentholm/",
   "repository": {
