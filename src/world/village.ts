@@ -3,6 +3,7 @@ import type { LocationId } from '../../shared/protocol.ts';
 import { type Berth, type Booking, type Citizen, Figure } from './figure.ts';
 import { createGround } from './ground.ts';
 import type { ModelLibrary } from './models.ts';
+import { OAKS } from './nature/trees.ts';
 import { Particles } from './particles.ts';
 import { createArena } from './places/arena.ts';
 import { createForge } from './places/forge.ts';
@@ -10,7 +11,12 @@ import { createLibrary } from './places/library.ts';
 import { type Place, rand, site, vec } from './places/place.ts';
 import { createPortal } from './places/portal.ts';
 import { createTavern } from './places/tavern.ts';
+import { createRain } from './rain.ts';
+import { WALKERS, frame } from './render/frame.ts';
 import type { Stage } from './stage.ts';
+
+/** Bliżej rycerz do nikogo nie podejdzie. */
+const ELBOW = 1.15;
 
 /** Świat gry: miejsca, postacie i efekty. Przyjmuje stan agentów, resztę animuje sam. */
 export class Village implements Booking {
@@ -22,10 +28,14 @@ export class Village implements Booking {
   private doorway: THREE.Vector3;
   private taken = new Map<LocationId, Set<number>>();
   private spots = new Map<LocationId, THREE.Vector3[]>();
-  private fx = { glow: new Particles(900, true), flame: new Particles(220, true, 'flame'), smoke: new Particles(260, false) };
+  readonly fx = { glow: new Particles(1400, true), smoke: new Particles(320, false, 'smoke') };
+  private falling = new Particles(90, false, 'leaf');
   private ground = createGround();
+  private rain = createRain();
   private motes = 0;
-  private mist = 0;
+  private leaves = 0;
+  /** Praca wre: postać przy tym miejscu właśnie uderzyła. */
+  onStrike: (place: LocationId, at: THREE.Vector3) => void = () => {};
 
   constructor(stage: Stage, models: ModelLibrary) {
     this.stage = stage;
@@ -39,7 +49,10 @@ export class Village implements Booking {
       tavern: createTavern(this.fx),
       portal,
     };
-    stage.scene.add(this.ground.group, this.fx.smoke.points, this.fx.flame.points, this.fx.glow.points);
+    this.fx.smoke.points.renderOrder = 1;
+    this.falling.points.renderOrder = 2;
+    this.fx.glow.points.renderOrder = 4;
+    stage.scene.add(this.ground.group, this.rain.mesh, this.falling.points, this.fx.smoke.points, this.fx.glow.points);
     for (const [id, place] of Object.entries(this.places) as [LocationId, Place][]) {
       const model = models.building(id);
       if (model) {
@@ -51,6 +64,9 @@ export class Village implements Booking {
       }
       stage.scene.add(place.group);
     }
+    // Ognisko pierwsze: tylko ono rzuca cienie.
+    const { tavern, forge, arena, library } = this.places;
+    stage.adopt([tavern, forge, portal, library, arena].map((place) => place.light), this.ground.setDensity);
   }
 
   /** `settled`: agent był tu już wcześniej, więc nie wchodzi przez portal. */
@@ -115,20 +131,52 @@ export class Village implements Booking {
     }
   }
 
+  /** Rycerz nie przenika przez postacie: towarzysz ustępuje mu miejsca, a kto pracuje albo idzie drogą, ten go odsuwa. */
+  private jostle(player: THREE.Vector3): void {
+    for (const figure of this.figures.values()) {
+      const { position } = figure.root;
+      const [dx, dz] = [position.x - player.x || 0.01, position.z - player.z];
+      const distance = Math.hypot(dx, dz);
+      if (distance >= ELBOW) continue;
+      const push = (ELBOW - distance) / distance;
+      if (figure.escorting) position.set(position.x + dx * push, 0, position.z + dz * push);
+      else player.set(player.x - dx * push, player.y, player.z - dz * push);
+    }
+  }
+
   release(berth: Berth): void {
     this.taken.get(berth.location)?.delete(berth.index);
   }
 
+  /** Kto idzie za rycerzem, zwykle staje między nim a kamerą. Niech stanie obok. */
+  private clearView(player: THREE.Vector3): void {
+    const view = player.clone().sub(this.stage.camera.position).setY(0).normalize();
+    for (const figure of this.figures.values()) {
+      const [dx, dz] = [figure.root.position.x - player.x, figure.root.position.z - player.z];
+      const along = dx * view.x + dz * view.z;
+      const aside = dz * view.x - dx * view.z;
+      const hides = figure.escorting && along < 0.3 && along > -5 && Math.abs(aside) < (figure.sidestep ? 2 : 1.5);
+      const side = aside < 0 ? -2.3 : 2.3;
+      figure.sidestep = hides ? vec(player.x - view.z * side + view.x * 0.4, 0, player.z + view.x * side + view.z * 0.4) : null;
+    }
+  }
+
   /** `player`: bohater, którym kieruje człowiek. Zwykły podgląd go nie ma. */
   update(dt: number, t: number, player: THREE.Vector3 | null = null): void {
+    if (player) this.clearView(player);
     const busy: Record<LocationId, number> = { library: 0, forge: 0, arena: 0, tavern: 0, portal: 0 };
     for (const figure of [...this.figures.values(), ...this.leaving]) {
       const struck = figure.update(dt, t, player);
       if (!figure.isWorking || !figure.berth) continue;
       busy[figure.berth.location]++;
-      if (struck) this.places[figure.berth.location].strike(figure.berth.index);
+      if (!struck) continue;
+      this.places[figure.berth.location].strike(figure.berth.index);
+      this.onStrike(figure.berth.location, figure.root.position);
     }
-    if (player) this.spread();
+    if (player) {
+      this.spread();
+      this.jostle(player);
+    }
     this.leaving = this.leaving.filter((figure) => {
       if (!figure.gone) return true;
       figure.dispose();
@@ -137,30 +185,40 @@ export class Village implements Booking {
     });
     for (const [id, place] of Object.entries(this.places) as [LocationId, Place][]) place.update(dt, t, busy[id]);
 
-    this.motes += dt * 5;
+    // Świetliki nocą, pyłki w dzień.
+    this.motes += dt * 7;
     while (this.motes > 1) {
       this.motes--;
       const a = Math.random() * 6.28;
       const r = rand(6, 27);
+      const dark = frame.lampPower.value;
       this.fx.glow.emit({
         position: vec(Math.cos(a) * r, rand(0.4, 4.5), Math.sin(a) * r), velocity: vec(rand(-0.3, 0.3), rand(0, 0.25), rand(-0.3, 0.3)),
-        color: '#ff9a4a', size: rand(0.04, 0.09), life: rand(4, 8), sway: 0.7, power: 1.6,
+        color: Math.random() < 0.6 ? '#ff9a4a' : '#9fe06a', size: rand(0.04, 0.09), life: rand(4, 8), sway: 0.7, power: 0.5 + 1.4 * dark,
       });
     }
-    // Mgła pełzająca nisko od strony lasu.
-    this.mist += dt * 4.5;
-    while (this.mist > 1) {
-      this.mist--;
-      const a = Math.random() * 6.28;
-      const r = rand(13, 30);
-      this.fx.smoke.emit({
-        position: vec(Math.cos(a) * r, rand(0.2, 0.9), Math.sin(a) * r), velocity: vec(rand(0.2, 0.7), 0.02, rand(-0.2, 0.2)),
-        color: '#59606a', size: rand(5, 9), grow: 1.5, life: rand(8, 13), alpha: 0.1,
+    this.leaves += dt * 3.4 * frame.wind.value.y;
+    while (this.leaves > 1) {
+      this.leaves--;
+      const oak = OAKS[Math.random() < 0.6 ? 0 : 1];
+      this.falling.emit({
+        position: oak.at.clone().add(vec(rand(-2.6, 2.6), oak.height * rand(0.7, 1.1), rand(-2.6, 2.6))),
+        velocity: vec(rand(0.3, 1.3) * frame.wind.value.y, rand(-0.7, -0.35), rand(0, 0.7)),
+        color: ['#c4541a', '#a8331a', '#d98a24'][Math.floor(Math.random() * 3)]!, size: rand(0.12, 0.2), life: rand(6, 11), sway: 0.9, power: 0.42, alpha: 1.6,
       });
     }
-    this.ground.update(t);
-    this.fx.glow.update(dt, this.stage.renderer, this.stage.camera);
-    this.fx.flame.update(dt, this.stage.renderer, this.stage.camera);
-    this.fx.smoke.update(dt, this.stage.renderer, this.stage.camera);
+    this.trample(player);
+    this.rain.update(this.stage.raining);
+    for (const particles of [this.fx.glow, this.fx.smoke, this.falling]) particles.update(dt, this.stage.camera);
+  }
+
+  /** Trawa kładzie się pod nogami najbliższych postaci. */
+  private trample(player: THREE.Vector3 | null): void {
+    const spots = [...(player ? [player] : []), ...[...this.figures.values()].map((figure) => figure.root.position)];
+    for (let i = 0; i < WALKERS; i++) {
+      const at = spots[i];
+      if (at) frame.walkers.value[i]!.copy(at);
+      else frame.walkers.value[i]!.set(0, -99, 0);
+    }
   }
 }

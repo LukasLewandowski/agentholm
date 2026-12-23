@@ -3,16 +3,17 @@ import type { AgentState, LocationId } from '../../shared/protocol.ts';
 import { BANNERS } from '../../shared/protocol.ts';
 import type { Action, CreatureView } from './creatures/rig.ts';
 import { Kit, gem, plate } from './kit.ts';
-import { ROAD_RADIUS, angleDelta, keepClear, polar } from './layout.ts';
+import { ROAD_RADIUS, angleDelta, keepClear, polar, wayTo } from './layout.ts';
 import type { Slot } from './places/place.ts';
+import { HEARTH_LAYER } from './render/frame.ts';
 
 const SPEED = 6.2;
 /** Minimalny pobyt przy budynku. Read trwa milisekundy, a praca ma być widoczna. */
 const MIN_STAY = 2.2;
 
 /** Przy bohaterze gry: gdzie postać staje i jak daleko go puści, zanim znów ruszy. */
-const ESCORT_NEAR = 2.2;
-const ESCORT_FAR = 3.4;
+const ESCORT_NEAR = 2.7;
+const ESCORT_FAR = 4;
 
 const WORK: Record<LocationId, Action> = {
   library: 'cast', forge: 'hammer', arena: 'slash', portal: 'summon', tavern: 'idle',
@@ -68,6 +69,7 @@ export class Figure {
     this.lane = ((hash(agent.id) % 100) / 100 - 0.5) * 1.3;
     this.halo = createHalo(BANNERS[agent.color % BANNERS.length]!, agent.kind === 'hero');
     this.mark.position.y = view.height + 0.45;
+    view.root.traverse((o) => o.layers.enable(HEARTH_LAYER));
     this.root.add(view.root, this.mark, this.halo);
     this.root.position.copy(doorway);
     this.heading = Math.atan2(-doorway.x, -doorway.z);
@@ -90,6 +92,9 @@ export class Figure {
   leave(): void {
     this.leaving = true;
   }
+
+  /** Dokąd ma zejść towarzysz, który zasłania bohatera przed kamerą. */
+  sidestep: THREE.Vector3 | null = null;
 
   /** Czy trzyma się bohatera, zamiast stać przy budynku. Najpierw kończy to, co widać. */
   get escorting(): boolean {
@@ -171,22 +176,26 @@ export class Figure {
     this.target = null;
   }
 
-  /** Prosto do bohatera i stop obok niego. Bez wyznaczonej drogi, bo cel się rusza. */
+  /** Najkrócej do bohatera i stop obok niego. Bez wyznaczonej drogi, bo cel się rusza. */
   private escort(player: THREE.Vector3, dt: number): void {
     this.depart();
     if (this.target) this.booking.release(this.target);
     this.target = this.path = null;
     this.stayed = Infinity;
     const { position } = this.root;
-    const [dx, dz] = [player.x - position.x, player.z - position.z];
-    const distance = Math.hypot(dx, dz);
-    this.marching = distance > (this.marching ? ESCORT_NEAR + 0.05 : ESCORT_FAR);
+    const goal = this.sidestep ?? player;
+    const near = this.sidestep ? 0 : ESCORT_NEAR;
+    const distance = Math.hypot(goal.x - position.x, goal.z - position.z);
+    this.marching = distance > (this.sidestep ? 0.12 : this.marching ? ESCORT_NEAR + 0.05 : ESCORT_FAR);
+    let course = Math.atan2(player.x - position.x, player.z - position.z);
     if (this.marching) {
-      const step = Math.min(SPEED * (distance > 8 ? 1.6 : 1.1) * dt, distance - ESCORT_NEAR);
-      position.set(position.x + (dx / distance) * step, 0, position.z + (dz / distance) * step);
+      const way = wayTo(position, goal);
+      course = Math.atan2(way.x - position.x, way.z - position.z);
+      const step = Math.min(SPEED * (distance > 8 ? 1.6 : 1.1) * dt, distance - near);
+      position.set(position.x + Math.sin(course) * step, 0, position.z + Math.cos(course) * step);
       keepClear(position);
     }
-    this.turn(Math.atan2(dx, dz), dt);
+    this.turn(course, dt);
   }
 
   private stand(dt: number): void {

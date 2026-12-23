@@ -1,14 +1,15 @@
 import * as THREE from 'three';
+import { createFire } from '../fire.ts';
 import { Kit, box, cone, cyl, gable, horn, ring, rock } from '../kit.ts';
-import { polar } from '../layout.ts';
-import { flame } from './arena.ts';
+import { LAMP_POSTS, polar } from '../layout.ts';
+import { HEARTH_LAYER, addLamp } from '../render/frame.ts';
 import { type Fx, type Place, type Slot, barrel, litWindow, rand, site, vec, wall } from './place.ts';
 
 const FIRE_SEATS = 9;
 const FIRE_RADIUS = 3.35;
 const IRON = '#46464b';
 
-/** Karczma z ogniskiem na środku wioski: odpoczynek i czekanie na człowieka. */
+/** Karczma z ogniskiem na środku obozu: odpoczynek i czekanie na człowieka. */
 export function createTavern(fx: Fx): Place {
   const root = new THREE.Group();
   const house = site('tavern');
@@ -28,7 +29,7 @@ export function createTavern(fx: Fx): Place {
   // Piętro z muru pruskiego, wysunięte i lekko przekrzywione.
   const [w2, d2, y2, h2] = [w + 0.8, d + 0.8, 2.55, 2.1];
   const front = z + d2 / 2;
-  kit.add(box(w2, h2, d2), plaster, { at: [0, y2 + h2 / 2, z], shade: 0.5, jitter: 0.02 });
+  kit.add(box(w2, h2, d2), plaster, { at: [0, y2 + h2 / 2, z], shade: 0.5, jitter: 0.02, tex: 'plaster' });
   for (const y of [y2, y2 + h2]) {
     kit.add(box(w2 + 0.3, 0.27, 0.28), beam, { at: [0, y, front], rot: [0, 0, 0.012] });
     for (const s of [-1, 1]) kit.add(box(0.28, 0.27, d2 + 0.25), beam, { at: [(s * w2) / 2, y, z] });
@@ -52,7 +53,7 @@ export function createTavern(fx: Fx): Place {
     kit.add(horn([[0, 0, 0], [0, 0.6, t * 0.35], [0, 1.25, t * 0.3]], 0.12), beam, { at: [(s * (w2 + 1.1)) / 2, y2 + h2 + 4.1, z] });
   }
   // Lukarna.
-  kit.add(box(1.5, 1.5, 1.7), plaster, { at: [0, 6, z + 1.35], shade: 0.4 });
+  kit.add(box(1.5, 1.5, 1.7), plaster, { at: [0, 6, z + 1.35], shade: 0.4, tex: 'plaster' });
   gable(kit, { at: [0, 6.75, z + 1.3], width: 2.1, depth: 1.9, height: 1.1, rows: 5, cols: 7, color: '#2f2926' });
   litWindow(kit, [0, 6.05, z + 2.24], 0, 0.5, 0.8);
 
@@ -69,7 +70,7 @@ export function createTavern(fx: Fx): Place {
   kit.add(box(0.08, 0.7, 0.95), '#36261b', { at: [1.35, 1.72, wallZ + 1.15], rot: [0.05, 0, 0], shade: 0.3 });
 
   // Komin, beczki, ława.
-  kit.add(box(1, 9.3, 1), '#3d3937', { at: [-2.7, 4.65, z - 1.2], jitter: 0.1 });
+  kit.add(box(1, 9.3, 1), '#4a4340', { at: [-2.7, 4.65, z - 1.2], jitter: 0.1, tex: 'brick' });
   kit.add(box(1.25, 0.3, 1.25), '#2c2928', { at: [-2.7, 9.35, z - 1.2] });
   barrel(kit, [3.1, 0, wallZ + 0.8], 1.1);
   barrel(kit, [3.95, 0, wallZ + 0.6]);
@@ -81,6 +82,8 @@ export function createTavern(fx: Fx): Place {
   }
   for (const [x, o] of [[-3.5, 1.6], [-2.7, 1.35]] as const) kit.add(cyl(0.09, 0.1, 0.22, 9), IRON, { at: [x, 0.98, wallZ + o], finish: 'metal' });
   house.add(kit.build());
+  for (const s of [-1, 1]) addLamp(house.localToWorld(vec(s * 2.2, 1.5, wallZ + 0.8)), '#ff9a3e', 6, 7);
+  addLamp(house.localToWorld(vec(0, 4.4, front + 1)), '#ff9a3e', 5, 8);
 
   // Ognisko: stos bierwion w kręgu osmalonych głazów.
   const fire = new Kit(82);
@@ -100,42 +103,42 @@ export function createTavern(fx: Fx): Place {
     fire.add(cyl(0.3, 0.34, 0.45, 9), '#2f231a', { at: [p.x, 0.22, p.z], rot: [0.05, i, 0.04] });
     fire.add(cyl(0.26, 0.26, 0.03, 9), '#51402d', { at: [p.x, 0.46, p.z], shade: 0 });
   }
-  root.add(fire.build());
-  const light = new THREE.PointLight('#ff7426', 110, 21, 1.55);
+  const pit = fire.build();
+  pit.traverse((o) => o.layers.enable(HEARTH_LAYER));
+  root.add(pit);
+  const light = new THREE.PointLight('#ff9347', 110, 22, 1.6);
   light.position.set(0, 1.9, 0);
-  root.add(light);
+  root.add(light, createFire(vec(0, 0.12, 0), 2.5, 3.1));
 
   // Latarnie na krzywych żelaznych słupach.
   const lamps = new Kit(83);
-  for (let i = 0; i < 5; i++) {
-    const p = polar(8.5, -Math.PI / 2 + Math.PI / 5 + (i * Math.PI * 2) / 5);
+  const flicker: ((k: number) => void)[] = [];
+  for (const p of LAMP_POSTS) {
     lamps.add(cyl(0.05, 0.09, 2.7, 6), '#262427', { at: [p.x, 1.35, p.z], rot: [0.03, 0, 0.04] });
     lamps.add(horn([[0, 2.65, 0], [0.24, 3, 0], [0.55, 2.86, 0]], 0.06), '#262427', { at: [p.x, 0, p.z] });
     lamps.add(cone(0.22, 0.24, 6), '#1d1b1e', { at: [p.x + 0.52, 2.68, p.z] });
     lamps.add(cyl(0.12, 0.09, 0.28, 6), '#ff9436', { at: [p.x + 0.52, 2.42, p.z], finish: 'glow', power: 1.7 });
     for (let k = 0; k < 4; k++) lamps.add(cyl(0.013, 0.013, 0.34, 4), '#1d1b1e', { at: [p.x + 0.52 + Math.cos(k * 1.57) * 0.14, 2.42, p.z + Math.sin(k * 1.57) * 0.14] });
     lamps.add(cyl(0.16, 0.12, 0.05, 6), '#1d1b1e', { at: [p.x + 0.52, 2.25, p.z] });
+    flicker.push(addLamp(vec(p.x + 0.52, 2.35, p.z), '#ff9a42', 9, 9));
   }
-  root.add(lamps.build());
+  const posts = lamps.build();
+  posts.traverse((o) => o.layers.enable(HEARTH_LAYER));
+  root.add(posts);
 
   const chimney = house.localToWorld(vec(-2.7, 9.6, z - 1.2));
-  const hearth = vec(0, 0.35, 0);
   let sparks = 0;
-  let flames = 0;
   let smoke = 0;
   const slots: Slot[] = Array.from({ length: FIRE_SEATS }, (_, i) => ({ position: polar(FIRE_RADIUS, seatAngle(i)), look: vec(0, 0, 0) }));
 
   return {
     group: root,
+    light,
     slots,
     update(dt, t) {
       light.intensity = 105 * (0.86 + Math.sin(t * 9) * 0.07 + Math.sin(t * 15.7) * 0.07);
-      flames += dt * 62;
-      while (flames > 1) {
-        flames--;
-        flame(fx, hearth, 0.55, 1.25);
-      }
-      sparks += dt * 15;
+      flicker.forEach((set, i) => set(0.9 + Math.sin(t * (7 + i) + i * 2) * 0.06 + Math.sin(t * 13.1 + i * 5) * 0.05));
+      sparks += dt * 22;
       while (sparks > 1) {
         sparks--;
         fx.glow.emit({

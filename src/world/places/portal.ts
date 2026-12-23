@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, ball, box, cone, cyl, horn } from '../kit.ts';
+import { FX_LAYER, SCENE_GLSL, frame, sceneUniforms } from '../render/frame.ts';
 import { type Fx, type Place, rand, site, slotsAt, vec } from './place.ts';
 
 const VOID = '#3fc48e';
@@ -57,27 +58,41 @@ export function createPortal(fx: Fx): Place & { doorway: THREE.Vector3 } {
     transparent: true,
     side: THREE.DoubleSide,
     depthWrite: false,
-    uniforms: { time: { value: 0 }, power: { value: 0 } },
+    depthTest: false,
+    uniforms: { ...sceneUniforms(), noiseMap: frame.noise, time: { value: 0 }, power: { value: 0 } },
     vertexShader: /* glsl */ `
-      varying vec2 vP;
-      void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      varying vec2 vP; varying vec3 vView;
+      void main() { vP = position.xy; vec4 mv = modelViewMatrix * vec4(position, 1.0); vView = mv.xyz; gl_Position = projectionMatrix * mv; }`,
+    // Lej wciągający przestrzeń: warstwy coraz głębiej, a przez brzeg widać zagięte tło.
     fragmentShader: /* glsl */ `
-      uniform float time, power; varying vec2 vP;
+      ${SCENE_GLSL}
+      uniform sampler2D noiseMap; uniform float time, power; varying vec2 vP; varying vec3 vView;
       void main() {
-        float r = length(vP) / 1.72;
-        float a = atan(vP.y, vP.x);
-        float swirl = sin(a * 3.0 + log(r + 0.08) * 7.0 + time * 2.6);
-        float fine = sin(a * 7.0 - r * 16.0 + time * 4.2);
-        vec3 c = mix(vec3(0.0, 0.012, 0.012), vec3(0.03, 0.3, 0.2), smoothstep(-0.2, 1.0, swirl));
-        c += vec3(0.12, 0.62, 0.42) * smoothstep(0.6, 1.0, fine) * 0.4;
-        c = mix(c, vec3(0.0), smoothstep(0.55, 0.05, r) * 0.85);
-        c += vec3(0.25, 1.2, 0.8) * smoothstep(0.5, 0.0, r) * power * 1.5;
-        c += vec3(0.08, 0.6, 0.4) * smoothstep(0.75, 1.0, r);
-        c *= 0.8 + power * 0.9;
-        gl_FragColor = vec4(c, smoothstep(1.02, 0.86, r) * 0.94);
+        float seen = softness(vView.z, 0.12);
+        if (seen <= 0.0) discard;
+        float r = length(vP) / 1.72, a = atan(vP.y, vP.x);
+        vec3 c = vec3(0.0);
+        float veil = 0.0;
+        for (int i = 0; i < 4; i++) {
+          float k = float(i), depth = 1.0 + k * 0.55, twist = a / 6.2831853 + (0.32 + 0.1 * k) * log(r * depth + 0.09) + time * (0.05 + 0.022 * k);
+          float arms = wound(noiseMap, vec2(twist, log(r + 0.05) * 0.16 * depth + time * (0.05 + 0.02 * k) + k * 0.31)).r;
+          float fine = wound(noiseMap, vec2(twist * 3.0, log(r + 0.05) * 0.5 - time * 0.09 + k * 0.17)).g;
+          float line = smoothstep(0.5, 0.86, arms * 0.7 + fine * 0.38);
+          c += mix(vec3(0.03, 0.42, 0.29), vec3(0.08, 0.32, 0.52), k / 3.0) * line * (1.15 - k * 0.22);
+          veil += line * 0.3;
+        }
+        c *= smoothstep(0.02, 0.42, r) * 0.9 + 0.1;
+        c += vec3(0.5, 1.5, 1.05) * pow(smoothstep(0.62, 0.0, r), 2.0) * (0.22 + power * 1.8);
+        float rim = smoothstep(0.72, 0.97, r) * smoothstep(1.03, 0.98, r), flicker = wound(noiseMap, vec2(a / 6.2831853 * 3.0, time * 0.21)).g;
+        c += vec3(0.16, 1.05, 0.7) * rim * (0.5 + flicker * 1.6) * (1.0 + power);
+        vec2 pull = -normalize(vP + 1e-4) * (0.012 + 0.03 * r) * smoothstep(1.0, 0.6, r);
+        vec3 bent = sceneAt(gl_FragCoord.xy / resolution + pull) * vec3(0.2, 0.42, 0.36);
+        float dense = clamp(0.62 + veil + power * 0.3 - rim * 0.2, 0.0, 1.0);
+        gl_FragColor = vec4(mix(bent, vec3(0.0), dense) + c * (0.85 + power), smoothstep(1.02, 0.95, r) * seen);
       }`,
   });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.72, 40), vortex);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.76, 56), vortex);
+  disc.layers.set(FX_LAYER);
   disc.position.set(0, base + 0.6, z);
   group.add(disc);
 
@@ -92,6 +107,7 @@ export function createPortal(fx: Fx): Place & { doorway: THREE.Vector3 } {
 
   return {
     group,
+    light,
     doorway,
     // Najpierw strona +X: z domyślnej kamery nie zasłania jej łuk.
     slots: slotsAt(group, [

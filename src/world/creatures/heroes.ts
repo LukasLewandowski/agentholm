@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import type { HeroSpecies } from '../../../shared/protocol.ts';
 import { type Kit, ball, box, cone, cyl, gem, horn, lathe, plate, ring, tube } from '../kit.ts';
-import { BONE, DARK_IRON, IRON, LEATHER, TARNISH, arm, cloak, drape, embers, featherWing, hood, leg, pauldron, rag, skull, sword, wing } from './anatomy.ts';
+import { BONE, DARK_IRON, IRON, LEATHER, SKIN, TARNISH, arm, cloak, drape, embers, featherWing, hood, leg, pauldron, rag, skull, sword, wing } from './anatomy.ts';
 import { Rig } from './rig.ts';
-
-const SKIN = '#8a6a55';
 
 function mage(cloth: string): Rig {
   const rig = new Rig(1, { height: 2.05, scale: 1.52, rest: { armL: [-0.35, 0, 0.16], armR: [-0.55, 0, -0.14] } });
   const robe = '#23242c';
+  rig.skins = { '#a29d92': 'fur', '#87837a': 'fur' };
   rig.part('body', [0, 0, 0], (k) => {
     k.add(drape([[0.4, 0.01], [0.36, 0.25], [0.29, 0.6], [0.2, 0.96], [0.185, 1.08], [0.225, 1.3], [0.225, 1.44], [0.1, 1.56], [0.06, 1.6]], { folds: 10, depth: 0.12 }), robe, { finish: 'smooth', shade: 0.7 });
     // Wierzchnia szata rozcięta z przodu, stuła w barwie sesji.
@@ -63,6 +62,7 @@ function mage(cloth: string): Rig {
 function smith(cloth: string): Rig {
   const rig = new Rig(2, { height: 1.55, scale: 1.55, rest: { armL: [-0.2, 0, 0.22], armR: [-0.4, 0, -0.2] } });
   const beard = '#4a2415';
+  rig.skins = { [beard]: 'fur', '#5d3019': 'fur', '#8f5f4b': 'skin' };
   for (const s of [-1, 1]) rig.part(s > 0 ? 'legL' : 'legR', [s * 0.14, 0.53, 0], (k) => leg(k, 0.53, { upper: LEATHER, lower: DARK_IRON, hand: DARK_IRON, bulk: 1.35, cop: IRON }), 'root');
   rig.part('body', [0, 0, 0], (k) => {
     k.add(lathe([[0.02, 0.44], [0.25, 0.46], [0.27, 0.62], [0.3, 0.84], [0.29, 1.02], [0.17, 1.14], [0.02, 1.16]], 22), '#3a332e', { scale: [1.05, 1, 0.8], finish: 'smooth', shade: 0.6 });
@@ -112,7 +112,7 @@ function smith(cloth: string): Rig {
 }
 
 function knight(cloth: string): Rig {
-  const rig = new Rig(3, { height: 2.08, scale: 1.52, rest: { armL: [-0.42, 0, 0.14], armR: [-0.3, 0, -0.14] } });
+  const rig = new Rig(3, { height: 2.08, scale: 1.52, rest: { armL: [-0.42, 0, 0.14], armR: [-0.3, 0, -0.14], cape: [0.07, 0, 0] } });
   const steel = '#6d727d';
   for (const s of [-1, 1]) rig.part(s > 0 ? 'legL' : 'legR', [s * 0.11, 0.98, 0], (k) => leg(k, 0.98, { upper: DARK_IRON, lower: steel, hand: DARK_IRON, finish: 'metal', bulk: 1.12, cop: steel }), 'root');
   rig.part('body', [0, 0, 0], (k) => {
@@ -157,7 +157,7 @@ function knight(cloth: string): Rig {
     k.add(plate([[-0.022, 0.26], [0.022, 0.26], [0.022, -0.3], [0, -0.4], [-0.022, -0.3]], 0.075), IRON, { at, rot, finish: 'metal' });
     k.add(box(0.28, 0.042, 0.075), IRON, { at: [0.07, -0.44, 0.13], rot, finish: 'metal' });
   });
-  cloak(rig, 1.5, cloth, { width: 0.56, length: 1.4 });
+  cloak(rig, 1.5, cloth, { width: 0.58, length: 1.4, z: -0.16 });
   return rig;
 }
 
@@ -165,6 +165,7 @@ function minotaur(cloth: string): Rig {
   const rig = new Rig(4, { height: 2.12, scale: 1.62, rest: { body: [0.14, 0, 0], armL: [-0.3, 0, 0.26], armR: [-0.5, 0, -0.24] } });
   const fur = '#35251c';
   const hide = '#4c3527';
+  rig.skins = { [fur]: 'fur', [hide]: 'skin', '#2a1c16': 'skin', '#7a6d55': 'bone' };
   for (const s of [-1, 1]) {
     rig.part(s > 0 ? 'legL' : 'legR', [s * 0.18, 0.9, 0], (k) => {
       k.add(horn([[0, 0.05, 0], [s * 0.03, -0.22, 0.1], [0, -0.44, 0.08]], 0.175), fur, { finish: 'smooth' });
@@ -232,6 +233,7 @@ function lich(cloth: string): Rig {
   const rig = new Rig(5, { height: 2.22, scale: 1.52, hover: 0.12, rest: { body: [0.05, 0, 0], armL: [-0.6, 0, 0.2], armR: [-0.55, 0, -0.16] } });
   const robe = '#17191a';
   const soul = '#4fd08a';
+  rig.skins = { '#5b5a55': 'fur' };
   rig.part('body', [0, 0, 0], (k) => {
     k.add(drape([[0.4, -0.02], [0.34, 0.24], [0.25, 0.6], [0.15, 1.0], [0.145, 1.1]], { folds: 12, depth: 0.16, tatter: 0.34 }), robe, { finish: 'smooth', shade: 0.6 });
     k.add(drape([[0.33, 0.1], [0.28, 0.4], [0.2, 0.8], [0.155, 1.06]], { folds: 7, depth: 0.2, tatter: 0.5, seed: 5 }), '#24282a', { finish: 'smooth', shade: 0.6 });
@@ -355,7 +357,7 @@ function lowerWing(kit: Kit, s: number, matrix: THREE.Matrix4): void {
     const from = new THREE.Vector3(s * 0.3 * (1 - t * 0.7), 0.26 * (1 - t), 0).applyMatrix4(matrix);
     const length = 0.86 - t * 0.34;
     kit.add(plate([[-0.025, 0], [0.025, 0], [0.065, length * 0.55], [0, length], [-0.065, length * 0.5]], 0.01), i % 2 ? '#8f8674' : '#5d5549', {
-      at: [from.x, from.y, from.z + i * 0.004], rot: [0, 0, -s * (1.75 + t * 0.95)], finish: 'smooth', shade: 0.25, jitter: 0.14,
+      at: [from.x, from.y, from.z + i * 0.004], rot: [0, 0, -s * (1.75 + t * 0.95)], finish: 'smooth', tex: 'fur', shade: 0.25, jitter: 0.14,
     });
   }
 }
@@ -369,6 +371,7 @@ function demon(cloth: string): Rig {
   const hide = '#3d1712';
   const dark = '#1c100f';
   const lava = '#ff5410';
+  rig.skins = { [hide]: 'skin', [dark]: 'scales', '#171213': 'bone', '#0c0a0a': 'bone' };
   for (const s of [-1, 1]) {
     rig.part(s > 0 ? 'legL' : 'legR', [s * 0.17, 0.92, 0], (k) => {
       k.add(horn([[0, 0.05, 0], [s * 0.03, -0.22, 0.11], [0, -0.45, 0.08]], 0.165), dark, { finish: 'smooth' });

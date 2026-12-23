@@ -8,6 +8,7 @@ function eye(cloth: string): Rig {
   const rig = new Rig(11, { height: 1.75, scale: 1.25, hover: 0.55, lunges: true });
   const flesh = '#33211f';
   const pale = '#4d3530';
+  rig.skins = { [flesh]: 'skin', [pale]: 'skin', '#8a7450': 'skin' };
   rig.part('body', [0, 0, 0], (k) => {
     k.add(ball(0.5, 28), flesh, { at: [0, 0.8, 0], finish: 'smooth', shade: 0.5 });
     // Guzy i kolce na grzbiecie.
@@ -68,6 +69,7 @@ function golem(cloth: string): Rig {
   const stone = '#48464a';
   const dark = '#343338';
   const core = '#ff6a1c';
+  rig.skins = { '#2f3620': 'fur' };
   const boulders = (k: Kit, list: [number, number, number, number][]) => list.forEach(([x, y, z, r], i) =>
     k.add(rock(r, i % 2), i % 3 ? stone : dark, { at: [x, y, z], rot: [i * 1.3, i * 0.7, i], scale: [1.08, 0.92, 1], jitter: 0.12 }));
   for (const s of [-1, 1]) {
@@ -113,6 +115,7 @@ function dragon(cloth: string): Rig {
   const rig = new Rig(13, { height: 2.05, scale: 1.3, hover: 0.35, lunges: true, rest: { wingL: [0.1, 0.3, 0.12], wingR: [0.1, -0.3, -0.12] } });
   const scale = '#28322c';
   const belly = '#594c37';
+  rig.skins = { [scale]: 'scales', [belly]: 'leather', '#14181a': 'bone' };
   const spine: Vec3[] = [[0, 0.72, -0.42], [0, 0.95, -0.12], [0, 1.18, 0.1], [0, 1.46, 0.08], [0, 1.66, 0.18]];
   rig.part('body', [0, 0, 0], (k) => {
     k.add(ball(0.26, 20), scale, { at: [0, 0.86, -0.14], scale: [0.95, 0.95, 1.5], rot: [-0.55, 0, 0], finish: 'smooth', shade: 0.5 });
@@ -163,6 +166,7 @@ function imp(cloth: string): Rig {
   const rig = new Rig(14, { height: 1.95, scale: 1.32, hover: 0.25, rest: { body: [0.24, 0, 0], armL: [-0.55, 0, 0.32], armR: [-0.6, 0, -0.28], wingL: [0, 0.42, 0.1], wingR: [0, -0.42, -0.1] } });
   const stone = '#3c3f45';
   const dark = '#2a2c31';
+  rig.skins = { [stone]: 'stone', [dark]: 'stone', '#17181b': 'stone' };
   rig.part('body', [0, 0, 0], (k) => {
     k.add(lathe([[0.02, 0.78], [0.13, 0.8], [0.12, 0.92], [0.18, 1.12], [0.23, 1.3], [0.18, 1.42], [0.02, 1.46]], 18), stone, { scale: [1.15, 1, 0.78], finish: 'smooth', shade: 0.4 });
     for (let i = 0; i < 4; i++) k.add(ring(0.165 + i * 0.012, 0.011, 18, Math.PI), dark, { at: [0, 1 + i * 0.085, 0.02], rot: [Math.PI / 2, 0, 0], scale: [1.15, 0.8, 1], finish: 'smooth' });
@@ -212,6 +216,7 @@ function treant(cloth: string): Rig {
   const rig = new Rig(15, { height: 2.65, scale: 1.3, rest: { body: [0.05, 0, 0], armL: [-0.2, 0, 0.22], armR: [-0.25, 0, -0.22] } });
   const bark = '#33291f';
   const pale = '#453829';
+  rig.skins = { [bark]: 'bark', [pale]: 'bark', '#2b3320': 'fur', '#3a3f24': 'fur' };
   for (const s of [-1, 1]) {
     rig.part(s > 0 ? 'legL' : 'legR', [s * 0.17, 0.75, 0], (k) => {
       for (let i = 0; i < 4; i++) {
@@ -322,6 +327,7 @@ function hound(cloth: string): Rig {
   const hide = '#211a1a';
   const flesh = '#35211e';
   const core = '#ff5a14';
+  rig.skins = { [hide]: 'fur', [flesh]: 'skin' };
   const limb = (k: Kit, s: number, hind: boolean) => {
     // Udo, staw i podudzie zachodzą na siebie, żeby noga nie pękała w zgięciu.
     const [kneeY, kneeZ] = hind ? [-0.36, 0.08] : [-0.36, -0.04];

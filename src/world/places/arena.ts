@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFire } from '../fire.ts';
 import { Kit, ball, box, cone, cyl, horn, masonry, ring } from '../kit.ts';
 import { type Fx, type Place, banner, rand, site, slotsAt, vec } from './place.ts';
 
@@ -65,13 +66,15 @@ export function createArena(fx: Fx): Place {
   });
   const hits = DUMMIES.map(([x, z]) => group.localToWorld(vec(x, 1.4, z + 0.3)));
   const braziers = [-1, 1].map((s) => group.localToWorld(vec(s * 1.95, 3.45, R - 0.35)));
-  const light = new THREE.PointLight('#ff7a2a', 26, 12, 1.7);
+  const light = new THREE.PointLight('#ff9448', 26, 13, 1.7);
   light.position.set(0, 3.2, R - 0.6);
   group.add(light);
-  let flames = 0;
+  for (const s of [-1, 1]) group.add(createFire(vec(s * 1.95, 3.3, R - 0.35), 1.05, 1.5));
+  let sparks = 0;
 
   return {
     group,
+    light,
     slots: slotsAt(group, [
       [-2.5, 0.6, -2.5, -1], [2.5, 0.6, 2.5, -1], [0, -0.85, 0, -2.5], [-1, 2.6, 1, 2.6], [1, 2.6, -1, 2.6], [0, 0.95, 0, -2.5],
     ]),
@@ -82,10 +85,13 @@ export function createArena(fx: Fx): Place {
         dummy.pivot.rotation.z = Math.sin(t * 13) * dummy.swing * 0.06;
       }
       light.intensity = 24 * (0.86 + Math.sin(t * 10.3) * 0.08 + Math.sin(t * 16) * 0.07);
-      flames += dt * 34;
-      while (flames > 1) {
-        flames--;
-        flame(fx, braziers[Math.random() < 0.5 ? 0 : 1]!, 0.26, 0.6);
+      sparks += dt * 9;
+      while (sparks > 1) {
+        sparks--;
+        fx.glow.emit({
+          position: braziers[Math.random() < 0.5 ? 0 : 1]!.clone().add(vec(rand(-0.2, 0.2), 0.3, rand(-0.2, 0.2))), velocity: vec(rand(-0.2, 0.2), rand(0.9, 2), rand(-0.2, 0.2)),
+          color: '#ff6a1c', size: rand(0.03, 0.07), life: rand(0.8, 1.8), sway: 0.7, power: 3,
+        });
       }
     },
     strike(slot) {
@@ -105,23 +111,12 @@ export function createArena(fx: Fx): Place {
   };
 }
 
-/** Pojedynczy język ognia z cząsteczek. Wspólny dla zniczy i ogniska. */
-export function flame(fx: Fx, at: THREE.Vector3, spread: number, height: number): void {
-  const x = rand(-spread, spread);
-  const z = rand(-spread, spread);
-  const core = Math.hypot(x, z) < spread * 0.6;
-  fx.flame.emit({
-    position: at.clone().add(vec(x, rand(0.1, 0.35) * height, z)), velocity: vec(-x * 0.6, rand(0.7, 1.5) * height, -z * 0.6),
-    color: core ? '#ff9a30' : '#e0440c', size: rand(0.9, 1.7) * (0.35 + height * 0.8), grow: 0.55, life: rand(0.4, 0.8), power: core ? 0.72 : 0.6, alpha: 0.72,
-  });
-}
-
 function createDummy(seed: number): Kit {
   const kit = new Kit(70 + seed);
   kit.add(cyl(0.12, 0.16, 2.1, 8), WOOD, { at: [0, 1.05, 0], shade: 0.5 });
   kit.add(cyl(0.07, 0.08, 1.35, 7), WOOD, { at: [0, 1.62, 0], rot: [0, 0, Math.PI / 2 + (seed - 1) * 0.1] });
   // Owinięty słomą i sznurem tułów, pocięty pancerz, worek zamiast głowy.
-  kit.add(cyl(0.27, 0.21, 0.85, 9), '#5e4d30', { at: [0, 1.25, 0], shade: 0.5, jitter: 0.2 });
+  kit.add(cyl(0.27, 0.21, 0.85, 12), '#7a6440', { at: [0, 1.25, 0], shade: 0.5, jitter: 0.2, tex: 'straw' });
   for (let i = 0; i < 14; i++) kit.add(cone(0.035, 0.3, 4), '#6e5c39', { at: [Math.cos(i * 0.9) * 0.22, 0.82, Math.sin(i * 0.9) * 0.22], rot: [Math.PI + Math.sin(i) * 0.3, 0, Math.cos(i) * 0.3] });
   for (const y of [1, 1.3, 1.55]) kit.add(ring(0.27, 0.025, 14), '#2f251a', { at: [0, y, 0], rot: [Math.PI / 2, 0, 0.1] });
   kit.add(new THREE.SphereGeometry(0.31, 12, 8, 0.35, 2.45, 0.7, 1.3), IRON, { at: [0, 1.3, 0.02], scale: [1, 1.15, 0.95], finish: 'metal' });

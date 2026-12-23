@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { createFire } from '../fire.ts';
 import { Kit, box, cone, cyl, gable, horn, masonry, plate, ring, rock } from '../kit.ts';
+import { addLamp } from '../render/frame.ts';
 import { type Fx, type Place, barrel, litWindow, rand, site, slotsAt, vec, wall } from './place.ts';
 
 const EMBER = '#ff5a12';
@@ -31,8 +33,9 @@ export function createForge(fx: Fx): Place {
   masonry(oven, { y: 0, height: 2.52, r0: 1.75, r1: 1.4, stones: 14, course: 0.36, color: '#353133', arc: [0.5, Math.PI * 2 - 0.5], depth: 0.5 });
   oven.add(new THREE.SphereGeometry(1.42, 14, 6, 0, 6.29, 0, 1.55), '#2d2a2c', { at: [0, 2.45, 0], scale: [1, 0.6, 1], shade: 0.3 });
   oven.add(cyl(1, 1, 1.9, 12), '#080505', { at: [0, 0.95, 0], shade: 0 });
-  oven.add(plate([[-0.72, 0.3], [0.72, 0.3], [0.78, 1.1], [0.5, 1.7], [0, 1.9], [-0.5, 1.7], [-0.78, 1.1]], 0.1), EMBER, { at: [0, 0, 0.98], finish: 'glow', power: 1.8 });
-  oven.add(plate([[-0.5, 0.32], [0.5, 0.32], [0.36, 0.85], [0.12, 0.7], [0, 1.2], [-0.16, 0.75], [-0.38, 0.95]], 0.1), '#ffb03a', { at: [0, 0, 1.03], finish: 'glow', power: 2.4 });
+  // Żar w głębi; płomień stoi przed nim.
+  oven.add(plate([[-0.72, 0.3], [0.72, 0.3], [0.78, 1.1], [0.5, 1.7], [0, 1.9], [-0.5, 1.7], [-0.78, 1.1]], 0.1), '#7a1c04', { at: [0, 0, 0.98], finish: 'glow', power: 1.1 });
+  for (let i = 0; i < 15; i++) oven.add(rock(0.1 + oven.random() * 0.09), i % 3 ? EMBER : '#ffb03a', { at: [(oven.random() - 0.5) * 1.15, 0.36 + oven.random() * 0.1, 1.05 + oven.random() * 0.28], finish: 'glow', power: 1 + oven.random() * 1.8 });
   for (let i = -4; i <= 4; i++) {
     const a = (i / 4) * 1.5;
     oven.add(box(0.36, 0.44, 0.55), '#4c4748', { at: [Math.sin(a) * 1, 1.1 + Math.cos(a) * 1, 1.15], rot: [0, 0, -a], shade: 0.25 });
@@ -86,9 +89,10 @@ export function createForge(fx: Fx): Place {
   kit.add(box(1.4, 0.06, 0.55), '#15191d', { at: [4.5, 0.55, 2], rot: [0, -0.8, 0], finish: 'metal', shade: 0 });
   group.add(kit.build());
 
-  const light = new THREE.PointLight(EMBER, 60, 17, 1.6);
+  const light = new THREE.PointLight('#ff7a30', 60, 17, 1.6);
   light.position.set(0, 1.6, 1.4);
-  group.add(light);
+  group.add(light, createFire(vec(0, 0.3, 0.32), 1.5, 1.7, '#ff6418'));
+  for (const s of [-1, 1]) addLamp(group.localToWorld(vec(s * 2.5, 1.75, -0.7)), '#ff6a24', 5, 6);
 
   const chimneys = [vec(1.9, 9.8, -4.1), vec(-2.2, 7.3, -4.3)].map((v) => group.localToWorld(v));
   const mouth = group.localToWorld(vec(0, 1.1, 0.5));
@@ -99,6 +103,7 @@ export function createForge(fx: Fx): Place {
 
   return {
     group,
+    light,
     slots: slotsAt(group, [
       [-3.3, 2.3, -2.05, 2.3], [3.3, 2.3, 2.05, 2.3], [-0.8, 2.5, -2.05, 2.3], [0.8, 2.5, 2.05, 2.3], [-2.05, 3.8, -2.05, 2.3], [2.05, 3.8, 2.05, 2.3],
     ]),
@@ -138,13 +143,13 @@ export function createForge(fx: Fx): Place {
   };
 }
 
-function anvil(kit: Kit, x: number, z: number): void {
-  kit.add(cyl(0.4, 0.48, 0.52, 11), '#2e2119', { at: [x, 0.26, z] });
-  kit.add(ring(0.44, 0.035, 16), IRON, { at: [x, 0.4, z], rot: [Math.PI / 2, 0, 0], finish: 'metal' });
-  const steel = '#5a5c63';
-  kit.add(box(0.5, 0.12, 0.42), steel, { at: [x, 0.58, z], finish: 'metal' });
-  kit.add(box(0.26, 0.2, 0.24), steel, { at: [x, 0.73, z], finish: 'metal' });
-  kit.add(box(0.74, 0.18, 0.34), steel, { at: [x, 0.91, z], finish: 'metal', shade: 0.15 });
-  kit.add(cyl(0.01, 0.14, 0.46, 9), steel, { at: [x, 0.92, z + 0.38], rot: [Math.PI / 2, 0, 0], finish: 'metal' });
+/** `skin`: o ile większe od zwykłego. Tak kowadło dostaje złotą powłokę. */
+export function anvil(kit: Kit, x: number, z: number, steel = '#5a5c63', skin = 0): void {
+  kit.add(cyl(0.4 + skin, 0.48 + skin, 0.52, 11), '#2e2119', { at: [x, 0.26, z] });
+  kit.add(ring(0.44 + skin, 0.035, 16), skin ? steel : IRON, { at: [x, 0.4, z], rot: [Math.PI / 2, 0, 0], finish: 'metal' });
+  kit.add(box(0.5 + skin, 0.12, 0.42 + skin), steel, { at: [x, 0.58, z], finish: 'metal' });
+  kit.add(box(0.26 + skin, 0.2, 0.24 + skin), steel, { at: [x, 0.73, z], finish: 'metal' });
+  kit.add(box(0.74 + skin, 0.18 + skin, 0.34 + skin), steel, { at: [x, 0.91, z], finish: 'metal', shade: 0.15 });
+  kit.add(cyl(0.01, 0.14 + skin, 0.46 + skin, 9), steel, { at: [x, 0.92, z + 0.38], rot: [Math.PI / 2, 0, 0], finish: 'metal' });
   kit.add(box(0.62, 0.035, 0.08), EMBER, { at: [x, 1.02, z], rot: [0, 0.5, 0], finish: 'glow', power: 2.4 });
 }
