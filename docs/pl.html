@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Agentholm</title>
-<meta name="description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznym obozie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Możesz też zagrać i pracować prosto z obozu.">
+<meta name="description" content="Mroczne RPG, w którym pracujesz z Claude Code: wysyłaj agentów na wyprawy w swoich repozytoriach, przeglądaj ich diffy i awansuj za skończoną pracę. Albo tylko oglądaj sesje z terminala jako stwory w obozie 3D.">
 <link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Agentholm">
-<meta property="og:description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznym obozie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Możesz też zagrać i pracować prosto z obozu.">
+<meta property="og:description" content="Mroczne RPG, w którym pracujesz z Claude Code: wysyłaj agentów na wyprawy w swoich repozytoriach, przeglądaj ich diffy i awansuj za skończoną pracę. Albo tylko oglądaj sesje z terminala jako stwory w obozie 3D.">
 <meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
 <meta property="og:locale" content="pl_PL">
@@ -66,7 +66,6 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .play img{border:2px solid #83693a;outline:1px solid #000}
 .play .places{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
 .play .places img{aspect-ratio:8/5}
-.play .code{margin-top:0}
 
 /* Miejsca */
 .places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 22px;margin-top:34px}
@@ -129,8 +128,8 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <img src="media/hero.jpg" width="2000" height="1000" alt="Siedmiu bohaterów przy ognisku: w środku demon ze skrzydłami i archanioł z płonącym mieczem, po bokach licz, kowal, rycerz, mag i minotaur">
   <div class="in">
     <h1>Agentholm</h1>
-    <p>Twoje sesje i subagenci Claude Code jako stwory w mrocznym obozie 3D. Na żywo widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę. Możesz ich oglądać albo wejść i stamtąd pracować.</p>
-    <div class="go"><a href="#film">Obejrzyj demo</a><a href="#gra">Oglądaj albo graj</a><a href="#uruchom">Jak uruchomić</a><a href="https://github.com/LukasLewandowski/agentholm">Kod na GitHubie</a><a href="index.html" lang="en" hreflang="en">English</a></div>
+    <p>Mroczne RPG, w którym pracujesz z Claude Code. Chodzisz jako rycerz po obozie 3D i wysyłasz agentów na wyprawy, czyli do prawdziwych zadań w Twoich repozytoriach, po kilka naraz. Skończona praca daje Ci poziomy, talenty i relikty.</p>
+    <div class="go"><a href="#film">Obejrzyj demo</a><a href="#gra">Gra</a><a href="#uruchom">Jak uruchomić</a><a href="https://github.com/LukasLewandowski/agentholm">Kod na GitHubie</a><a href="index.html" lang="en" hreflang="en">English</a></div>
   </div>
 </header>
 
@@ -139,26 +138,26 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <div class="in">
     <video id="demo" controls playsinline muted preload="metadata" poster="media/poster.jpg" width="1280" height="720"><source src="media/demo.mp4" type="video/mp4"></video>
     <div class="marks" id="marks" role="group" aria-label="Sceny w filmie">
-      <button data-t="3.2"><time>0:03</time>Bohaterowie wychodzą z portalu</button>
-      <button data-t="6.9"><time>0:06</time>Mag przeszukuje kod</button>
-      <button data-t="10.4"><time>0:10</time>Kowal edytuje plik</button>
-      <button data-t="17.4"><time>0:17</time>Rycerz prosi o zgodę</button>
-      <button data-t="30.3"><time>0:30</time>Gra: nowe zadanie</button>
-      <button data-t="37.6"><time>0:37</time>Raport i prośba o zgodę</button>
-      <button data-t="44.1"><time>0:44</time>Testy przechodzą, nowy poziom</button>
-      <button data-t="49.8"><time>0:49</time>Walka na arenie</button>
-      <button data-t="58.9"><time>0:58</time>Wyprawa w nowym worktree</button>
+      <button data-t="3.7"><time>0:03</time>Nowe zadanie</button>
+      <button data-t="11.0"><time>0:11</time>Raport i prośba o zgodę</button>
+      <button data-t="17.5"><time>0:17</time>Testy przechodzą, nowy poziom</button>
+      <button data-t="23.2"><time>0:23</time>Walka na arenie</button>
+      <button data-t="32.3"><time>0:32</time>Wyprawa w nowym worktree</button>
+      <button data-t="42.3"><time>0:42</time>Tryb oglądania: bohaterowie wychodzą z portalu</button>
+      <button data-t="45.9"><time>0:45</time>Mag przeszukuje kod</button>
+      <button data-t="49.4"><time>0:49</time>Kowal edytuje plik</button>
+      <button data-t="56.4"><time>0:56</time>Rycerz prosi o zgodę</button>
     </div>
-    <p class="lead">Prawdziwa aplikacja z wbudowanymi sesjami demo: najpierw Oglądaj, potem Graj. Kamerą i klawiszami steruje skrypt, a gracz ma w kolejnych ujęciach różne poziomy. Film nie ma dźwięku.</p>
+    <p class="lead">Prawdziwa aplikacja z wbudowanymi sesjami demo: najpierw gra, potem tryb oglądania. Kamerą i klawiszami steruje skrypt, a gracz ma w kolejnych ujęciach różne poziomy. Film nie ma dźwięku.</p>
   </div>
 </section>
 
 <section class="band play" id="gra">
   <div class="in">
     <div>
-      <h2>Oglądaj albo graj</h2>
-      <p>Jeden obóz, dwa tryby. <b>Oglądaj</b> pokazuje sesje z Twoich terminali i nigdy nie uruchamia agentów. <b>Graj</b> służy do pracy w samym obozie.</p>
-      <p>W grze jesteś rycerzem. Każde zadanie to wyprawa z własnym bohaterem, który wykonuje prawdziwą pracę w Twoim repozytorium i wraca ze zwojem. Gdy agent potrzebuje zgody, przybiega do Ciebie z diffem.</p>
+      <h2>Gra</h2>
+      <p>Jesteś rycerzem. Każde zadanie to wyprawa z własnym bohaterem, który wykonuje prawdziwą pracę w Twoim repozytorium i wraca ze zwojem. Gdy agent potrzebuje zgody, przybiega do Ciebie z diffem.</p>
+      <p>Wolisz zostać w terminalu? <b>Tryb oglądania</b> pokazuje uruchomione tam sesje jako stwory w tym samym obozie i nigdy nie uruchamia agentów.</p>
       <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">Jak grać (po angielsku)</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.pl.md">Dokąd zmierza projekt i dlaczego jeszcze nie Tauri ani Bevy</a></p>
     </div>
     <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="Gra: raport z code review otwarty jako zwój, a obok prośba Claude'a o zgodę na edycję pliku">
@@ -168,32 +167,20 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
       <article><img loading="lazy" src="media/sheet.jpg" width="1440" height="900" alt="Karta postaci z poziomem, talentami i reliktami"><h3>Nagrody za skończoną pracę</h3><p>Przechodzące testy, commity, pull requesty i ukończone wyprawy dają doświadczenie, talenty i relikty, a obóz rośnie. Prompty i tokeny nie dają nic.</p></article>
       <article><img loading="lazy" src="media/settings.jpg" width="1440" height="900" alt="Menu ustawień z czterema poziomami jakości i osobnymi opcjami grafiki"><h3>Grafika na miarę komputera</h3><p>Cztery poziomy jakości, osobne opcje rozdzielczości, cieni, mgły i trawy oraz limit klatek. Jakość automatyczna sama schodzi o poziom, gdy komputer nie nadąża.</p></article>
     </div>
-    <div>
-      <h3>Instalacja gry</h3>
-      <p>Gra używa Claude Code, które już masz, albo wbudowanego. Wbudowane zajmuje ok. 325 z 400 MB. Żeby je pominąć, dodaj <code>--omit=optional</code> do drugiej instalacji.</p>
-      <p>Demo niczego nie uruchamia i nie zużywa tokenów.</p>
-    </div>
-    <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
-cd agentholm
-npm install
-npm install --prefix game
-npm run build
-npm run build --prefix game
-npm start</pre></div>
   </div>
 </section>
 
 <section class="band">
   <div class="in">
     <h2>Narzędzie wybiera miejsce</h2>
-    <p class="lead">Hook Claude Code zgłasza nazwę narzędzia, a postać idzie tam, gdzie taką pracę się wykonuje.</p>
+    <p class="lead">W obu trybach postać idzie tam, gdzie wykonuje się jej pracę. Decyduje narzędzie, którego używa.</p>
     <div class="places">
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wieza.jpg"><img loading="lazy" src="media/wieza.webp" style="background:url(media/wieza.jpg) center/cover" width="460" height="346" alt="Mag rzuca zaklęcie na kryształ przed wieżą"></picture><h3>Wieża Maga</h3><p>Czytanie i szukanie: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>. Tu trafiają też narzędzia MCP.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/kuznia.jpg"><img loading="lazy" src="media/kuznia.webp" style="background:url(media/kuznia.jpg) center/cover" width="460" height="346" alt="Kowal uderza młotem w kowadło obok pieca"></picture><h3>Kuźnia</h3><p>Zmiany w plikach: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>. Każde uderzenie młota krzesze iskry.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.webp" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="Rycerz na arenie z wykrzyknikiem nad głową"></picture><h3>Arena</h3><p>Polecenia <code>Bash</code>. Rycerz tłucze manekiny, dopóki nie poprosi Cię o zgodę.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.webp" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="Oko Otchłani wylatuje z zielonego portalu"></picture><h3>Portal przywołań</h3><p>Narzędzie <code>Agent</code>. Bohater wzywa subagenta, który po pracy tędy wraca.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.webp" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="Wiwerna pracuje przy kowadle"></picture><h3>Subagent przy pracy</h3><p>Przywołany stwór sam chodzi po budynkach i nosi barwę sesji, która go wezwała.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.webp" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="Rycerz i mag przy ognisku, nad magiem wykrzyknik"></picture><h3>Ognisko przed tawerną</h3><p>Koniec pracy, powiadomienie albo 30 sekund ciszy, chyba że działa narzędzie. Tu agenci odpoczywają.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.webp" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="Rycerz i mag przy ognisku, nad magiem wykrzyknik"></picture><h3>Ognisko przed tawerną</h3><p>Tu agenci odpoczywają po skończonej pracy. W trybie oglądania także po powiadomieniu albo 30 sekundach ciszy, chyba że działa narzędzie.</p></article>
     </div>
   </div>
 </section>
@@ -202,8 +189,8 @@ npm start</pre></div>
   <div class="in">
     <div>
       <h2>Wykrzyknik znaczy: agent czeka na Ciebie</h2>
-      <p>Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które czeka na Twoją odpowiedź. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj <code>git push --force</code>.</p>
-      <p>Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę zdarzeń.</p>
+      <p>Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które czeka na Twoją odpowiedź. W grze agent dodatkowo przybiega do Ciebie z prośbą.</p>
+      <p>W trybie oglądania panel podświetla agenta razem z treścią prośby, tutaj <code>git push --force</code>. Pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę zdarzeń.</p>
     </div>
     <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="Widok całego obozu z panelem: Rycerz czeka na zgodę, nad jego głową płonie wykrzyknik">
   </div>
@@ -212,7 +199,7 @@ npm start</pre></div>
 <section class="band">
   <div class="in">
     <h2>Bestiariusz</h2>
-    <p class="lead">Kolor to sesja, gatunek to rola. Peleryna, krąg na ziemi i ramka portretu mają tę samą barwę u bohatera i jego subagentów. Bohater jest losowany dla każdej nowej sesji.</p>
+    <p class="lead">Kolor to sesja, gatunek to rola. Peleryna, krąg na ziemi i ramka portretu mają tę samą barwę u bohatera i jego subagentów. Bohater jest losowany dla każdej nowej sesji. W grze rycerzem jesteś Ty, a wyprawy prowadzą pozostali bohaterowie.</p>
     <div class="beasts clips">
       <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/archaniol.jpg"><img loading="lazy" src="media/archaniol.webp" style="background:url(media/archaniol.jpg) center/cover" width="560" height="420" alt="Archanioł tnie manekina płonącym mieczem"></picture><figcaption><b>Archanioł na arenie</b></figcaption></figure>
       <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/demon-kuznia.jpg"><img loading="lazy" src="media/demon.webp" style="background:url(media/demon-kuznia.jpg) center/cover" width="560" height="420" alt="Demon uderza tasakiem przy kowadle"></picture><figcaption><b>Demon w kuźni</b></figcaption></figure>
@@ -250,19 +237,24 @@ npm start</pre></div>
         <h3>Start</h3>
         <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
-npm install
-npm run build
+npm install &amp;&amp; npm run build
+npm install --prefix game &amp;&amp; npm run build --prefix game
 npm start</pre></div>
-        <p>Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z terminala. Potem wybierz „Oglądaj” albo „Graj”.</p>
+        <p>Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z terminala. Wybierz „Graj”, a potem „Najpierw demo” albo swój projekt.</p>
+        <p>Gra używa Claude Code zainstalowanego na komputerze albo wbudowanego, które zajmuje ok. 325 z 400 MB. Żeby je pominąć, dodaj <code>--omit=optional</code> do drugiego <code>npm install</code>. Chcesz tylko oglądać? Pomiń czwartą linię i wybierz „Oglądaj”.</p>
       </div>
       <div>
         <h3>Demo bez Claude Code</h3>
-        <p>Kliknij w panelu „Symuluj ruch” albo wyślij żądanie. Mag, Kowal, Rycerz i dwa przywołane stwory pracują około minuty.</p>
-        <div class="code"><pre>curl -X POST localhost:4040/demo</pre></div>
+        <p>W demo gry występują udawani agenci: niczego nie uruchamiają i nie zużywają tokenów. Prawdziwe wyprawy korzystają z Twojego logowania do Claude Code. W trybie oglądania kliknij w panelu „Symuluj ruch” albo wyślij żądanie: trzej bohaterowie i dwa przywołane stwory pracują około minuty.</p>
+        <div class="code"><pre><i># gra, bez ekranu startowego</i>
+npm run demo --prefix game
+
+<i># tryb oglądania, gdy już działa</i>
+curl -X POST localhost:4040/demo</pre></div>
       </div>
       <div>
-        <h3>Własne zdarzenia</h3>
-        <p>Serwer przyjmuje ten sam JSON, który wysyłają hooki.</p>
+        <h3>Własne zdarzenia w trybie oglądania</h3>
+        <p>Jego serwer przyjmuje ten sam JSON, który wysyłają hooki.</p>
         <div class="code"><pre><i># agent idzie do kuźni</i>
 curl -X POST localhost:4040/event \
   -d '{"session_id":"test","hook_event_name":"PreToolUse","tool_name":"Edit"}'
@@ -276,8 +268,8 @@ curl -X POST localhost:4040/event \
   -d '{"session_id":"test","hook_event_name":"SessionEnd"}'</pre></div>
       </div>
       <div>
-        <h3>Podłączenie Claude Code</h3>
-        <p>Wygeneruj ustawienia i wypróbuj je na jednej sesji. Twoje własne ustawienia zostają bez zmian.</p>
+        <h3>Podłączenie trybu oglądania do Claude Code</h3>
+        <p>To potrzebne tylko w trybie oglądania, bo on bierze dane z hooków. Wygeneruj ustawienia i wypróbuj je na jednej sesji. Twoje własne ustawienia zostają bez zmian.</p>
         <div class="code"><pre>npm run hooks
 claude --settings ./claude-settings.local.json</pre></div>
         <p>Na stałe: przenieś klucz <code>hooks</code> z tego pliku do <code>~/.claude/settings.json</code>. Jeśli używasz <code>CLAUDE_CONFIG_DIR</code>, właściwy jest <code>settings.json</code> z tamtego katalogu.</p>
@@ -285,7 +277,7 @@ claude --settings ./claude-settings.local.json</pre></div>
       </div>
     </div>
 
-    <h2 class="second">Dobrze wiedzieć</h2>
+    <h2 class="second">Dobrze wiedzieć o trybie oglądania</h2>
     <ul class="notes">
       <li><b>Bardzo długie polecenia wyglądają jak odpoczynek.</b> Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w obozie są jeszcze jego subagenci.</li>
       <li><b>Wykrzyknik znika z opóźnieniem.</b> Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.</li>
