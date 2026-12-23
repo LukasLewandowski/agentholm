@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { ServerMessage } from '../shared/protocol.ts';
 import { Demo } from './demo.ts';
+import { refuseUpgrade } from './guard.ts';
 import { AgentRegistry, type RegistryOptions } from './registry.ts';
 
 /** PostToolUse niesie cały wynik narzędzia (np. obraz w base64), stąd hojny limit. */
@@ -73,12 +74,7 @@ export function createApp(options: AppOptions = {}): { server: Server; close: ()
   }
 
   server.on('upgrade', (req, socket, head) => {
-    if (req.url !== '/ws' || !isLocal(req)) {
-      // Po 'upgrade' Node nie pilnuje już błędów gniazda, a nieobsłużony wywraca proces.
-      socket.on('error', () => socket.destroy());
-      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
-      return;
-    }
+    if (req.url !== '/ws' || !isLocal(req)) return refuseUpgrade(socket);
     sockets.handleUpgrade(req, socket, head, (client) => {
       client.on('error', () => client.terminate());
       client.send(JSON.stringify(registry.snapshot()));

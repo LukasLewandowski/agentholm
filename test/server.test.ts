@@ -73,7 +73,7 @@ test('pliki statyczne nie wychodzą poza katalog', async () => {
 test('plik, którego nie da się odczytać, nie wywraca serwera', { timeout: 5000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'agentholm-'));
   t.after(() => rmSync(dir, { recursive: true }));
-  writeFileSync(join(dir, 'index.html'), '<h1>osada</h1>');
+  writeFileSync(join(dir, 'index.html'), '<h1>Agentholm</h1>');
   writeFileSync(join(dir, 'zamkniety.js'), 'x');
   chmodSync(join(dir, 'zamkniety.js'), 0o000);
 
@@ -86,7 +86,7 @@ test('plik, którego nie da się odczytać, nie wywraca serwera', { timeout: 500
   await fetch(`${url}/zamkniety.js`, { signal: AbortSignal.timeout(2000) }).then((r) => r.text()).catch(() => {});
   const page = await fetch(url);
   assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
-  assert.equal(await page.text(), '<h1>osada</h1>');
+  assert.equal(await page.text(), '<h1>Agentholm</h1>');
 });
 
 test('zerwane w trakcie odmowy połączenie WebSocket nie wywraca serwera', { timeout: 5000 }, async () => {

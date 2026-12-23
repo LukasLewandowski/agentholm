@@ -63,7 +63,8 @@ export class ModelLibrary {
     return this.buildings.get(id);
   }
 
-  creature(species: Species, color: number): CreatureView {
+  /** `color`: numer w palecie sztandarów albo własna barwa płaszcza. */
+  creature(species: Species, color: number | string): CreatureView {
     const model = this.creatures.get(species);
     return model ? new GlbCreature(model.entry, model.gltf) : buildCreature(species, color);
   }
@@ -94,6 +95,12 @@ class GlbCreature implements CreatureView {
     this.clips = entry.clips ?? {};
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
+  }
+
+  rush(phase: number, tempo: number): void {
+    this.mixer.timeScale = tempo;
+    this.sinceStrike = STRIKE_EVERY * phase;
+    this.current?.reset();
   }
 
   animate(action: Action, _t: number, dt: number): boolean {

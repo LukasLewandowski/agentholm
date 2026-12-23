@@ -2,7 +2,6 @@ import '@fontsource/grenze/400.css';
 import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
 import './style.css';
-import * as THREE from 'three';
 import type { AgentState, ServerMessage } from '../shared/protocol.ts';
 import { Hud } from './hud.ts';
 import { Labels } from './labels.ts';
@@ -52,12 +51,7 @@ fitHud();
 // Uchwyt do podglądania sceny z konsoli; znika z wersji produkcyjnej.
 if (import.meta.env.DEV) Object.assign(window, { village, stage });
 
-const timer = new THREE.Timer();
-timer.connect(document);
-stage.renderer.setAnimationLoop(() => {
-  timer.update();
-  const dt = THREE.MathUtils.clamp(timer.getDelta(), 0, 0.1);
-  village.update(dt, timer.getElapsed());
-  stage.render();
+stage.loop((dt, t) => {
+  village.update(dt, t);
   labels.update(village.figures, stage.camera);
 });

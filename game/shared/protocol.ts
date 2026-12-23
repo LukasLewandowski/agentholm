@@ -1,27 +1,73 @@
 // Kontrakt między serwerem a przeglądarką. Tylko typy i stałe, bez logiki.
 
 import type { LocationId, Species } from '../../shared/protocol.ts';
+import type { DeedKind, Hero } from './rpg.ts';
 
 export { BANNERS, LOCATION_LABEL, SPECIES_LABEL } from '../../shared/protocol.ts';
 export type { LocationId, Species };
 
-/** companion: główny agent; resident: subagent zdefiniowany w repo; summoned: każdy inny, na czas zadania. */
-export type Role = 'companion' | 'resident' | 'summoned';
-export type ActorStatus = 'idle' | 'thinking' | 'working' | 'waiting';
+/** Tyle wpisów rozmowy pamiętają serwer i karta, więc cały dzień pracy ich nie zapcha. */
+export const MAX_ENTRIES = 500;
+/** Ile obrazków mieści się w jednym prompcie i ile może ważyć każdy z nich. */
+export const MAX_IMAGES = 8;
+export const MAX_IMAGE_BYTES = 5_000_000;
 
-export const COMPANION = 'companion';
+/** Kiedy Claude pyta o zgodę. Trybu bez żadnych pytań gra celowo nie podaje. */
+export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
+export const MODE_LABEL: Record<Mode, string> = {
+  default: 'pyta o zgodę', acceptEdits: 'edytuje bez pytania', plan: 'najpierw plan', auto: 'sam ocenia ryzyko',
+};
 
-export interface Actor {
+export interface Objective {
+  text: string;
+  status: 'pending' | 'in_progress' | 'completed';
+}
+
+/** Jedno zadanie: folder, rozmowa z Claude Code i bohater, który je prowadzi. */
+export interface Quest {
   id: string;
-  role: Role;
-  name: string;
-  description: string;
+  title: string;
+  /** Nazwa repozytorium albo folderu. */
+  project: string;
+  path: string;
+  branch: string | null;
+  /** Osobna kopia robocza repo (git worktree). */
+  worktree: boolean;
   species: Species;
   /** Indeks w palecie BANNERS. */
   color: number;
+  /** asleep: proces nie działa, najbliższy prompt go obudzi. */
+  state: 'asleep' | 'waking' | 'ready' | 'busy';
+  model: string | null;
+  mode: Mode;
+  sessionId: string | null;
+  /** Zajęte miejsce w pamięci rozmowy, w tokenach. */
+  context: { used: number; max: number } | null;
+  /** Koszt według cennika API, w dolarach. */
+  cost: number;
+  objectives: Objective[];
+  /** Zwoje, których jeszcze nie czytałeś. */
+  unread: number[];
+  /** Wynik ostatnich testów; null, gdy nikt ich tu nie uruchamiał. */
+  tests: 'green' | 'red' | null;
+  /** Doświadczenie zdobyte w tej wyprawie. Od niego zależy nagroda. */
+  xp: number;
+  touchedAt: number;
+}
+
+export type ActorStatus = 'idle' | 'thinking' | 'working' | 'waiting';
+
+/** Postać w obozie. hero: Claude prowadzący wyprawę; unit: jego subagent na czas zadania. */
+export interface Actor {
+  id: string;
+  quest: string;
+  role: 'hero' | 'unit';
+  name: string;
+  description: string;
+  species: Species;
+  color: number;
   status: ActorStatus;
-  /** Gdzie postać ma być; 'player' to miejsce przy bohaterze. */
-  location: LocationId | 'player';
+  location: LocationId;
   /** Jedno zdanie do dymku: co robi teraz albo z czym wrócił. */
   bubble: string | null;
   /** Czeka na Twoją decyzję. */
@@ -45,6 +91,7 @@ export interface Question {
 /** Prośba o zgodę albo pytanie. Agent stoi, dopóki nie odpowiesz. */
 export interface Petition {
   id: string;
+  quest: string;
   actorId: string;
   who: string;
   tool: string;
@@ -61,42 +108,126 @@ interface EntryBase {
   at: number;
 }
 export type Entry = EntryBase & (
-  | { type: 'prompt'; text: string; to: string | null }
+  | { type: 'prompt'; text: string; to: string | null; images: number }
   | { type: 'say'; text: string; final: boolean }
   | { type: 'tool'; tool: string; detail: string | null; preview: Preview | null; result: string | null; state: 'running' | 'done' | 'failed' }
-  | { type: 'report'; actorId: string; who: string; title: string; text: string; ok: boolean }
+  | { type: 'report'; who: string; title: string; text: string; ok: boolean }
+  | { type: 'deed'; kind: DeedKind; text: string; xp: number }
   | { type: 'notice'; text: string; urgent: boolean }
 );
 
-export interface Realm {
+/** Ukończona praca. Tylko za nią są punkty. */
+export interface Deed {
+  kind: DeedKind;
+  text: string;
+  xp: number;
+  at: number;
+  quest: string;
   project: string;
+}
+
+export interface Project {
+  name: string;
   path: string;
-  model: string | null;
-  sessionId: string | null;
-  busy: boolean;
-  /** Proces Claude Code działa. Gdy padnie, następny prompt go wznowi. */
-  alive: boolean;
+  branch: string | null;
+  /** Kiedy ostatnio coś się tu działo. */
+  at: number;
+}
+export interface Worktree {
+  path: string;
+  branch: string | null;
+  /** Główna kopia repo, a nie dodatkowa. */
+  main: boolean;
+}
+export interface PastTalk {
+  id: string;
+  title: string;
+  branch: string | null;
+  at: number;
+}
+export interface Survey {
+  name: string;
+  path: string;
+  /** null: to nie jest repozytorium git, więc nie ma też worktree. */
+  worktrees: Worktree[] | null;
+  /** Od czego może wyrosnąć nowa gałąź: najpierw główna, potem ta, na której stoi główny folder. */
+  bases: string[];
+  /** Rozmowy z Claude Code z tego folderu, także te z terminala. */
+  talks: PastTalk[];
+}
+
+export interface FileChange {
+  path: string;
+  state: 'new' | 'edited' | 'deleted' | 'renamed';
+  added: number;
+  removed: number;
+  /** Linie w formacie unified diff, bez nagłówków. */
+  patch: string;
+}
+export interface Changes {
+  branch: string | null;
+  /** Od czego liczymy różnicę: gałąź główna albo ostatni commit. */
+  base: string;
+  commits: { hash: string; subject: string }[];
+  files: FileChange[];
+  /** Ile plików pominęliśmy, bo zmian jest za dużo. */
+  hidden: number;
+}
+
+/** Czym można się posłużyć w promptach tej wyprawy. */
+export interface Lore {
+  commands: { name: string; description: string; hint: string }[];
+  agents: { name: string; description: string; own: boolean }[];
+  /** `id` to pełna nazwa modelu, do którego prowadzi skrót w rodzaju „opus”. */
+  models: { value: string; id: string; name: string; description: string }[];
+}
+
+export type EngineKind = 'installed' | 'bundled';
+export interface Engines {
+  chosen: EngineKind;
+  installed: { version: string; path: string } | null;
+  bundled: string | null;
+}
+
+/** Limit planu Claude, gdy zbliża się do końca. */
+export interface Limit {
+  used: number | null;
+  resetsAt: number | null;
+  blocked: boolean;
+}
+
+export type Reward = { xp: number; relic: string | null };
+
+/** Co oddają polecenia, które na coś odpowiadają. Reszta oddaje tylko „zrobione”. */
+export interface Gives {
+  read: Entry[];
+  lore: Lore;
+  files: string[];
+  changes: Changes;
+  projects: Project[];
+  folders: string[];
+  survey: Survey;
+  embark: string;
+  finish: Reward;
 }
 
 export type ServerMessage =
-  | { type: 'snapshot'; realm: Realm; actors: Actor[]; entries: Entry[]; petitions: Petition[] }
-  | { type: 'realm'; realm: Realm }
+  | {
+    type: 'snapshot'; quests: Quest[]; actors: Actor[]; petitions: Petition[]; hero: Hero; engines: Engines; limit: Limit | null; demo: boolean;
+    /** Wyprawa do otwarcia, gdy folder podał terminal albo ekran startowy. */
+    invite: string | null;
+  }
+  | { type: 'quest'; quest: Quest }
+  | { type: 'invite'; quest: string }
+  | { type: 'farewell'; id: string }
   | { type: 'actor'; actor: Actor }
   | { type: 'gone'; id: string }
-  | { type: 'entry'; entry: Entry }
-  | { type: 'delta'; id: number; text: string }
+  | { type: 'entry'; quest: string; entry: Entry }
+  | { type: 'delta'; quest: string; id: number; text: string }
   | { type: 'petition'; petition: Petition }
-  | { type: 'settled'; id: string };
-
-export type Verdict =
-  | { decision: 'allow' }
-  | { decision: 'always' }
-  | { decision: 'deny'; message: string }
-  | { decision: 'answer'; answers: Record<string, string | string[]> };
-
-export type ClientMessage =
-  | { type: 'hello'; token: string }
-  | { type: 'prompt'; text: string; to: string | null }
-  | { type: 'verdict'; id: string; verdict: Verdict }
-  | { type: 'interrupt' }
-  | { type: 'dismiss'; actorId: string };
+  | { type: 'settled'; id: string }
+  | { type: 'hero'; hero: Hero }
+  | { type: 'deed'; deed: Deed; hero: Hero }
+  | { type: 'engines'; engines: Engines }
+  | { type: 'limit'; limit: Limit | null }
+  | { type: 'reply'; id: number; data?: unknown; error?: string };

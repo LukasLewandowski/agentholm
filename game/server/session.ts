@@ -1,17 +1,23 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type {
-  AgentInfo, CanUseTool, Options, PermissionResult, PermissionUpdate, SDKMessage, SDKUserMessage,
+  AgentInfo, CanUseTool, ModelInfo, Options, PermissionResult, PermissionUpdate, SDKMessage, SDKUserMessage, SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk';
-import type { Preview, Question, Verdict } from '../shared/protocol.ts';
-import { type AgentKind, World, previewOf } from './world.ts';
+import type { Lore, Mode, Preview, Question } from '../shared/protocol.ts';
+import type { ActOf, Verdict } from './acts.ts';
+import { World, previewOf } from './world.ts';
+
+type Images = ActOf<'prompt'>['images'];
 
 /** Tyle z SDK potrzebuje gra. Demo i testy podstawiają tu własną wersję. */
 export interface AgentStream extends AsyncIterable<SDKMessage> {
-  initializationResult(): Promise<{ agents: AgentInfo[] }>;
+  initializationResult(): Promise<{ agents: AgentInfo[]; commands?: SlashCommand[]; models?: ModelInfo[] }>;
   interrupt(): Promise<unknown>;
   stopTask(taskId: string): Promise<void>;
+  setModel(model?: string): Promise<void>;
+  setPermissionMode(mode: Mode): Promise<unknown>;
+  getContextUsage(options?: { detail?: 'summary' | 'full' }): Promise<{ totalTokens: number; maxTokens: number }>;
   close(): void;
 }
 export type RunAgent = (params: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) => AgentStream;
@@ -20,10 +26,8 @@ export interface SessionOptions {
   run: RunAgent;
   world: World;
   cwd: string;
-  resume?: string;
-  model?: string;
-  /** Kto mieszka w osadzie na stałe. Domyślnie subagenci z repo. */
-  residents?: (agents: AgentInfo[], cwd: string) => Promise<AgentKind[]>;
+  /** Ścieżka do zainstalowanego Claude Code; undefined to wbudowane w SDK. Pytamy przy każdym starcie, bo wybór może się zmienić. */
+  engine?: () => string | undefined;
 }
 
 interface Pending {
@@ -33,14 +37,19 @@ interface Pending {
 }
 
 const MAX_PREVIEW = 200_000;
-const MAX_RESIDENTS = 9;
+/** Dopisek Claude Code przy każdej komendzie, więc niczego nie wyjaśnia. */
+const NO_REASON = /^this command requires approval\.?$/i;
+/** Tak Claude Code odpowiada, gdy na dysku nie ma już zapisu rozmowy, którą miało wznowić. */
+const TALK_GONE = /no conversation found/i;
 
 /** Rozmowa z jednym procesem Claude Code: prompty w jedną stronę, wiadomości i prośby w drugą. */
 export class Session {
   private options: SessionOptions;
   private stream: AgentStream | null = null;
+  private starting: Promise<void> | null = null;
   private inbox: Inbox | null = null;
   private pending = new Map<string, Pending>();
+  private knowledge: Lore | null = null;
   private closing = false;
 
   constructor(options: SessionOptions) {
@@ -51,14 +60,28 @@ export class Session {
     return this.options.world;
   }
 
-  async start(): Promise<void> {
-    const { run, cwd, model } = this.options;
+  /** Nic nie robi i nikt na nic nie czeka, więc proces można uśpić. */
+  get idle(): boolean {
+    return this.stream !== null && this.world.quest.state === 'ready' && this.pending.size === 0;
+  }
+
+  /** Budzi Claude Code. Równoległe wywołania czekają na ten sam start. */
+  start(): Promise<void> {
+    if (this.stream && !this.starting) return Promise.resolve();
+    return this.starting ??= this.wake(this.options.engine?.()).finally(() => { this.starting = null; });
+  }
+
+  private async wake(engine: string | undefined): Promise<void> {
+    const { run, cwd } = this.options;
+    const { quest } = this.world;
     const inbox = new Inbox();
-    const resume = this.world.realm.sessionId ?? this.options.resume;
+    this.closing = false;
+    if (quest.state === 'asleep') this.world.update({ state: 'waking' });
     const stream = run({
       prompt: inbox,
       options: {
-        cwd, model, resume, env: cleanEnv(process.env), canUseTool: this.ask,
+        cwd, model: quest.model ?? undefined, permissionMode: quest.mode, resume: quest.sessionId ?? undefined, pathToClaudeCodeExecutable: engine,
+        env: cleanEnv(process.env), canUseTool: this.ask,
         includePartialMessages: true, forwardSubagentText: true, agentProgressSummaries: true,
         // Bez tego SDK zaczyna z pustym promptem systemowym, a ma być jak w Claude Code.
         systemPrompt: { type: 'preset', preset: 'claude_code' },
@@ -66,21 +89,69 @@ export class Session {
     });
     this.inbox = inbox;
     this.stream = stream;
-    void this.pump(stream);
-    const { agents } = await stream.initializationResult();
-    this.world.settle(await (this.options.residents ?? ownAgents)(agents, cwd));
-    this.world.update({ alive: true });
+    let failure: unknown = null;
+    const ended = this.pump(stream, () => failure !== null).catch(() => {});
+    try {
+      const { agents, commands = [], models = [] } = await stream.initializationResult();
+      const own = await ownAgents(cwd);
+      this.knowledge = {
+        commands: commands.map((c) => ({ name: c.name, description: c.description, hint: c.argumentHint })),
+        agents: agents.map(({ name, description }) => ({ name, description, own: own.has(name) })).toSorted((a, b) => Number(b.own) - Number(a.own)),
+        models: models.map((m) => ({ value: m.value, id: m.resolvedModel ?? m.value, name: m.value === 'default' ? 'Domyślny' : m.displayName, description: m.description })),
+      };
+      if (quest.state === 'waking') this.world.update({ state: 'ready' });
+    } catch (error) {
+      failure = error;
+      stream.close();
+      await ended;
+      if (!(await stat(cwd).catch(() => null))) {
+        this.world.halt();
+        this.world.notice(`Nie ma już folderu tej wyprawy: ${cwd}`, true);
+        throw error;
+      }
+      if (quest.sessionId && TALK_GONE.test(reasonOf(error)) && !this.closing) {
+        this.world.update({ sessionId: null, context: null });
+        this.world.notice('Nie ma już zapisu tej rozmowy: Claude Code domyślnie kasuje je po 30 dniach bez użycia. Zaczynam nową w tym samym folderze.');
+        return this.wake(engine);
+      }
+      if (engine && !this.closing) {
+        this.world.notice(`Zainstalowane Claude Code nie ruszyło (${reasonOf(error)}). Próbuję z wbudowanym.`, true);
+        return this.wake(undefined);
+      }
+      this.world.halt();
+      this.world.notice(`Claude Code nie ruszyło: ${reasonOf(error)}`, true);
+      throw error;
+    }
   }
 
-  async prompt(text: string, to: string | null): Promise<void> {
-    this.world.prompt(text, to);
+  async prompt(text: string, to: string | null, images: Images = []): Promise<void> {
+    this.world.prompt(text, to, images.length);
     try {
-      if (!this.stream) await this.start();
+      await this.start();
     } catch {
-      return; // Powód zapisał już pump().
+      return; // Powód jest już w rozmowie.
     }
-    const content = to ? `Użyj subagenta "${to}" do tego zadania i przekaż mu je w całości:\n\n${text}` : text;
+    const words = to ? `Użyj subagenta "${to}" do tego zadania i przekaż mu je w całości:\n\n${text}` : text;
+    const content = images.length
+      ? [...images.map(({ type, data }) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: type, data } })), ...(words.trim() ? [{ type: 'text' as const, text: words }] : [])]
+      : words;
     this.inbox?.push({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
+  }
+
+  /** Model i tryb działają od razu, a uśpiona wyprawa zapamięta je na pobudkę. */
+  async tune({ model, mode }: { model?: string; mode?: Mode }): Promise<void> {
+    if (this.stream) {
+      await this.start();
+      if (model) await this.stream.setModel(model);
+      if (mode) await this.stream.setPermissionMode(mode);
+    }
+    this.world.update({ ...(model && { model }), ...(mode && { mode }) });
+  }
+
+  /** Komendy, subagenci i modele zna dopiero działający proces. */
+  async lore(): Promise<Lore> {
+    if (!this.knowledge) await this.start();
+    return this.knowledge!;
   }
 
   answer(id: string, verdict: Verdict): void {
@@ -96,7 +167,7 @@ export class Session {
   }
 
   async interrupt(): Promise<void> {
-    if (!this.stream || !this.world.realm.busy) return;
+    if (!this.stream || !this.world.busy) return;
     this.world.markInterrupted();
     await this.stream.interrupt();
   }
@@ -106,40 +177,64 @@ export class Session {
     if (task) await this.stream?.stopTask(task);
   }
 
+  /** Zamyka proces po cichu. Rozmowa zostaje na dysku i następny prompt ją wznowi. */
   close(): void {
+    if (!this.stream) return;
     this.closing = true;
-    this.stream?.close();
+    this.stream.close();
+    this.stream = this.inbox = null;
+    this.withdraw();
+    this.world.halt();
   }
 
-  private async pump(stream: AgentStream): Promise<void> {
-    let reason = 'Claude Code zakończył pracę. Następny prompt wznowi rozmowę.';
+  private async pump(stream: AgentStream, stillborn: () => boolean): Promise<void> {
+    let reason = 'Claude Code zakończyło pracę. Następny prompt wznowi rozmowę.';
     try {
-      for await (const message of stream) this.world.handle(message);
+      for await (const message of stream) {
+        if (this.stream !== stream) return;
+        // Wynik przed końcem startu to tylko powód porażki. O niej opowie wake().
+        if (message.type === 'result' && this.starting) continue;
+        this.world.handle(message);
+        if (message.type === 'result') void this.measure(stream);
+      }
     } catch (error) {
-      reason = `Claude Code przerwał: ${error instanceof Error ? error.message : String(error)}`;
+      reason = `Claude Code przerwało: ${reasonOf(error)}`;
     }
-    if (this.stream === stream) this.stream = this.inbox = null;
-    if (this.closing) return;
-    for (const request of [...this.pending.values()]) request.settle({ behavior: 'deny', message: 'Sesja się skończyła.' });
+    if (this.stream !== stream) return;
+    // Czekamy, aż wake() dowie się o porażce: o nieudanym starcie opowie po swojemu.
+    await new Promise((done) => setImmediate(done));
+    this.stream = this.inbox = null;
+    if (this.closing || stillborn()) return;
+    this.withdraw();
     this.world.halt();
     this.world.notice(reason, true);
   }
 
+  private withdraw(): void {
+    for (const request of [...this.pending.values()]) request.settle({ behavior: 'deny', message: 'Sesja się skończyła.' });
+  }
+
+  private async measure(stream: AgentStream): Promise<void> {
+    const usage = await stream.getContextUsage({ detail: 'summary' }).catch(() => null);
+    if (usage && this.stream === stream) this.world.update({ context: { used: usage.totalTokens, max: usage.maxTokens } });
+  }
+
   private ask: CanUseTool = async (tool, input, { signal, suggestions = [], suppressAlwaysAllowRule, defaultToNo, decisionReason, requestId, agentID }) => {
     const preview = await this.preview(tool, input);
+    const id = `${this.world.quest.id}:${requestId}`;
     if (signal.aborted) return { behavior: 'deny', message: 'Prośba wycofana.' };
     return new Promise((done) => {
       const settle = (result: PermissionResult) => {
-        if (!this.pending.delete(requestId)) return;
+        if (!this.pending.delete(id)) return;
         signal.removeEventListener('abort', withdraw);
-        this.world.settlePetition(requestId);
+        this.world.settlePetition(id);
         done(result);
       };
       const withdraw = () => settle({ behavior: 'deny', message: 'Prośba wycofana.' });
       signal.addEventListener('abort', withdraw);
-      this.pending.set(requestId, { input, suggestions, settle });
+      this.pending.set(id, { input, suggestions, settle });
       this.world.petition({
-        id: requestId, tool, preview, reason: decisionReason ?? null, careful: defaultToNo ?? false,
+        id, tool, preview, reason: decisionReason && !NO_REASON.test(decisionReason) ? decisionReason : null, careful: defaultToNo ?? false,
         always: suppressAlwaysAllowRule || preview.kind === 'questions' || suggestions.length === 0 ? null : suggestions.map(describeUpdate).join('; '),
       }, agentID);
     });
@@ -175,13 +270,12 @@ class Inbox implements AsyncIterable<SDKUserMessage> {
   }
 }
 
-/** Mieszkają tu subagenci z repo i Twoi własni; gdy ich brak, ci wbudowani. Reszta przychodzi portalem. */
-async function ownAgents(agents: AgentInfo[], cwd: string): Promise<AgentKind[]> {
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Subagenci zdefiniowani w repo i Twoi własni. Do nich można pisać wprost. */
+async function ownAgents(cwd: string): Promise<Set<string>> {
   const folders = [join(cwd, '.claude/agents'), join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'agents')];
-  const own = new Set((await Promise.all(folders.map(agentNames))).flat());
-  const mine = agents.filter((a) => own.has(a.name));
-  const builtin = agents.filter((a) => ['Explore', 'Plan', 'general-purpose'].includes(a.name));
-  return (mine.length ? mine : builtin).slice(0, MAX_RESIDENTS).map(({ name, description }) => ({ name, description }));
+  return new Set((await Promise.all(folders.map(agentNames))).flat());
 }
 
 export async function agentNames(folder: string): Promise<string[]> {

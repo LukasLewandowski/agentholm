@@ -66,7 +66,7 @@ async function prepare(): Promise<void> {
     const info = await api<StartInfo>('start');
     if (info.missing) {
       $('why').textContent = info.missing === 'install'
-        ? 'Tryb gry ma osobne zależności (ponad 400 MB), żeby samo oglądanie zostało lekkie. Uruchom to raz w folderze Agentholm:'
+        ? 'Tryb gry ma osobne zależności (ok. 400 MB), żeby samo oglądanie zostało lekkie. Masz już Claude Code? Dopisz do instalacji --omit=optional, wtedy wystarczy ok. 80 MB. Uruchom to raz w folderze Agentholm:'
         : 'Zależności już są. Została jeszcze budowa, uruchom ją w folderze Agentholm:';
       $('command').textContent = `${info.missing === 'install' ? 'npm install --prefix game\n' : ''}npm run build --prefix game`;
       show(supplies);
@@ -95,13 +95,13 @@ async function prepare(): Promise<void> {
 play.addEventListener('click', prepare);
 $('again').addEventListener('click', prepare);
 
-async function enter(path: string | null, button: HTMLButtonElement): Promise<void> {
+async function enter(path: string, button: HTMLButtonElement): Promise<void> {
   const label = button.textContent;
   trouble.hidden = true;
   go.disabled = demo.disabled = true;
   button.textContent = 'Otwieram bramę…';
   try {
-    const { url } = await api<{ url: string }>('play', { folder: path });
+    const { url } = await api<{ url: string }>('play', { folder: path || null, demo: button === demo });
     localStorage.setItem(MODE, 'play');
     if (path) localStorage.setItem(RECENT, JSON.stringify([path, ...recent().filter((f) => f !== path)].slice(0, 5)));
     location.href = url;
@@ -115,7 +115,7 @@ journey.addEventListener('submit', (e) => {
   e.preventDefault();
   void enter(folder.value.trim().replace(/(.)\/+$/, '$1'), go);
 });
-demo.addEventListener('click', () => void enter(null, demo));
+demo.addEventListener('click', () => void enter('', demo));
 
 let asked = 0;
 folder.addEventListener('input', async () => {

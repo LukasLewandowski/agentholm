@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Kit, ball, box, cone, cyl, gem, horn, masonry, plate, ring, spire } from '../kit.ts';
+import { addLamp } from '../render/frame.ts';
 import { type Fx, type Place, litWindow, rand, site, slotsAt, vec } from './place.ts';
 
 const STONE = '#4f5056';
@@ -110,6 +111,8 @@ export function createLibrary(fx: Fx): Place {
   const light = new THREE.PointLight(MAGIC, 20, 14, 1.7);
   light.position.set(0, 2.4, 3.1);
   group.add(light);
+  addLamp(group.localToWorld(vec(-3.1, 2.2, 0.6)), '#ffa548', 3.4, 6);
+  addLamp(group.localToWorld(vec(3.1, 2.2, 0.6)), '#ffa548', 3.4, 6);
 
   const slots = slotsAt(group, [
     [-1.95, 1.75, 0, 2.6], [1.95, 1.75, 0, 2.6], [-2.05, 3.8, 0, 2.6], [2.05, 3.8, 0, 2.6], [0, 5.1, 0, 2.6], [-3.5, 2.6, 0, 2.6], [3.5, 2.7, 0, 2.6],
@@ -120,6 +123,7 @@ export function createLibrary(fx: Fx): Place {
 
   return {
     group,
+    light,
     slots,
     update(dt, t, busy) {
       power = THREE.MathUtils.damp(power, Math.min(busy, 3), 2.5, dt);

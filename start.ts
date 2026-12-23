@@ -8,7 +8,7 @@ import type { Missing } from './shared/start.ts';
 
 const HELP = `Użycie: npm start                                ekran startowy z wyborem trybu
         npm start -- watch                       od razu podgląd
-        npm start -- play <folder> [opcje gry]   od razu gra
+        npm start -- play [folder] [opcje gry]   od razu gra
 
   --no-open   nie otwieraj przeglądarki`;
 
@@ -54,17 +54,14 @@ async function watch(): Promise<void> {
 }
 
 function play(params: string[]): void {
-  // Bez folderu gra wchodzi tam, skąd ją wywołano. Samo repo Agentholm to prawie na pewno pomyłka.
-  if (!params.some((p) => p !== '--no-open') && CALLED_FROM === ROOT) {
-    console.log(HELP);
-    process.exit(1);
-  }
   const lack = missing();
   if (lack) {
     console.error(`Gra nie jest gotowa. Uruchom w ${ROOT}:\n  ${lack === 'install' ? 'npm install --prefix game && ' : ''}npm run build --prefix game`);
     process.exit(1);
   }
-  follow(run(GAME, params.concat(open || params.includes('--no-open') ? [] : ['--no-open']), 'inherit'));
+  // Bez folderu gra wchodzi tam, skąd ją wywołano. Z samego repo Agentholm wraca do zapisanych wypraw.
+  const folder = params.some((p) => !p.startsWith('-')) || CALLED_FROM === ROOT ? [] : [CALLED_FROM];
+  follow(run(GAME, [...folder, ...params, ...(open || params.includes('--no-open') ? [] : ['--no-open'])], 'inherit'));
 }
 
 async function startScreen(): Promise<void> {
@@ -81,18 +78,16 @@ async function startScreen(): Promise<void> {
     watching = await viewerAnswers(5000);
   }
 
-  const games = new Map<string | null, Promise<string>>();
+  let demoGame: Promise<string> | null = null;
   const launcher = createLauncher({
     staticDir,
     missing,
     viewer: () => (watching ? `http://localhost:${VIEWER_PORT}` : null),
     folder: CALLED_FROM === ROOT ? null : CALLED_FROM,
-    play: (folder) => {
-      const running = games.get(folder);
-      if (running) return running;
-      const game = startGame(folder, () => games.delete(folder));
-      games.set(folder, game);
-      return game;
+    // Druga prawdziwa gra sama odda folder pierwszej i zwróci jej link, więc pilnujemy tylko demo.
+    play: ({ folder, demo }) => {
+      if (demo) return demoGame ??= startGame(['--demo'], () => { demoGame = null; });
+      return startGame(folder ? [folder] : [], () => {});
     },
   });
 
@@ -120,9 +115,9 @@ async function startScreen(): Promise<void> {
   process.on('SIGTERM', stop);
 }
 
-/** Gra sama wybiera wolny port, więc kilka projektów może działać obok siebie. */
-function startGame(folder: string | null, onExit: () => void): Promise<string> {
-  const child = run(GAME, [...(folder === null ? ['--demo'] : [folder]), '--port', '0', '--no-open'], ['ignore', 'inherit', 'pipe', 'ipc']);
+/** Gra sama wybiera wolny port, więc demo może działać obok prawdziwej. */
+function startGame(params: string[], onExit: () => void): Promise<string> {
+  const child = run(GAME, [...params, '--port', '0', '--no-open'], ['ignore', 'inherit', 'pipe', 'ipc']);
   let complaint = '';
   child.stderr!.on('data', (data: Buffer) => {
     complaint = (complaint + data).slice(-600);

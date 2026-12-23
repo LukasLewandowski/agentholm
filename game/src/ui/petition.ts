@@ -1,48 +1,41 @@
-import type { Petition, Question, Verdict } from '../../shared/protocol.ts';
-import { button, el } from './dom.ts';
+import type { Verdict } from '../../server/acts.ts';
+import type { Petition, Question } from '../../shared/protocol.ts';
+import { type State, bannerOf } from '../state.ts';
+import { button, el, write } from './dom.ts';
 import { renderPreview } from './preview.ts';
 
 /** Tyle okno musi być na ekranie, zanim klawisz coś zatwierdzi. Chroni przed literą wpisywaną gdzie indziej. */
 const ARM_MS = 500;
 
-/** Jedna prośba naraz; reszta czeka w kolejce. */
+/** Jedna prośba naraz; reszta czeka w kolejce. Pierwsze są te z wyprawy, na którą patrzysz. */
 export class Petitions {
   readonly root = el('section', 'petition');
-  private queue: Petition[] = [];
+  private current: Petition | null = null;
   private shownAt = 0;
+  private more = el('span', 'more');
   private send: (id: string, verdict: Verdict) => void;
+  private visit: (quest: string) => void;
 
-  constructor(send: (id: string, verdict: Verdict) => void) {
+  constructor(send: (id: string, verdict: Verdict) => void, visit: (quest: string) => void) {
     this.send = send;
+    this.visit = visit;
     this.root.hidden = true;
     this.root.setAttribute('aria-live', 'polite');
   }
 
-  get count(): number {
-    return this.queue.length;
-  }
-
-  reset(petitions: Petition[]): void {
-    this.queue = petitions;
-    this.show();
-  }
-
-  add(petition: Petition): void {
-    this.queue.push(petition);
-    if (this.queue.length === 1) this.show();
-    else this.root.querySelector('.more')!.textContent = this.more();
-  }
-
-  remove(id: string): void {
-    const first = this.queue[0]?.id === id;
-    this.queue = this.queue.filter((p) => p.id !== id);
-    if (first) this.show();
-    else if (this.queue.length) this.root.querySelector('.more')!.textContent = this.more();
+  update(state: State): void {
+    const { petitions, active } = state;
+    // Prośby, którą ktoś właśnie czyta, nie podmieniamy, dopóki sam nie przejdzie do innej wyprawy.
+    const own = petitions.find((p) => p.quest === active);
+    const shown = petitions.find((p) => p.id === this.current?.id);
+    const next = shown && (shown.quest === active || !own) ? shown : own ?? petitions[0] ?? null;
+    if (next?.id !== this.current?.id) this.show(next, state);
+    write(this.more, petitions.length > 1 ? `Czeka jeszcze: ${petitions.length - 1}` : '');
   }
 
   /** Klawisze T i N. Zwraca true, gdy klawisz coś rozstrzygnął. */
   press(code: string): boolean {
-    const petition = this.queue[0];
+    const petition = this.current;
     if (!petition || petition.preview.kind === 'questions' || performance.now() - this.shownAt < ARM_MS) return false;
     if (code === 'KeyT' && !petition.careful) this.send(petition.id, { decision: 'allow' });
     else if (code === 'KeyN') this.send(petition.id, { decision: 'deny', message: '' });
@@ -50,23 +43,23 @@ export class Petitions {
     return true;
   }
 
-  private more(): string {
-    return this.queue.length > 1 ? `Czeka jeszcze: ${this.queue.length - 1}` : '';
-  }
-
-  private show(): void {
-    const petition = this.queue[0];
+  private show(petition: Petition | null, state: State): void {
+    this.current = petition;
     this.root.hidden = !petition;
     if (!petition) return this.root.replaceChildren();
     this.shownAt = performance.now();
     const { preview, id, who, tool } = petition;
-    const more = el('span', 'more', this.more());
+    const quest = state.quests.get(petition.quest);
+    if (quest) this.root.style.setProperty('--banner', bannerOf(quest));
+    const origin = button(quest?.title ?? '', null, () => this.visit(petition.quest), 'origin');
+    origin.title = quest ? `Przejdź do wyprawy: ${quest.path}` : '';
+    const { more } = this;
     if (preview.kind === 'questions') {
-      this.root.replaceChildren(el('header', '', el('h2', '', `${who} pyta`), more), this.form(id, preview.questions));
+      this.root.replaceChildren(origin, el('header', '', el('h2', '', `${who} pyta`), more), this.form(id, preview.questions));
       return;
     }
     const reply = el('input', 'reply');
-    reply.placeholder = 'Dlaczego nie? Co zrobić inaczej? (Enter odmawia z tym powodem)';
+    reply.placeholder = 'Dlaczego nie? Enter odmówi z tym powodem.';
     reply.setAttribute('aria-label', 'Powód odmowy');
     const deny = () => this.send(id, { decision: 'deny', message: reply.value });
     reply.onkeydown = (e) => { if (e.key === 'Enter' && reply.value.trim()) deny(); };
@@ -79,7 +72,7 @@ export class Petitions {
     }
     const body = el('div', 'body', renderPreview(preview));
     if (petition.reason) body.prepend(el('p', 'note', petition.reason));
-    this.root.replaceChildren(el('header', '', el('h2', '', preview.kind === 'plan' ? `${who} ma plan` : `${who} prosi o zgodę: ${tool}`), more), body, reply, actions);
+    this.root.replaceChildren(origin, el('header', '', el('h2', '', preview.kind === 'plan' ? `${who} ma plan` : `${who} prosi o zgodę: ${tool}`), more), body, reply, actions);
   }
 
   private form(id: string, questions: Question[]): HTMLElement {

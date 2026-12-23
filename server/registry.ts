@@ -1,18 +1,7 @@
-import type {
-  AgentState, HeroSpecies, LogEntry, ServerMessage, Species, UnitSpecies,
-} from '../shared/protocol.ts';
+import { HEROES, UNITS, UNIT_FOR_TYPE, leastUsed } from '../shared/looks.ts';
+import type { AgentState, LogEntry, ServerMessage, Species } from '../shared/protocol.ts';
 import { BANNERS, LOCATION_LABEL } from '../shared/protocol.ts';
 import { ASKS_HUMAN, clip, describeInput, describeRequest, locationForTool, toolLabel } from '../shared/tools.ts';
-
-const HEROES: HeroSpecies[] = ['mage', 'smith', 'knight', 'minotaur', 'lich', 'archangel', 'demon'];
-const UNITS: UnitSpecies[] = ['golem', 'dragon', 'skeleton', 'imp', 'treant', 'eye', 'hound', 'wraith'];
-
-/** Znane typy subagentów dostają stałego stwora, reszta najrzadziej używanego. */
-const UNIT_FOR_TYPE: Record<string, UnitSpecies> = {
-  Explore: 'eye',
-  Plan: 'treant',
-  'general-purpose': 'golem',
-};
 
 /**
  * Powiadomienia, po których sesja naprawdę stoi i czeka na człowieka. Reszta (idle_prompt minutę
@@ -268,14 +257,14 @@ export class AgentRegistry {
       },
     };
     this.agents.set(id, agent);
-    this.say(agent.state, kind === 'unit' ? 'przybywa przez portal' : 'wkracza do osady');
+    this.say(agent.state, kind === 'unit' ? 'przybywa przez portal' : 'wkracza do obozu');
     return agent;
   }
 
   private removeSession(sessionId: string): void {
     for (const [id, { state }] of [...this.agents]) {
       if (state.sessionId !== sessionId) continue;
-      if (state.kind === 'hero') this.say(state, 'opuszcza osadę');
+      if (state.kind === 'hero') this.say(state, 'opuszcza obóz');
       this.remove(id);
     }
   }
@@ -313,16 +302,6 @@ function clearAttention(agent: Internal): void {
   agent.asking = null;
   agent.state.attention = false;
   agent.state.message = null;
-}
-
-/** Wśród najrzadziej użytych wybiera los zależny od id, więc nowa sesja nie jest zawsze Magiem. */
-function leastUsed<T>(options: readonly T[], used: readonly unknown[], seed = ''): T {
-  const count = (o: T) => used.filter((u) => u === o).length;
-  const fewest = Math.min(...options.map(count));
-  const free = options.filter((o) => count(o) === fewest);
-  let hash = 0;
-  for (const char of seed) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-  return free[hash % free.length]!;
 }
 
 function parse(raw: unknown): HookEvent | string {

@@ -24,7 +24,7 @@ h1 { font: 600 clamp(56px, 9vw, 104px)/1 'Grenze Gotisch Variable', Grenze, seri
 header p { margin-top: 6px; font-size: 21px; }
 h2 { font: 600 28px/1.1 'Grenze Gotisch Variable', Grenze, serif; color: var(--gilt); }
 
-/* Dwie bramy: łuk u góry, żelazo i mosiądz jak w panelach osady. */
+/* Dwie bramy: łuk u góry, żelazo i mosiądz jak w panelach obozu. */
 #gates { display: grid; grid-template-columns: repeat(2, minmax(0, 330px)); gap: 26px; }
 #gates button {
   padding: 56px 30px 30px; text-align: center; cursor: pointer;

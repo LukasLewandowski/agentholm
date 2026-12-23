@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Agentholm</title>
-<meta name="description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who needs you, or play and work from the settlement itself.">
+<meta name="description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D encampment. See who is working and who needs you, or play and work from the encampment itself.">
 <link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Agentholm">
-<meta property="og:description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D settlement. See who is working and who needs you, or play and work from the settlement itself.">
+<meta property="og:description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D encampment. See who is working and who needs you, or play and work from the encampment itself.">
 <meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/">
 <meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
 <meta property="og:locale" content="en_US">
@@ -60,10 +60,13 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .marks button:hover,.marks button[aria-current=true]{background:var(--blood);border-color:var(--gilt)}
 .marks time{margin-right:7px;color:var(--gilt);font-variant-numeric:tabular-nums}
 
-/* Gra: kierunek projektu */
+/* Gra */
 .play .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(24px,4vw,56px);align-items:center}
 .play p{margin-top:14px}
 .play img{border:2px solid #83693a;outline:1px solid #000}
+.play .places{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.play .places img{aspect-ratio:8/5}
+.play .code{margin-top:0}
 
 /* Miejsca */
 .places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 22px;margin-top:34px}
@@ -116,7 +119,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 
 @media(max-width:1000px){.places{grid-template-columns:repeat(2,minmax(0,1fr))} .alert .in,.play .in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.steps,.notes{grid-template-columns:minmax(0,1fr)}.hero img{height:56vh}.hero .in{margin-top:-110px}}
-@media(max-width:560px){.places{grid-template-columns:minmax(0,1fr)}.heroes,.units{grid-template-columns:repeat(2,minmax(0,1fr))}.heroes figure:nth-child(n){grid-column:auto}.heroes figure:first-child{grid-column:span 2}}
+@media(max-width:560px){.places,.play .places{grid-template-columns:minmax(0,1fr)}.heroes,.units{grid-template-columns:repeat(2,minmax(0,1fr))}.heroes figure:nth-child(n){grid-column:auto}.heroes figure:first-child{grid-column:span 2}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -126,7 +129,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <img src="media/hero.jpg" width="2000" height="1000" alt="Seven heroes around a campfire: a winged demon and an archangel with a burning sword in the middle, with a lich, smith, knight, mage and minotaur around them">
   <div class="in">
     <h1>Agentholm</h1>
-    <p>Your Claude Code sessions and subagents as creatures in a dark 3D settlement. See live who is reading, who is writing code, who is running commands, and who is waiting for your approval. Watch them, or walk in and work from there.</p>
+    <p>Your Claude Code sessions and subagents as creatures in a dark 3D encampment. See live who is reading, who is writing code, who is running commands, and who is waiting for your approval. Watch them, or walk in and work from there.</p>
     <div class="go"><a href="#film">Watch the demo</a><a href="#game">Watch or play</a><a href="#run">How to run it</a><a href="https://github.com/LukasLewandowski/agentholm">Code on GitHub</a><a href="pl.html" lang="pl" hreflang="pl">Polski</a></div>
   </div>
 </header>
@@ -136,16 +139,17 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <div class="in">
     <video id="demo" controls playsinline muted preload="metadata" poster="media/poster.jpg" width="1280" height="720"><source src="media/demo.mp4" type="video/mp4"></video>
     <div class="marks" id="marks" role="group" aria-label="Scenes in the video">
-      <button data-t="4.2"><time>0:04</time>Heroes leave the portal</button>
-      <button data-t="14"><time>0:14</time>The Mage searches the code</button>
-      <button data-t="18.5"><time>0:18</time>The Smith edits a file</button>
-      <button data-t="21.7"><time>0:21</time>An Explore subagent arrives</button>
-      <button data-t="24.6"><time>0:24</time>The Knight asks for approval</button>
-      <button data-t="34.8"><time>0:34</time>The Smith summons a wyvern</button>
-      <button data-t="46.2"><time>0:46</time>The Knight reads in the tower</button>
-      <button data-t="55"><time>0:55</time>Rest by the campfire</button>
+      <button data-t="3.2"><time>0:03</time>Heroes leave the portal</button>
+      <button data-t="6.9"><time>0:06</time>The Mage searches the code</button>
+      <button data-t="10.4"><time>0:10</time>The Smith edits a file</button>
+      <button data-t="17.4"><time>0:17</time>The Knight asks for approval</button>
+      <button data-t="30.3"><time>0:30</time>Play: a new task</button>
+      <button data-t="37.6"><time>0:37</time>A report and a request</button>
+      <button data-t="44.1"><time>0:44</time>Tests pass, level up</button>
+      <button data-t="49.8"><time>0:49</time>A fight in the arena</button>
+      <button data-t="58.9"><time>0:58</time>A quest in a new worktree</button>
     </div>
-    <p class="lead">The real app, recorded after clicking “Symuluj ruch” (simulate activity). A script moved the camera here; in the app you turn it with the mouse. The video has no sound, and the in-app interface is in Polish for now.</p>
+    <p class="lead">The real app with its built-in demo sessions, first Watch, then Play. A script moves the camera and presses the keys, and the clips show the player at different levels. The video has no sound, and the in-app interface is in Polish for now.</p>
   </div>
 </section>
 
@@ -153,19 +157,29 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <div class="in">
     <div>
       <h2>Watch or play</h2>
-      <p>One settlement, two modes. <b>Watch</b> shows the sessions from your terminals and never starts an agent. <b>Play</b> is for working from the settlement itself.</p>
-      <p>In Play you are the knight and Claude is the mage at your side. Subagents from your repository live by the campfire, take tasks and bring their reports back as scrolls. When an agent needs approval, it runs to you with the diff.</p>
-      <p>Play is a proof of concept with its own dependencies, over 400 MB. Its demo runs nothing and uses no tokens.</p>
-      <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
+      <p>One encampment, two modes. <b>Watch</b> shows the sessions from your terminals and never starts an agent. <b>Play</b> is for working from the encampment itself.</p>
+      <p>In Play you are the knight. Every task is a quest with its own hero, who does real work in your repository and comes back with a scroll. When an agent needs approval, it runs to you with the diff.</p>
+      <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">How to play</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.md">Where the project is going, and why not Tauri or Bevy yet</a></p>
+    </div>
+    <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="The game: a code review report open as a scroll, and next to it Claude asking for approval to edit a file">
+    <div class="places">
+      <article><img loading="lazy" src="media/board.jpg" width="1440" height="900" alt="The quest board: a chosen project, a task and a new worktree for it"><h3>Several tasks at once</h3><p>Each quest is a separate Claude Code session in its own repository or git worktree. The game can create the worktree and remove it when you finish.</p></article>
+      <article><img loading="lazy" src="media/fight.jpg" width="1440" height="900" alt="The knight strikes a skeleton with lightning while a gargoyle and a cerberus close in"><h3>An arena for the wait</h3><p>Fight waves of creatures while your agents work. The fight pauses when one of them needs an answer.</p></article>
+      <article><img loading="lazy" src="media/sheet.jpg" width="1440" height="900" alt="The character sheet with levels, talents and relics"><h3>Rewards for finished work</h3><p>Passing tests, commits, pull requests and finished quests give experience, talents and relics, and the encampment grows. Prompts and tokens give nothing.</p></article>
+      <article><img loading="lazy" src="media/settings.jpg" width="1440" height="900" alt="The settings menu with four quality levels and separate graphics options"><h3>Graphics that fit your computer</h3><p>Four quality levels, separate options for resolution, shadows, fog and grass, and a frame limit. Automatic quality goes down a level when the computer cannot keep up.</p></article>
+    </div>
+    <div>
+      <h3>Install Play</h3>
+      <p>The game runs the Claude Code you already have, or the one bundled with it. The bundled one takes about 325 MB of the 400 MB. To leave it out, add <code>--omit=optional</code> to the second install.</p>
+      <p>The demo runs nothing and uses no tokens.</p>
+    </div>
+    <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
 npm install --prefix game
 npm run build
 npm run build --prefix game
 npm start</pre></div>
-      <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">How to play</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.md">Where the project is going, and why not Tauri or Bevy yet</a></p>
-    </div>
-    <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="The game: a code review report open as a scroll, and next to it Claude asking for approval to edit a file">
   </div>
 </section>
 
@@ -174,12 +188,12 @@ npm start</pre></div>
     <h2>The tool picks the place</h2>
     <p class="lead">A Claude Code hook reports the tool name, and the creature walks to where that kind of work is done.</p>
     <div class="places">
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wieza.jpg"><img loading="lazy" src="media/wieza.gif" style="background:url(media/wieza.jpg) center/cover" width="460" height="346" alt="The Mage casts a spell at a crystal in front of the tower"></picture><h3>Mage Tower</h3><p>Reading and searching: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>. MCP tools end up here too.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/kuznia.jpg"><img loading="lazy" src="media/kuznia.gif" style="background:url(media/kuznia.jpg) center/cover" width="460" height="346" alt="The Smith hammers on the anvil next to the furnace"></picture><h3>Forge</h3><p>Changing files: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>. Every hammer blow throws sparks.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.gif" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="The Knight in the arena with an exclamation mark above the head"></picture><h3>Arena</h3><p><code>Bash</code> commands. The Knight beats up training dummies until it has to ask for your approval.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.gif" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="The Eye of the Abyss flies out of the green portal"></picture><h3>Summoning portal</h3><p>The <code>Agent</code> tool. A hero summons a subagent, which leaves the same way when it is done.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.gif" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="A wyvern works at the anvil"></picture><h3>Subagents at work</h3><p>A summoned creature walks between buildings on its own, in the colour of the session that called it.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.gif" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="The Knight and the Mage by the campfire, an exclamation mark above the Mage"></picture><h3>Tavern campfire</h3><p>Work finished, a notification, or 30 seconds of silence, unless a tool is running. This is where agents rest.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wieza.jpg"><img loading="lazy" src="media/wieza.webp" style="background:url(media/wieza.jpg) center/cover" width="460" height="346" alt="The Mage casts a spell at a crystal in front of the tower"></picture><h3>Mage Tower</h3><p>Reading and searching: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>. MCP tools end up here too.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/kuznia.jpg"><img loading="lazy" src="media/kuznia.webp" style="background:url(media/kuznia.jpg) center/cover" width="460" height="346" alt="The Smith hammers on the anvil next to the furnace"></picture><h3>Forge</h3><p>Changing files: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>. Every hammer blow throws sparks.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.webp" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="The Knight in the arena with an exclamation mark above the head"></picture><h3>Arena</h3><p><code>Bash</code> commands. The Knight beats up training dummies until it has to ask for your approval.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.webp" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="The Eye of the Abyss flies out of the green portal"></picture><h3>Summoning portal</h3><p>The <code>Agent</code> tool. A hero summons a subagent, which leaves the same way when it is done.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.webp" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="A wyvern works at the anvil"></picture><h3>Subagents at work</h3><p>A summoned creature walks between buildings on its own, in the colour of the session that called it.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.webp" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="The Knight and the Mage by the campfire, an exclamation mark above the Mage"></picture><h3>Tavern campfire</h3><p>Work finished, a notification, or 30 seconds of silence, unless a tool is running. This is where agents rest.</p></article>
     </div>
   </div>
 </section>
@@ -191,7 +205,7 @@ npm start</pre></div>
       <p>It appears on a permission request, a question, or a notification that waits for your answer. The same agent is highlighted in the panel together with the request, here <code>git push --force</code>.</p>
       <p>The panel also shows every agent's state, its last tool and a short event log.</p>
     </div>
-    <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="The whole settlement with the panel: the Knight is waiting for approval under a burning exclamation mark">
+    <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="The whole encampment with the panel: the Knight is waiting for approval under a burning exclamation mark">
   </div>
 </section>
 
@@ -200,8 +214,8 @@ npm start</pre></div>
     <h2>Bestiary</h2>
     <p class="lead">Colour is the session, species is the role. The cape, the ring on the ground and the portrait frame share one colour between a hero and its subagents. Each new session gets a random hero.</p>
     <div class="beasts clips">
-      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/archaniol.jpg"><img loading="lazy" src="media/archaniol.gif" style="background:url(media/archaniol.jpg) center/cover" width="560" height="420" alt="The Archangel cuts a training dummy with a burning sword"></picture><figcaption><b>Archangel in the arena</b></figcaption></figure>
-      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/demon-kuznia.jpg"><img loading="lazy" src="media/demon.gif" style="background:url(media/demon-kuznia.jpg) center/cover" width="560" height="420" alt="The Demon swings a cleaver at the anvil"></picture><figcaption><b>Demon in the forge</b></figcaption></figure>
+      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/archaniol.jpg"><img loading="lazy" src="media/archaniol.webp" style="background:url(media/archaniol.jpg) center/cover" width="560" height="420" alt="The Archangel cuts a training dummy with a burning sword"></picture><figcaption><b>Archangel in the arena</b></figcaption></figure>
+      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/demon-kuznia.jpg"><img loading="lazy" src="media/demon.webp" style="background:url(media/demon-kuznia.jpg) center/cover" width="560" height="420" alt="The Demon swings a cleaver at the anvil"></picture><figcaption><b>Demon in the forge</b></figcaption></figure>
     </div>
     <h3 class="kind">Heroes: main sessions</h3>
     <div class="beasts heroes" id="heroes">

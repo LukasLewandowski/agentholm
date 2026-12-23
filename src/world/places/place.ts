@@ -11,15 +11,16 @@ export interface Slot {
 }
 
 export interface Fx {
-  /** Iskry, płomienie, magia (mieszanie addytywne). */
+  /** Iskry i magia (mieszanie addytywne). */
   glow: Particles;
-  flame: Particles;
   /** Dym i kurz. */
   smoke: Particles;
 }
 
 export interface Place {
   group: THREE.Group;
+  /** Główne światło miejsca; rozświetla też mgłę wokół. */
+  light: THREE.PointLight;
   slots: Slot[];
   /** `busy`: ilu agentów teraz tu pracuje. */
   update(dt: number, t: number, busy: number): void;
@@ -54,7 +55,7 @@ export function wall(kit: Kit, o: {
   const depth = o.depth ?? 0.35;
   const y = o.y ?? 0;
   kit.add(box(length, o.height, depth * 0.6), '#2b2530', {
-    at: [(o.from[0] + o.to[0]) / 2, y + o.height / 2, (o.from[1] + o.to[1]) / 2], rot: [0, angle, 0], shade: 0,
+    at: [(o.from[0] + o.to[0]) / 2, y + o.height / 2, (o.from[1] + o.to[1]) / 2], rot: [0, angle, 0], shade: 0, tex: 'stone',
   });
   const rows = Math.round(o.height / o.course);
   const count = Math.max(1, Math.round(length / o.stone));
@@ -63,18 +64,31 @@ export function wall(kit: Kit, o: {
       const u = (i + 0.5 + (row % 2 ? 0.22 : -0.22)) / count;
       const push = (kit.random() - 0.5) * 0.08;
       kit.add(box((length / count) * 0.95, o.course * 0.94, depth + push), o.color, {
-        at: [o.from[0] + dx * u, y + (row + 0.5) * o.course, o.from[1] + dz * u], rot: [0, angle, 0], shade: 0.28, jitter: 0.13,
+        at: [o.from[0] + dx * u, y + (row + 0.5) * o.course, o.from[1] + dz * u], rot: [(kit.random() - 0.5) * 0.03, angle + (kit.random() - 0.5) * 0.03, (kit.random() - 0.5) * 0.025],
+        shade: 0.28, jitter: 0.13, tex: 'stone',
       });
     }
   }
 }
 
-/** Świecące okno w ciemnej ramie. `turn` to obrót wokół osi Y. */
+/** Świecące okno z szybek w ołowiu, każda o trochę innym blasku. `turn` to obrót wokół osi Y. */
 export function litWindow(kit: Kit, at: Vec3, turn: number, w: number, h: number, color = '#d9812c'): void {
   const n: Vec3 = [Math.sin(turn), 0, Math.cos(turn)];
   const out = (d: number): Vec3 => [at[0] + n[0] * d, at[1], at[2] + n[2] * d];
   kit.add(box(w + 0.2, h + 0.2, 0.14), '#1d1815', { at, rot: [0, turn, 0], shade: 0.2 });
-  kit.add(box(w, h, 0.06), color, { at: out(0.07), rot: [0, turn, 0], finish: 'glow', power: 1.15 });
+  const [cols, rows] = [Math.max(2, Math.round(w / 0.17)), Math.max(3, Math.round(h / 0.21))];
+  for (let i = 0; i < cols; i++) {
+    for (let j = 0; j < rows; j++) {
+      const x = ((i + 0.5) / cols - 0.5) * w;
+      const front = out(0.07);
+      // Środek okna jaśniejszy, jakby świeca stała za szybą.
+      const near = 1 - Math.hypot(x / w, (j + 0.5) / rows - 0.42) * 0.9;
+      kit.add(box((w / cols) * 0.86, (h / rows) * 0.88, 0.03), color, {
+        at: [front[0] + Math.cos(turn) * x, at[1] - h / 2 + ((j + 0.5) / rows) * h, front[2] - Math.sin(turn) * x], rot: [0, turn, 0],
+        finish: 'glow', power: (0.7 + kit.random() * 0.7) * (0.55 + near * 1.15),
+      });
+    }
+  }
   kit.add(box(0.05, h, 0.06), '#1d1815', { at: out(0.1), rot: [0, turn, 0] });
   kit.add(box(w, 0.05, 0.06), '#1d1815', { at: out(0.1), rot: [0, turn, 0] });
   kit.add(box(w + 0.34, 0.1, 0.26), '#2f2822', { at: [out(0.06)[0], at[1] - h / 2 - 0.12, out(0.06)[2]], rot: [0, turn, 0] });

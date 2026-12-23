@@ -25,7 +25,7 @@ export class Hud {
   private list = el('ul', 'roster');
   private empty = el('p', 'empty', 'Agentholm jest pusty. Kliknij „Symuluj ruch” albo podłącz hooki Claude Code według README.');
   private log = el('ol', 'log');
-  private offline = el('p', 'offline', 'Brak połączenia z serwerem. Uruchom „npm run dev”, a osada połączy się sama.');
+  private offline = el('p', 'offline', 'Brak połączenia z serwerem. Uruchom „npm run dev”, a obóz połączy się sam.');
   private button = el('button', 'demo', 'Symuluj ruch');
   private portrait: (agent: AgentState) => string;
 

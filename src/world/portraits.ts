@@ -6,7 +6,7 @@ const SIZE = 112;
 const cache = new Map<string, string>();
 
 /** Portret renderowany z prawdziwego modelu, więc po podmianie na .glb też się zgadza. */
-export function portrait(renderer: THREE.WebGLRenderer, models: ModelLibrary, environment: THREE.Texture | null, species: Species, color: number): string {
+export function portrait(renderer: THREE.WebGLRenderer, models: ModelLibrary, environment: THREE.Texture | null, species: Species, color: number | string): string {
   const key = `${species}-${color}`;
   const cached = cache.get(key);
   if (cached) return cached;
@@ -33,6 +33,7 @@ export function portrait(renderer: THREE.WebGLRenderer, models: ModelLibrary, en
 
   const target = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4, colorSpace: THREE.SRGBColorSpace });
   const previous = renderer.getRenderTarget();
+  const [clear, alpha] = [renderer.getClearColor(new THREE.Color()), renderer.getClearAlpha()];
   renderer.setRenderTarget(target);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
@@ -40,6 +41,7 @@ export function portrait(renderer: THREE.WebGLRenderer, models: ModelLibrary, en
   const pixels = new Uint8Array(SIZE * SIZE * 4);
   renderer.readRenderTargetPixels(target, 0, 0, SIZE, SIZE, pixels);
   renderer.setRenderTarget(previous);
+  renderer.setClearColor(clear, alpha);
   target.dispose();
   view.root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
 

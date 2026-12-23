@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 
 // Wspólna ochrona serwerów, które mogą coś uruchomić: ekranu startowego i gry. Podgląd niczego nie uruchamia.
 
@@ -13,6 +14,12 @@ export function ownHost(req: IncomingMessage): boolean {
 export function sameToken(a: string, b: string): boolean {
   const [x, y] = [Buffer.from(a), Buffer.from(b)];
   return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/** Odmawia WebSocketa. Po 'upgrade' Node nie pilnuje już błędów gniazda, a nieobsłużony wywraca proces. */
+export function refuseUpgrade(socket: Duplex): void {
+  socket.on('error', () => socket.destroy());
+  socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
 }
 
 export function hardenHeaders(res: ServerResponse): void {

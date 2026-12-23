@@ -7,15 +7,16 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { createLauncher } from '../server/launcher.ts';
+import type { PlayRequest } from '../shared/start.ts';
 
-async function start(t: TestContext, play: (folder: string | null) => Promise<string> = async () => 'http://localhost:1/#x') {
+async function start(t: TestContext, play: (request: PlayRequest) => Promise<string> = async () => 'http://localhost:1/#x') {
   const dir = await mkdtemp(join(tmpdir(), 'agentholm-start-'));
   t.after(() => rm(dir, { recursive: true }));
   await writeFile(join(dir, 'start.html'), 'EKRAN');
-  const asked: (string | null)[] = [];
+  const asked: PlayRequest[] = [];
   const launcher = createLauncher({
     staticDir: dir, viewer: () => 'http://localhost:4040', missing: () => null, folder: join(homedir(), 'projekt'),
-    play: (folder) => { asked.push(folder); return play(folder); },
+    play: (request) => { asked.push(request); return play(request); },
   });
   launcher.server.listen(0, '127.0.0.1');
   await once(launcher.server, 'listening');
@@ -43,14 +44,15 @@ test('gry nie uruchomi nikt bez tokenu, z obcej strony ani z cudzym Host', async
   assert.deepEqual(asked, []);
 });
 
-test('gra dostaje sprawdzony folder, a demo żadnego', async (t) => {
+test('gra dostaje sprawdzony folder, a bez niego wraca do zapisanych wypraw', async (t) => {
   const { call, dir, asked } = await start(t);
   assert.deepEqual((await call('/api/play', { folder: dir })).data, { url: 'http://localhost:1/#x' });
-  await call('/api/play', { folder: null });
+  await call('/api/play', { folder: ' ' });
+  await call('/api/play', { folder: null, demo: true });
   await call('/api/play', { folder: '~' });
-  assert.deepEqual(asked, [dir, null, homedir()]);
-  for (const folder of ['projekt', join(dir, 'nie-ma'), join(dir, 'start.html'), ' ', 7, undefined]) assert.equal((await call('/api/play', { folder })).status, 400, String(folder));
-  assert.equal(asked.length, 3);
+  assert.deepEqual(asked, [{ folder: dir, demo: false }, { folder: null, demo: false }, { folder: null, demo: true }, { folder: homedir(), demo: false }]);
+  for (const folder of ['projekt', join(dir, 'nie-ma'), join(dir, 'start.html'), 7, undefined]) assert.equal((await call('/api/play', { folder })).status, 400, String(folder));
+  assert.equal(asked.length, 4);
 });
 
 test('powód nieudanego startu trafia na ekran', async (t) => {

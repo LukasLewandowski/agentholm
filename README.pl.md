@@ -2,9 +2,9 @@
 
 [English version](README.md)
 
-Twoje sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Od razu widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę.
+Twoje sesje i subagenci Claude Code na żywo, jako stwory w mrocznym obozie 3D. Od razu widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę.
 
-**Jedna osada, dwa tryby.** Oglądaj sesje uruchomione w terminalach albo [graj](#oglądaj-albo-graj): wejdź do osady jako rycerz i stamtąd pracuj z Claude Code.
+**Jeden obóz, dwa tryby.** Oglądaj sesje uruchomione w terminalach albo [graj](#oglądaj-albo-graj): wejdź do obozu jako rycerz i stamtąd pracuj z Claude Code, nad kilkoma zadaniami naraz.
 
 [![Siedmiu bohaterów przy ognisku, w środku demon i archanioł](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/pl.html)
 
@@ -12,22 +12,44 @@ Twoje sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D.
 
 Klimat to ukłon w stronę Heroes of Might and Magic III i Disciples II. Wszystkie modele są rysowane proceduralnie w Three.js, więc nie trzeba niczego pobierać. Całość działa lokalnie.
 
-![Demo: bohaterowie wychodzą z portalu, pracują, wzywają subagentów i proszą o zgodę](docs/media/demo.gif)
+![Zlecenie zadania, zgoda na edycję, awans i walka na arenie](docs/media/demo.webp)
 
-Fragmenty wbudowanego demo. [Cały film, 72 sekundy](https://lukaslewandowski.github.io/agentholm/pl.html#film).
+Fragmenty wbudowanych demo. [Cały film](https://lukaslewandowski.github.io/agentholm/pl.html#film).
 
 ## Oglądaj albo graj
 
-`npm start` otwiera osadę z dwiema bramami.
+`npm start` otwiera obóz z dwiema bramami.
 
-![Ekran startowy: nocna osada i dwie bramy, Oglądaj i Graj](docs/media/start.jpg)
+![Ekran startowy: nocny obóz i dwie bramy, Oglądaj i Graj](docs/media/start.jpg)
 
 - **Oglądaj** pokazuje sesje uruchomione w Twoich terminalach. Nigdy nie uruchamia agentów i nimi nie steruje.
-- **Graj** służy do pracy w osadzie zamiast w terminalu. Chodzisz po niej, zlecasz zadania Claude'owi i subagentom, czytasz ich raporty jako zwoje i odpowiadasz na prośby o zgodę.
+- **Graj** służy do pracy w obozie zamiast w terminalu. Chodzisz po nim, zlecasz zadania Claude'owi i subagentom, czytasz ich raporty jako zwoje i odpowiadasz na prośby o zgodę.
 
 ![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
 
-Tryb gry to proof of concept. Ma własne zależności (ponad 400 MB), więc oglądanie zostaje lekkie, a grę instalujesz tylko wtedy, gdy chcesz:
+### Co daje gra
+
+- **Kilka zadań naraz.** Każda wyprawa to osobna sesja Claude Code we własnym repozytorium albo git worktree. Gra może sama założyć worktree z wybranej gałęzi i usunąć go na koniec. Klawisze `1`-`9` przełączają wyprawy, a `Q` prowadzi do następnej, która na Ciebie czeka.
+- **Czytanie i decyzje w jednym miejscu.** Raporty otwierają się jako zwoje, zmiany jako kolorowe diffy, a prośby o zgodę pokazują dokładnie, co się stanie. Prompt przyjmuje `@pliki`, `/komendy` i wklejone obrazy.
+- **RPG, które nagradza skończoną pracę.** Przechodzące testy, commity, pull requesty i ukończone wyprawy dają doświadczenie, poziomy, talenty i relikty, a obóz rośnie razem z nimi. Prompty i tokeny nie dają nic. Gdy testy nie przechodzą, nad obozem zbiera się burza, dopóki ich nie naprawisz.
+- **Arena na czas czekania.** Walcz z falami stworów, gdy agenci pracują. Walka sama staje, gdy któryś potrzebuje odpowiedzi.
+- **Twoje Claude Code albo wbudowane.** Domyślnie gra używa Claude Code zainstalowanego na komputerze, więc aktualizacje przychodzą same. Zmienisz to w ustawieniach.
+- **Grafika na miarę komputera.** Jakość dopasowuje się sama albo wybierasz jeden z czterech poziomów i osobno ustawiasz rozdzielczość, cienie, mgłę, trawę i limit klatek.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/media/fight.jpg" alt="Rycerz razi szkielet piorunem, a obok atakują gargulec i cerber"><br><b>Arena</b></td>
+    <td width="50%" align="center"><img src="docs/media/board.jpg" alt="Tablica wypraw: projekt, zadanie i nowy worktree"><br><b>Nowa wyprawa we własnym worktree</b></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/media/sheet.jpg" alt="Karta postaci z talentami i reliktami"><br><b>Talenty i relikty</b></td>
+    <td width="50%" align="center"><img src="docs/media/settings.jpg" alt="Menu ustawień z poziomami jakości i osobnymi opcjami"><br><b>Ustawienia grafiki</b></td>
+  </tr>
+</table>
+
+### Instalacja gry
+
+Gra ma własne zależności, więc oglądanie zostaje lekkie, a resztę instalujesz tylko wtedy, gdy chcesz grać:
 
 ```bash
 npm install --prefix game && npm run build --prefix game
@@ -35,7 +57,9 @@ npm start                        # wybierz Graj, a potem swój projekt albo demo
 npm start -- play ~/moj-projekt  # albo wejdź od razu
 ```
 
-W demo gra udawany agent: niczego nie uruchamia i nie zużywa tokenów. Przeczytaj, [jak grać](game/README.md) (po angielsku) i [dokąd zmierza projekt](docs/direction.pl.md), także dlaczego na razie zostaje w przeglądarce, a nie w Tauri czy Bevy.
+To ok. 400 MB, w większości wbudowane Claude Code. Jeśli masz już zainstalowane Claude Code, `npm install --prefix game --omit=optional` je pomija i zajmuje ok. 80 MB.
+
+W demo grają udawani agenci: niczego nie uruchamiają i nie zużywają tokenów. Przeczytaj, [jak grać](game/README.md) (po angielsku) i [dokąd zmierza projekt](docs/direction.pl.md), także dlaczego na razie zostaje w przeglądarce, a nie w Tauri czy Bevy.
 
 ## Narzędzie wybiera miejsce
 
@@ -43,14 +67,14 @@ Hook Claude Code zgłasza nazwę narzędzia, a postać idzie tam, gdzie taką pr
 
 <table>
   <tr>
-    <td width="33%" valign="top"><img src="docs/media/wieza.gif" alt="Wieża Maga"><br><b>Wieża Maga</b><br>Czytanie i szukanie: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code> oraz narzędzia nieznane, np. MCP</td>
-    <td width="33%" valign="top"><img src="docs/media/kuznia.gif" alt="Kuźnia"><br><b>Kuźnia</b><br>Zmiany w plikach: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>, <code>NotebookEdit</code></td>
-    <td width="33%" valign="top"><img src="docs/media/arena.gif" alt="Arena"><br><b>Arena</b><br>Polecenia: <code>Bash</code></td>
+    <td width="33%" valign="top"><img src="docs/media/wieza.webp" alt="Wieża Maga"><br><b>Wieża Maga</b><br>Czytanie i szukanie: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code> oraz narzędzia nieznane, np. MCP</td>
+    <td width="33%" valign="top"><img src="docs/media/kuznia.webp" alt="Kuźnia"><br><b>Kuźnia</b><br>Zmiany w plikach: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>, <code>NotebookEdit</code></td>
+    <td width="33%" valign="top"><img src="docs/media/arena.webp" alt="Arena"><br><b>Arena</b><br>Polecenia: <code>Bash</code></td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><img src="docs/media/portal.gif" alt="Portal przywołań"><br><b>Portal przywołań</b><br><code>Agent</code>: bohater wzywa subagenta, który tędy też odchodzi</td>
-    <td width="33%" valign="top"><img src="docs/media/wiwerna.gif" alt="Subagent przy pracy"><br><b>Subagent przy pracy</b><br>Przywołany stwór sam chodzi po budynkach, w barwie swojej sesji</td>
-    <td width="33%" valign="top"><img src="docs/media/ognisko.gif" alt="Ognisko przed tawerną"><br><b>Ognisko przed tawerną</b><br><code>Stop</code>, <code>Notification</code> albo 30 sekund bez zdarzeń, chyba że działa narzędzie</td>
+    <td width="33%" valign="top"><img src="docs/media/portal.webp" alt="Portal przywołań"><br><b>Portal przywołań</b><br><code>Agent</code>: bohater wzywa subagenta, który tędy też odchodzi</td>
+    <td width="33%" valign="top"><img src="docs/media/wiwerna.webp" alt="Subagent przy pracy"><br><b>Subagent przy pracy</b><br>Przywołany stwór sam chodzi po budynkach, w barwie swojej sesji</td>
+    <td width="33%" valign="top"><img src="docs/media/ognisko.webp" alt="Ognisko przed tawerną"><br><b>Ognisko przed tawerną</b><br><code>Stop</code>, <code>Notification</code> albo 30 sekund bez zdarzeń, chyba że działa narzędzie</td>
   </tr>
 </table>
 
@@ -58,7 +82,7 @@ Hook Claude Code zgłasza nazwę narzędzia, a postać idzie tam, gdzie taką pr
 
 Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które czeka na Twoją odpowiedź. Przypomnienie, które Claude Code wysyła minutę po każdej skończonej turze, się nie liczy. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj `git push --force`. Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę.
 
-![Cała osada z panelem: Rycerz czeka na zgodę](docs/media/panel.jpg)
+![Cały obóz z panelem: Rycerz czeka na zgodę](docs/media/panel.jpg)
 
 ## Bestiariusz
 
@@ -66,8 +90,8 @@ Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które c
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/media/archaniol.gif" alt="Archanioł na arenie"><br><b>Archanioł na arenie</b></td>
-    <td width="50%" align="center"><img src="docs/media/demon.gif" alt="Demon w kuźni"><br><b>Demon w kuźni</b></td>
+    <td width="50%" align="center"><img src="docs/media/archaniol.webp" alt="Archanioł na arenie"><br><b>Archanioł na arenie</b></td>
+    <td width="50%" align="center"><img src="docs/media/demon.webp" alt="Demon w kuźni"><br><b>Demon w kuźni</b></td>
   </tr>
 </table>
 
@@ -172,7 +196,7 @@ Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sze
 
 ## Dobrze wiedzieć
 
-- **Bardzo długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w osadzie są jeszcze jego subagenci. Próg to `callTimeoutMs` w `server/registry.ts`.
+- **Bardzo długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w obozie są jeszcze jego subagenci. Próg to `callTimeoutMs` w `server/registry.ts`.
 - **Wykrzyknik znika z opóźnieniem.** Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.
 - **Dane zostają u Ciebie.** Serwer podglądu słucha tylko na `127.0.0.1` i odrzuca żądania z obcych stron. Trzyma w pamięci nazwę narzędzia i krótki opis (nazwa pliku, opis polecenia albo samo polecenie, gdy prosi o zgodę), bez treści plików i promptów.
 - **Zajęty port 4040?** Często używa go ngrok. Ustaw `AGENTHOLM_PORT=4050` dla serwera, a dla hooków `AGENTHOLM_URL=http://localhost:4050`.
@@ -193,12 +217,14 @@ server/launcher.ts      serwer ekranu startowego
 shared/                 wspólne typy i mapa narzędzi
 src/world/places/       budynki
 src/world/creatures/    stwory i ich animacje
+src/world/nature/       las, trawa, jezioro, namioty
+src/world/render/       światło, mgła, faktury i poziomy jakości
 src/world/models.ts     podmiana na .glb
 src/world/figure.ts     zachowanie postaci: marsz, praca, odejście
 src/hud.ts              panel z listą i kroniką
 src/start/              ekran startowy
 hooks/send-event.sh     hook Claude Code
-game/                   gra: praca z Claude Code prosto z osady
+game/                   gra: praca z Claude Code prosto z obozu
 docs/                   strona z prezentacją
 docs/direction.pl.md    dokąd zmierza projekt i dlaczego
 ```

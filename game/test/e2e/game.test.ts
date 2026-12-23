@@ -1,50 +1,54 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { chromium } from 'playwright-core';
-import { demoAgent } from '../../server/demo.ts';
-import { createGame } from '../../server/game.ts';
+import { MAX_IMAGE_BYTES } from '../../shared/protocol.ts';
+import { openGame } from './open.ts';
 
-/** Zbudowana gra w prawdziwym Chrome, tylko z klawiatury i z udawanym agentem. */
-test('od promptu przez zwój i zgodę do odpowiedzi', { timeout: 90_000 }, async (t) => {
-  const { app, world, session } = createGame({
-    staticDir: join(import.meta.dirname, '../../dist'), cwd: import.meta.dirname, run: demoAgent(0.3), residents: async (agents) => agents,
-  });
-  app.server.listen(0, '127.0.0.1');
-  await once(app.server, 'listening');
-  await session.start();
-  t.after(() => {
-    session.close();
-    return app.close();
-  });
-  const base = `http://localhost:${(app.server.address() as AddressInfo).port}/`;
-
-  const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-  t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  const problems: string[] = [];
-  page.on('pageerror', (e) => problems.push(String(e)));
-  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+/** Cała praca z klawiatury: prompt, zwój, zgoda, druga wyprawa z tablicy i relikt na koniec. */
+test('od promptu przez zwój i zgodę do nagrody', { timeout: 100_000 }, async (t) => {
+  const { page, state, embark, problems, base, token } = await openGame(t);
+  await embark('/demo/sklep', 'Suma w koszyku to NaN');
 
   await page.goto(`${base}#zly-token`);
   await page.getByText('Ta karta ma stary klucz').waitFor();
   await page.goto('about:blank');
-  await page.goto(`${base}#${app.token}`);
-  await page.locator('.party', { hasText: 'code-reviewer' }).waitFor();
+  await page.goto(`${base}#${token}`);
+  const quests = page.locator('.quests li');
+  await quests.filter({ hasText: 'Suma w koszyku to NaN' }).waitFor();
   assert.equal(new URL(page.url()).hash, '', 'token znika z paska adresu');
 
   await page.keyboard.press('Enter');
-  await page.keyboard.type('Suma w koszyku to NaN, napraw');
-  await page.keyboard.press('Enter');
-  await page.locator('.bubble', { hasText: 'Mam zwój dla Ciebie' }).waitFor();
-
+  const prompt = page.getByLabel('Prompt');
+  await prompt.pressSequentially('@');
+  await page.locator('#hints li', { hasText: 'README.md' }).waitFor();
+  // Reszta nazwy i Tab w jednej chwili: serwer nie zdąży odpowiedzieć, a i tak musi wejść ten plik.
+  await prompt.evaluate((field: HTMLTextAreaElement) => {
+    field.setRangeText('tabela', 1, 1, 'end');
+    field.dispatchEvent(new InputEvent('input'));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }));
+  });
+  assert.equal(await prompt.inputValue(), '@src/tabela.tsx ');
+  await prompt.fill('Suma w koszyku to NaN, napraw');
+  // Zrzut ekranu cięższy niż limit i Enter tuż po wklejeniu: gra go zmniejsza i wysyła razem z tekstem.
+  const weight = await prompt.evaluate(async (field: HTMLTextAreaElement) => {
+    const canvas = new OffscreenCanvas(3024, 1964);
+    const context = canvas.getContext('2d')!;
+    const pixels = context.createImageData(canvas.width, canvas.height);
+    const words = new Uint32Array(pixels.data.buffer);
+    // Szum, bo gładki obrazek PNG ściska prawie do zera.
+    for (let i = 0, seed = 1; i < words.length; i++) words[i] = (seed = Math.imul(seed, 1664525) + 1013904223) | 0xff_f0_f0_f0;
+    context.putImageData(pixels, 0, 0);
+    const files = new DataTransfer();
+    files.items.add(new File([await canvas.convertToBlob({ type: 'image/png' })], 'zrzut.png', { type: 'image/png' }));
+    field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: files, cancelable: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    return files.files[0]!.size;
+  });
+  assert.ok(weight > MAX_IMAGE_BYTES, `obrazek próbny waży tylko ${weight}`);
+  await page.getByRole('button', { name: /Nowe zwoje: 1/ }).waitFor();
   await page.keyboard.press('r');
   await page.locator('.parchment h3', { hasText: 'Pętla wychodzi o krok za daleko' }).waitFor();
   assert.ok(await page.locator('.parchment .hljs-keyword').count() > 0, 'kod jest pokolorowany');
   await page.keyboard.press('Escape');
-  await page.locator('.bubble', { hasText: 'Mam zwój' }).waitFor({ state: 'hidden' });
 
   const petition = page.locator('.petition');
   await petition.getByText('Claude prosi o zgodę: Edit').waitFor();
@@ -55,20 +59,48 @@ test('od promptu przez zwój i zgodę do odpowiedzi', { timeout: 90_000 }, async
   // Litery w polu promptu nie mogą niczego zatwierdzić.
   await page.keyboard.press('Enter');
   await page.keyboard.type('tnt');
-  assert.equal(world.snapshot().petitions.length, 1);
+  assert.equal(state().petitions.length, 1);
   await page.keyboard.press('Escape');
   await page.keyboard.press('t');
   await petition.waitFor({ state: 'hidden' });
 
-  await page.getByRole('button', { name: /Nowe zwoje: 1/ }).waitFor();
+  // Zielone testy dają doświadczenie i pierwszą rozbudowę areny, a bohater czeka ze zwojem.
+  await page.locator('.toast', { hasText: 'Testy przechodzą' }).waitFor();
+  await page.locator('.toast', { hasText: 'Obóz rośnie' }).getByText('Arena').waitFor();
+  await page.locator('.bubble', { hasText: 'Mam zwój dla Ciebie' }).waitFor();
   await page.keyboard.press('r');
   await page.locator('.parchment', { hasText: 'testy przechodzą: 12 z 12' }).waitFor();
   await page.getByRole('button', { name: 'Rozmowa', exact: true }).click();
   await page.locator('.talk .tool', { hasText: 'npm test' }).waitFor();
+  await page.keyboard.press('Escape');
+
+  // Druga wyprawa z tablicy, w innym projekcie.
+  await page.keyboard.press('b');
+  await page.getByLabel('Projekt').fill('dok');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Zadanie').fill('Skróć przewodnik');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await quests.nth(1).filter({ hasText: 'dokumentacja' }).waitFor();
+  await petition.getByText('Claude pyta').waitFor();
+  await petition.getByLabel('Klient').check();
+  await petition.getByRole('button', { name: 'Odpowiedz' }).click();
+  await page.locator('.toast', { hasText: 'Pull request' }).waitFor();
+  await page.locator('.toast', { hasText: 'Awans' }).getByText('Poziom 2').waitFor();
+
+  await page.keyboard.press('r');
+  await page.getByRole('button', { name: 'Zakończ wyprawę' }).click();
+  await page.getByRole('button', { name: 'Ukończona' }).click();
+  await page.locator('dialog.reward').getByRole('button', { name: 'Załóż' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.quests li').length === 1);
+  const { hero } = state();
+  assert.equal(Object.keys(hero.worn).length, 1);
+  assert.deepEqual([hero.tally.tests, hero.tally.pr, hero.tally.quest], [1, 1, 1]);
 
   // Po odświeżeniu karta pamięta token, a serwer rozmowę.
   await page.reload();
+  await quests.first().waitFor();
   await page.keyboard.press('r');
-  await page.locator('.talk .prompt', { hasText: 'Suma w koszyku' }).waitFor();
+  await page.getByRole('button', { name: 'Rozmowa', exact: true }).click();
+  await page.locator('.talk .prompt', { hasText: 'Ty, obrazków: 1' }).getByText('Suma w koszyku to NaN, napraw').waitFor();
   assert.deepEqual(problems, []);
 });

@@ -1,25 +1,34 @@
 #!/usr/bin/env node
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
+import { query } from '@anthropic-ai/claude-agent-sdk';
+import { WebSocket } from 'ws';
 import { openBrowser } from '../server/guard.ts';
-import { demoAgent } from './server/demo.ts';
+import type { Ask } from './server/acts.ts';
+import { demoAgent, demoLands, openDemo } from './server/demo.ts';
+import { findEngines } from './server/engine.ts';
 import { createGame } from './server/game.ts';
+import { realLands } from './server/lands.ts';
+import { Store } from './server/store.ts';
 
 const HELP = `Użycie: node server.ts [folder projektu] [opcje]
 
-  --resume <id>   wznów sesję Claude Code, także zaczętą w terminalu
-  --model <nazwa> model głównego agenta (domyślnie z Twoich ustawień)
+Bez folderu gra wraca do zapisanych wypraw. Z folderem otwiera w nim wyprawę.
+
+  --resume <id>   podejmij rozmowę z Claude Code, także zaczętą w terminalu
   --port <numer>  domyślnie 4060
   --no-open       nie otwieraj przeglądarki
-  --demo          udawany agent: niczego nie uruchamia i nie zużywa limitu`;
+  --demo          udawani agenci: niczego nie uruchamiają i nie zużywają limitu
+
+Zapis gry leży w ~/.agentholm (zmienisz to przez AGENTHOLM_HOME).`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    resume: { type: 'string' }, model: { type: 'string' }, port: { type: 'string', default: '4060' },
+    resume: { type: 'string' }, port: { type: 'string', default: '4060' },
     'no-open': { type: 'boolean', default: false }, demo: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   },
 });
@@ -33,43 +42,76 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
-const cwd = resolve(positionals[0] ?? process.cwd());
-if (!statSync(cwd, { throwIfNoEntry: false })?.isDirectory()) fail(`Nie ma takiego folderu: ${cwd}`);
+const folder = positionals[0] ? resolve(positionals[0]) : values.resume ? process.cwd() : null;
 const staticDir = join(import.meta.dirname, 'dist');
 if (!existsSync(join(staticDir, 'index.html'))) fail(`Najpierw zbuduj grę: npm run build --prefix ${import.meta.dirname}`);
 
-const { app, world, session } = createGame({
-  staticDir, cwd, resume: values.resume, model: values.model,
-  ...(values.demo ? { run: demoAgent(), residents: async (agents) => agents } : { run: query }),
-});
+const home = resolve(process.env.AGENTHOLM_HOME ?? join(homedir(), '.agentholm'));
+const lock = join(home, 'gra.json.lock');
 
-if (values.resume && !values.demo) {
-  for (const { type, message, parent_tool_use_id } of await getSessionMessages(values.resume, { dir: cwd })) {
-    const { content } = message as { content: string | { type: string; text?: string }[] };
-    const text = typeof content === 'string' ? content : content.filter((b) => b.type === 'text').map((b) => b.text).join('\n\n');
-    // <command-name>, [Request interrupted…] i podobne to notatki Claude Code, nie słowa rozmowy.
-    if (type !== 'system' && !parent_tool_use_id && text.trim() && !/^(<|\[Request interrupted)/.test(text)) world.recall(type, text);
+/** Dwie gry naraz nadpisywałyby sobie zapis, więc druga tylko przekazuje folder pierwszej i znika. */
+async function joinRunning(): Promise<void> {
+  let running: { pid: number; url: string };
+  try {
+    running = JSON.parse(readFileSync(lock, 'utf8')) as typeof running;
+    process.kill(running.pid, 0);
+  } catch {
+    return; // Nic nie działa albo poprzednia gra padła i zostawiła po sobie plik.
   }
+  const { origin, hash } = new URL(running.url);
+  const answered = await new Promise<boolean>((done) => {
+    const socket = new WebSocket(`${origin.replace('http', 'ws')}/ws`, { origin, handshakeTimeout: 3000 });
+    socket.on('error', () => done(false));
+    // Na tym porcie jest już ktoś inny i nie zna naszego tokenu.
+    socket.on('close', () => done(false));
+    socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', token: hash.slice(1) })));
+    socket.on('message', (data) => {
+      const message = JSON.parse(String(data)) as { type: string; error?: string };
+      if (message.type === 'reply' && message.error) fail(message.error);
+      if (message.type === 'snapshot' && folder) return socket.send(JSON.stringify({ type: 'ask', id: 1, act: { act: 'welcome', path: folder, resume: values.resume ?? null } satisfies Ask }));
+      if (message.type !== 'snapshot' && message.type !== 'reply') return;
+      socket.close();
+      done(true);
+    });
+  });
+  if (!answered) return;
+  console.log(`Gra już działa: ${running.url}`);
+  if (!values['no-open']) openBrowser(running.url);
+  if (process.send) await new Promise<void>((sent) => { process.send!({ url: running.url }, () => sent()); });
+  process.exit(0);
 }
+if (!values.demo) await joinRunning();
+
+const store = new Store(values.demo ? null : join(home, 'gra.json'));
+if (store.trouble) console.error(store.trouble);
+const { app, guild } = createGame({
+  staticDir, store, demo: values.demo, engines: await findEngines(store.data.engine),
+  ...(values.demo ? { run: demoAgent(), lands: demoLands } : { run: query, lands: realLands }),
+});
+if (!values.demo && !guild.engines.installed && !guild.engines.bundled) console.error('Nie widzę Claude Code. Zainstaluj je albo uruchom npm install w folderze gry.');
 
 app.server.on('error', (error: NodeJS.ErrnoException) => {
   fail(error.code === 'EADDRINUSE' ? `Port ${values.port} jest zajęty. Podaj inny: --port 4061` : String(error));
 });
-app.server.listen(Number(values.port), '127.0.0.1', () => {
+app.server.listen(Number(values.port), '127.0.0.1', async () => {
   const url = `http://localhost:${(app.server.address() as AddressInfo).port}/#${app.token}`;
-  console.log(`${values.demo ? 'Demo' : 'Projekt'}: ${cwd}\nGra: ${url}\nLink zawiera token, który pozwala sterować agentem. Nie udostępniaj go.`);
+  if (values.demo) await openDemo(guild);
+  else {
+    mkdirSync(home, { recursive: true });
+    writeFileSync(lock, JSON.stringify({ pid: process.pid, url }), { mode: 0o600 });
+    if (folder) await guild.welcome(folder, values.resume ?? null).catch((error: Error) => fail(error.message));
+  }
+  console.log(`${values.demo ? 'Demo gry' : 'Gra'}: ${url}\nLink zawiera token, który pozwala sterować agentami. Nie udostępniaj go.`);
   if (!values['no-open']) openBrowser(url);
   process.send?.({ url }); // Ekran startowy czeka na link.
-  session.start().catch(() => {}); // Powód trafia do rozmowy w grze.
 });
 
 let stopping = false;
 const stop = () => {
   if (stopping) return;
   stopping = true;
-  const id = world.realm.sessionId;
-  if (id && !values.demo) console.log(`\nWznowisz tę rozmowę przez --resume ${id}`);
-  session.close();
+  guild.close();
+  if (!values.demo) rmSync(lock, { force: true });
   void app.close().then(() => process.exit(0));
 };
 process.on('SIGINT', stop);

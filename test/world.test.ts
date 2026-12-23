@@ -6,7 +6,7 @@ import { buildCreature } from '../src/world/creatures/index.ts';
 import type { Action } from '../src/world/creatures/rig.ts';
 import { ModelLibrary } from '../src/world/models.ts';
 import type { Figure } from '../src/world/figure.ts';
-import { keepClear } from '../src/world/layout.ts';
+import { LAMP_POSTS, keepClear, localTo, polar, wayTo } from '../src/world/layout.ts';
 import type { Stage } from '../src/world/stage.ts';
 import { Village } from '../src/world/village.ts';
 
@@ -19,7 +19,8 @@ const SPECIES = Object.keys(SPECIES_LABEL) as Species[];
 /** Świat bez karty graficznej: Village potrzebuje tylko sceny, kamery i wysokości płótna. */
 function world() {
   const scene = new THREE.Scene();
-  const stage = { scene, camera: new THREE.PerspectiveCamera(), renderer: { domElement: { height: 900 } } } as unknown as Stage;
+  const camera = new THREE.PerspectiveCamera();
+  const stage = { scene, camera, renderer: { domElement: { height: 900 } }, raining: 0, adopt() {} } as unknown as Stage;
   const village = new Village(stage, new ModelLibrary());
   let t = 0;
   const run = (seconds: number, each?: () => void) => {
@@ -28,7 +29,7 @@ function world() {
       each?.();
     }
   };
-  return { scene, village, run };
+  return { scene, camera, village, run };
 }
 
 const agent = (id: string, location: LocationId, extra: Partial<AgentState> = {}): AgentState => ({
@@ -167,14 +168,104 @@ test('w grze towarzysz idzie za graczem, wezwany przybiega od pracy, a budynki o
   assert.equal(dragon.berth?.location, 'forge');
 });
 
-test('granica osady nie wpycha nikogo z powrotem w ścianę budynku', () => {
+test('towarzysz nie zasłania rycerza, a stojący rycerz nie wchodzi w nikogo', () => {
+  const { village, camera } = world();
+  const player = new THREE.Vector3(0, 0, 9);
+  camera.position.set(1.2, 7, 26);
+  village.upsert({ ...agent('towarzysz', 'tavern'), location: 'player' }, true);
+  const friend = village.figures.get('towarzysz')!;
+  for (let t = 0; t < 12; t += 1 / 30) {
+    // Rycerz idzie w głąb obozu, więc towarzysz zostaje między nim a kamerą.
+    if (t < 3) player.z -= 0.06;
+    village.update(1 / 30, t, player);
+    assert.ok(friend.root.position.distanceTo(player) > 0.9, 'postacie się przenikają');
+  }
+  const view = player.clone().sub(camera.position).setY(0).normalize();
+  const gap = friend.root.position.clone().sub(player);
+  const [along, aside] = [gap.dot(view), Math.abs(gap.z * view.x - gap.x * view.z)];
+  assert.ok(along > 0.3 || aside > 1.4, `stoi przed rycerzem: ${along.toFixed(2)} w głąb, ${aside.toFixed(2)} w bok`);
+});
+
+test('na arenę i z areny idzie się przez bramę', () => {
+  const walk = (from: THREE.Vector3, to: THREE.Vector3) => {
+    const at = from.clone();
+    for (let step = 0; step < 900 && at.distanceTo(to) > 0.4; step++) {
+      const way = wayTo(at, to).clone().sub(at).setY(0);
+      at.add(way.setLength(Math.min(0.08, way.length())));
+      keepClear(at, 0.45);
+    }
+    return at.distanceTo(to);
+  };
+  const yard = localTo('arena', 0, 1);
+  for (let angle = 0.1; angle < 6.28; angle += 0.4) {
+    const road = polar(6.6, angle);
+    keepClear(road, 0.45);
+    assert.ok(walk(yard, road) < 0.4, `z areny pod kąt ${angle.toFixed(1)}`);
+    assert.ok(walk(road, yard) < 0.4, `na arenę spod kąta ${angle.toFixed(1)}`);
+  }
+});
+
+test('kto wyszedł z areny, obchodzi ją z zewnątrz, zamiast w kółko wracać przez bramę', () => {
+  const middle = localTo('arena', 0, 0);
+  // Z tyłu areny jest las, więc na drugą stronę idzie się przodem. Między palisadą a tablicą nie ma przejścia: tam się staje.
+  const [board, wagon] = [localTo('arena', -7, 0.5), localTo('arena', 7, 0.5)];
+  for (const [name, from, to, arrives] of [['ze środka do wozu', middle, wagon, true], ['ze środka do tablicy', middle, board, false], ['zza tablicy do wozu', board, wagon, false], ['od wozu do środka', wagon, middle, true]] as const) {
+    const at = from.clone();
+    keepClear(at);
+    let [inside, turns] = [at.distanceTo(middle) < 5, 0];
+    for (let step = 0; step < 800 && at.distanceTo(to) > 0.1; step++) {
+      at.add(wayTo(at, to).clone().sub(at).setY(0).clampLength(0, 0.05));
+      keepClear(at);
+      const now = at.distanceTo(middle) < 5;
+      if (now !== inside) turns++;
+      inside = now;
+    }
+    assert.ok(turns <= 1, `${name}: przeszedł przez bramę ${turns} razy`);
+    if (arrives) assert.ok(at.distanceTo(to) < 0.2, `${name}: utknął w (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
+  }
+});
+
+test('latarnię, nagrobek i dom się obchodzi, a nie przenika', () => {
+  world(); // Cmentarz powstaje razem ze sceną.
+  // Prosto przez przeszkodę: trzeba się o nią otrzeć i mimo to dojść na drugą stronę.
+  const through = (center: THREE.Vector3) => {
+    const at = center.clone().add(new THREE.Vector3(1.5, 0, 0.05)).setY(0);
+    const to = center.clone().add(new THREE.Vector3(-1.5, 0, 0)).setY(0);
+    keepClear(to, 0.3); // Cel nie może wypaść w sąsiednim murze.
+    let nearest = Infinity;
+    for (let step = 0; step < 200 && at.distanceTo(to) > 0.1; step++) {
+      at.add(to.clone().sub(at).setLength(Math.min(0.05, at.distanceTo(to))));
+      keepClear(at, 0.3);
+      nearest = Math.min(nearest, Math.hypot(at.x - center.x, at.z - center.z));
+    }
+    return { nearest, left: at.distanceTo(to) };
+  };
+  for (const post of LAMP_POSTS) {
+    const { nearest, left } = through(post);
+    assert.ok(nearest > 0.39 && left < 0.11, `latarnia: ${nearest.toFixed(2)} od słupa, ${left.toFixed(2)} do celu`);
+  }
+  const inGraveyard = polar(16, -2.2);
+  let bumped = 0;
+  for (let x = -4; x <= 4; x += 0.25) {
+    for (let z = -4; z <= 4; z += 0.25) {
+      const at = inGraveyard.clone().add(new THREE.Vector3(x, 0, z));
+      if (at.length() > 17.9) continue;
+      const before = at.clone();
+      keepClear(at, 0);
+      if (at.distanceTo(before) > 0.001) bumped++;
+    }
+  }
+  assert.ok(bumped > 10, `na cmentarzu nic nie stoi na drodze (${bumped})`);
+});
+
+test('granica obozu nie wpycha nikogo z powrotem w ścianę budynku', () => {
   for (let x = -20; x <= 20; x += 0.5) {
     for (let z = -20; z <= 20; z += 0.5) {
       const once = new THREE.Vector3(x, 0, z);
       keepClear(once);
       const twice = once.clone();
       keepClear(twice);
-      assert.ok(once.length() < 18.01, `${x}, ${z} wychodzi z osady`);
+      assert.ok(once.length() < 18.01, `${x}, ${z} wychodzi z obozu`);
       assert.ok(twice.distanceTo(once) < 0.01, `${x}, ${z} kończy w ścianie`);
     }
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { type Finish, type Kit, type Vec3, ball, box, cone, cyl, horn, plate, ring, tube } from '../kit.ts';
+import type { Surface } from '../render/bake.ts';
 import type { Rig } from './rig.ts';
 
 /**
@@ -11,6 +12,9 @@ export const DARK_IRON = '#34363c';
 export const TARNISH = '#7d6334';
 export const LEATHER = '#2b1d15';
 export const BONE = '#9a9078';
+export const SKIN = '#8a6a55';
+/** Barwy wspólne dla wielu postaci. Bez tego skóra i pasy wyglądałyby z bliska jak płótno. */
+export const FLESH: Readonly<Record<string, Surface>> = { [SKIN]: 'skin', [LEATHER]: 'leather', [BONE]: 'bone', '#1c130e': 'leather', '#1a120d': 'leather', '#150c0a': 'leather' };
 
 /** Kształt z profilu, z fałdami narastającymi ku dołowi i postrzępionym brzegiem. */
 export function drape(profile: [number, number][], options: { folds?: number; depth?: number; tatter?: number; squash?: number; seed?: number } = {}): THREE.BufferGeometry {
@@ -183,11 +187,11 @@ export function wing(kit: Kit, s: number, span: number, membrane: string, bone: 
     p(0.52, -0.36), p(0.42, -0.12), p(0.26, -0.34), p(0.2, -0.1), p(0.03, -0.22),
   ];
   if (s < 0) outline.reverse();
-  kit.add(plate(outline, 0.012), membrane, { finish: 'smooth', shade: 0.6, jitter: 0 });
+  kit.add(plate(outline, 0.012), membrane, { finish: 'smooth', tex: 'skin', shade: 0.6, jitter: 0 });
   const wrist: Vec3 = [0.4 * s * span, 0.56 * span, 0];
-  kit.add(tube([[0, 0, 0], [0.22 * s * span, 0.34 * span, 0.03], wrist], 0.034, 8), bone, { finish: 'smooth' });
+  kit.add(tube([[0, 0, 0], [0.22 * s * span, 0.34 * span, 0.03], wrist], 0.034, 8), bone, { finish: 'smooth', tex: 'leather' });
   for (const [x, y] of [[1, 0.42], [0.93, 0.08], [0.76, -0.16], [0.52, -0.36], [0.26, -0.34]] as const) {
-    kit.add(horn([wrist, [((0.4 + x) / 2) * s * span, ((0.6 + y) / 2) * span + 0.05, 0.03], [x * s * span, y * span, 0]], 0.024), bone, { finish: 'smooth' });
+    kit.add(horn([wrist, [((0.4 + x) / 2) * s * span, ((0.6 + y) / 2) * span + 0.05, 0.03], [x * s * span, y * span, 0]], 0.024), bone, { finish: 'smooth', tex: 'leather' });
   }
   kit.add(horn([wrist, [wrist[0] + s * 0.02, wrist[1] + 0.1, 0.03], [wrist[0] - s * 0.03, wrist[1] + 0.2, 0.06]], 0.024), BONE, { finish: 'smooth' });
 }
@@ -197,7 +201,7 @@ export function featherWing(kit: Kit, s: number, span: number, color: string, ti
   const wrist: Vec3 = [s * 0.34 * span, 0.4 * span, 0];
   const feather = (from: Vec3, angle: number, length: number, width: number, tone: string, z: number) => {
     const outline: [number, number][] = [[-width * 0.4, 0], [width * 0.4, 0], [width, length * 0.55], [width * 0.7, length * 0.88], [0, length], [-width * 0.8, length * 0.8], [-width, length * 0.5]];
-    kit.add(plate(outline, 0.01), tone, { at: [from[0], from[1], z], rot: [0, s * 0.05, -s * angle], finish: 'smooth', shade: 0.25, jitter: 0.14 });
+    kit.add(plate(outline, 0.01), tone, { at: [from[0], from[1], z], rot: [0, s * 0.05, -s * angle], finish: 'smooth', tex: 'fur', shade: 0.25, jitter: 0.14 });
   };
   for (let i = 0; i < 10; i++) {
     const k = i / 9;

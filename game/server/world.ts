@@ -1,19 +1,17 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import type { UnitSpecies } from '../../shared/protocol.ts';
+import { UNITS, UNIT_FOR_TYPE, leastUsed } from '../../shared/looks.ts';
 import { clip, describeInput, locationForTool, toolLabel } from '../../shared/tools.ts';
-import {
-  type Actor, BANNERS, COMPANION, type Entry, type Petition, type Preview, type Realm, type ServerMessage,
-} from '../shared/protocol.ts';
+import { type Actor, type Entry, type Limit, MAX_ENTRIES, type Objective, type Petition, type Preview, type Quest, type ServerMessage } from '../shared/protocol.ts';
+import { type Feat, Ledger, makesCommit } from './deeds.ts';
 
-/** Stwory wbudowanych subagentów stoją na końcu, żeby własny nie wyglądał jak Explore. */
-const UNITS: UnitSpecies[] = ['dragon', 'hound', 'wraith', 'imp', 'skeleton', 'eye', 'treant', 'golem'];
-const UNIT_FOR_TYPE: Record<string, UnitSpecies> = { Explore: 'eye', Plan: 'treant', 'general-purpose': 'golem' };
-const MAX_ENTRIES = 500;
 const MAX_RESULT = 4000;
 
-export interface AgentKind {
-  name: string;
-  description: string;
+interface Call {
+  tool: string;
+  input: unknown;
+  at: number;
+  /** Wpis w rozmowie; narzędzia subagentów go nie mają. */
+  entry: (Entry & { type: 'tool' }) | null;
 }
 
 /** Jedno zadanie subagenta, od przywołania do raportu. */
@@ -23,77 +21,130 @@ interface Run {
   actorId: string;
   title: string;
   lastText: string;
-  calls: Set<string>;
+  calls: Map<string, Call>;
+}
+
+export interface WorldHooks {
+  emit: (message: ServerMessage) => void;
+  /** Ukończona praca, za którą należą się punkty. */
+  onFeat?: (feat: Feat) => void;
+  onLimit?: (limit: Limit) => void;
+  /** Agent użył gita albo skończył turę: gałąź mogła się zmienić. `since`: od kiedy szukać commita, którego nie widać w wyniku. */
+  onGit?: (since: number | null) => void;
+  now?: () => number;
 }
 
 // Omit na unii gubi pola wariantów, więc rozkładamy ją ręcznie.
 type NewEntry = Entry extends infer E ? (E extends Entry ? Omit<E, 'id' | 'at'> : never) : never;
 
 /**
- * Stan gry. Zamienia strumień wiadomości Claude Agent SDK na postacie, rozmowę i zwoje.
+ * Stan jednej wyprawy. Zamienia strumień wiadomości Claude Agent SDK na postacie, rozmowę i zwoje.
  * Nie zna SDK poza typami, więc da się go sprawdzić samymi wiadomościami.
  */
 export class World {
-  readonly realm: Realm;
+  readonly quest: Quest;
+  readonly ledger: Ledger;
   private actors = new Map<string, Actor>();
   private entries: Entry[] = [];
   private petitions = new Map<string, Petition>();
   private runs = new Map<string, Run>();
-  /** tool_use_id głównego agenta → wpis w rozmowie. */
-  private calls = new Map<string, Entry & { type: 'tool' }>();
+  /** tool_use_id głównego agenta → wywołanie. */
+  private calls = new Map<string, Call>();
+  private objectives = new Map<string, Objective>();
   /** Wypowiedź, do której właśnie spływają słowa. */
   private live: (Entry & { type: 'say' }) | null = null;
   private lastSay: (Entry & { type: 'say' }) | null = null;
   private interrupted = false;
   private nextId = 1;
-  private emit: (message: ServerMessage) => void;
-  private now: () => number;
+  private cwd: string;
+  private hooks: Required<WorldHooks>;
 
-  constructor(realm: Pick<Realm, 'project' | 'path'>, emit: (message: ServerMessage) => void, now: () => number = Date.now) {
-    this.realm = { ...realm, model: null, sessionId: null, busy: false, alive: false };
-    this.emit = emit;
-    this.now = now;
-    this.actors.set(COMPANION, {
-      id: COMPANION, role: 'companion', name: 'Claude', description: 'Twój towarzysz. Prowadzi całą robotę i wzywa pozostałych.',
-      species: 'mage', color: 2, status: 'idle', location: 'player', bubble: null, attention: false,
+  constructor(quest: Quest, cwd: string, hooks: WorldHooks, proofs: string[] = []) {
+    this.quest = quest;
+    this.cwd = cwd;
+    this.hooks = { onFeat: () => {}, onLimit: () => {}, onGit: () => {}, now: Date.now, ...hooks };
+    this.ledger = new Ledger(quest.tests, proofs);
+    quest.objectives.forEach((objective, i) => this.objectives.set(String(i), objective));
+    this.actors.set(quest.id, {
+      id: quest.id, quest: quest.id, role: 'hero', name: quest.title, description: quest.project,
+      species: quest.species, color: quest.color, status: 'idle', location: 'tavern', bubble: null, attention: false,
     });
   }
 
-  snapshot(): Extract<ServerMessage, { type: 'snapshot' }> {
-    return {
-      type: 'snapshot', realm: this.realm, actors: [...this.actors.values()], entries: this.entries, petitions: [...this.petitions.values()],
-    };
+  get busy(): boolean {
+    return this.quest.state === 'busy';
   }
 
-  update(patch: Partial<Realm>): void {
-    if (Object.entries(patch).every(([key, value]) => this.realm[key as keyof Realm] === value)) return;
-    Object.assign(this.realm, patch);
-    this.emit({ type: 'realm', realm: this.realm });
+  snapshot(): { actors: Actor[]; entries: Entry[]; petitions: Petition[] } {
+    return { actors: [...this.actors.values()], entries: this.entries, petitions: [...this.petitions.values()] };
   }
 
-  /** Stali mieszkańcy osady. Ponowne wywołanie nie rusza tych, którzy już są. */
-  settle(kinds: AgentKind[]): void {
-    for (const { name, description } of kinds) {
-      if (this.actors.has(name)) continue;
-      this.show({ id: name, role: 'resident', name, description, ...this.look(name), status: 'idle', location: 'tavern', bubble: null, attention: false });
-    }
+  update(patch: Partial<Quest>): void {
+    if (Object.entries(patch).every(([key, value]) => this.quest[key as keyof Quest] === value)) return;
+    Object.assign(this.quest, patch);
+    if (patch.title) this.change(this.hero, { name: patch.title });
+    this.hooks.emit({ type: 'quest', quest: this.quest });
   }
 
-  prompt(text: string, to: string | null): void {
+  prompt(text: string, to: string | null, images = 0): void {
     this.interrupted = false;
-    this.add({ type: 'prompt', text, to });
-    this.update({ busy: true });
-    if (this.companion.status === 'idle') this.change(this.companion, { status: 'thinking', bubble: null });
+    this.add({ type: 'prompt', text, to, images });
+    this.update({ state: 'busy', touchedAt: this.hooks.now() });
+    if (this.hero.status === 'idle') this.change(this.hero, { status: 'thinking', bubble: null });
+  }
+
+  /** Zwoje przeczytane przez człowieka. */
+  seen(ids: number[]): void {
+    const unread = this.quest.unread.filter((id) => !ids.includes(id));
+    if (unread.length !== this.quest.unread.length) this.update({ unread });
+  }
+
+  deed(feat: Feat, xp: number): void {
+    this.add({ type: 'deed', kind: feat.kind, text: feat.text, xp });
+    this.update({ xp: this.quest.xp + xp });
+  }
+
+  committed(hash: string, subject: string): void {
+    this.reward(this.ledger.commit(hash, subject));
   }
 
   notice(text: string, urgent = false): void {
     this.add({ type: 'notice', text, urgent });
   }
 
-  /** Wczytana historia wznowionej sesji. */
-  recall(role: 'user' | 'assistant', text: string): void {
-    if (role === 'user') this.add({ type: 'prompt', text, to: null });
-    else this.add({ type: 'say', text, final: false });
+  /** Wczytana historia wznowionej sesji: same wpisy, bez ruchu postaci i bez punktów. */
+  recall(messages: { type: 'user' | 'assistant' | 'system'; message: unknown; parent_tool_use_id: string | null }[]): void {
+    let last: (Entry & { type: 'say' }) | null = null;
+    for (const { type, message, parent_tool_use_id } of messages) {
+      const content = (message as { content?: unknown } | null)?.content;
+      if (type === 'system' || parent_tool_use_id) continue;
+      const blocks = (typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? content : []) as {
+        type: string; text?: string; id?: string; name?: string; input?: unknown; tool_use_id?: string; content?: unknown; is_error?: boolean;
+      }[];
+      for (const block of blocks) {
+        if (block.type === 'text' && block.text?.trim()) {
+          // <command-name>, [Request interrupted…] i podobne to notatki Claude Code, nie słowa rozmowy.
+          if (type === 'user' && /^(<|\[Request interrupted)/.test(block.text)) continue;
+          if (type === 'user') {
+            if (last) last.final = true;
+            last = null;
+            this.add({ type: 'prompt', text: block.text, to: null, images: blocks.filter((b) => b.type === 'image').length });
+          } else {
+            last = this.add({ type: 'say', text: block.text, final: false });
+          }
+        } else if (block.type === 'tool_use' && block.name) {
+          const entry = this.add({ type: 'tool', tool: toolLabel(block.name), detail: describeInput(block.input), preview: this.preview(block.name, block.input), result: null, state: 'done' });
+          this.calls.set(block.id!, { tool: block.name, input: block.input, at: 0, entry });
+        } else if (block.type === 'tool_result') {
+          const entry = this.calls.get(block.tool_use_id!)?.entry;
+          if (!entry) continue;
+          if (block.is_error) entry.state = 'failed';
+          if (block.is_error || entry.preview?.kind === 'command') entry.result = plain(block.content);
+        }
+      }
+    }
+    if (last) last.final = true;
+    this.calls.clear();
   }
 
   markInterrupted(): void {
@@ -104,13 +155,13 @@ export class World {
   halt(): void {
     for (const run of [...this.runs.values()]) this.finish(run, false, 'Praca przerwana, zanim powstał raport.');
     this.endTurn(null);
-    this.update({ alive: false, busy: false });
+    this.update({ state: 'asleep' });
   }
 
-  petition(petition: Omit<Petition, 'actorId' | 'who'>, agentId: string | undefined): void {
+  petition(petition: Omit<Petition, 'actorId' | 'who' | 'quest'>, agentId: string | undefined): void {
     const actor = this.actorOf(agentId);
-    this.petitions.set(petition.id, { ...petition, actorId: actor.id, who: actor.name });
-    this.emit({ type: 'petition', petition: this.petitions.get(petition.id)! });
+    this.petitions.set(petition.id, { ...petition, preview: this.nearby(petition.preview), quest: this.quest.id, actorId: actor.id, who: actor.role === 'hero' ? 'Claude' : actor.name });
+    this.hooks.emit({ type: 'petition', petition: this.petitions.get(petition.id)! });
     this.change(actor, { attention: true, status: 'waiting', bubble: petition.preview.kind === 'questions' ? 'Mam pytanie' : 'Proszę o zgodę' });
   }
 
@@ -118,7 +169,7 @@ export class World {
     const petition = this.petitions.get(id);
     if (!petition) return;
     this.petitions.delete(id);
-    this.emit({ type: 'settled', id });
+    this.hooks.emit({ type: 'settled', id });
     const actor = this.actors.get(petition.actorId);
     if (!actor || [...this.petitions.values()].some((p) => p.actorId === actor.id)) return;
     this.change(actor, { attention: false, status: 'thinking', bubble: null });
@@ -135,13 +186,17 @@ export class World {
       case 'assistant': return this.assistant(message);
       case 'user': return this.toolResults(message);
       case 'result': return this.result(message);
+      case 'rate_limit_event': {
+        const { status, resetsAt, utilization } = message.rate_limit_info;
+        return this.hooks.onLimit({ blocked: status === 'rejected', used: status === 'allowed' ? null : utilization ?? null, resetsAt: resetsAt ?? null });
+      }
     }
   }
 
   private system(message: Extract<SDKMessage, { type: 'system' }>): void {
     switch (message.subtype) {
       case 'init':
-        this.update({ model: message.model, sessionId: message.session_id, alive: true });
+        this.update({ model: message.model, sessionId: message.session_id, ...(isMode(message.permissionMode) ? { mode: message.permissionMode } : {}) });
         break;
       case 'task_started': {
         // W tle bywają też komendy i zadania porządkowe. Postaciami są tylko subagenci.
@@ -163,6 +218,12 @@ export class World {
       case 'compact_boundary':
         this.notice('Kontekst rozmowy został skrócony.');
         break;
+      case 'api_retry':
+        this.change(this.hero, { bubble: `Serwer Claude nie odpowiada, próba ${message.attempt}` });
+        break;
+      case 'status':
+        if (isMode(message.permissionMode)) this.update({ mode: message.permissionMode });
+        break;
     }
   }
 
@@ -172,20 +233,20 @@ export class World {
     const { event } = message;
     if (event.type === 'message_start') {
       this.live = null;
-      this.update({ busy: true });
-      if (this.companion.status === 'idle') this.change(this.companion, { status: 'thinking', bubble: null });
+      this.update({ state: 'busy' });
+      if (this.hero.status === 'idle') this.change(this.hero, { status: 'thinking', bubble: null });
     } else if (event.type === 'content_block_start' && event.content_block.type === 'text') {
       this.live = this.add({ type: 'say', text: '', final: false });
     } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta' && this.live) {
       this.live.text += event.delta.text;
-      this.emit({ type: 'delta', id: this.live.id, text: event.delta.text });
+      this.hooks.emit({ type: 'delta', quest: this.quest.id, id: this.live.id, text: event.delta.text });
     }
   }
 
   private assistant(message: Extract<SDKMessage, { type: 'assistant' }>): void {
     const run = this.runOf(message.agent_id, message.parent_tool_use_id);
     if (!run && (message.agent_id || message.parent_tool_use_id)) return;
-    const actor = run ? this.actors.get(run.actorId)! : this.companion;
+    const actor = run ? this.actors.get(run.actorId)! : this.hero;
 
     for (const block of message.message.content) {
       if (block.type === 'text' && block.text.trim()) {
@@ -194,8 +255,9 @@ export class World {
       } else if (block.type === 'tool_use') {
         const detail = describeInput(block.input);
         const label = toolLabel(block.name);
-        if (run) run.calls.add(block.id);
-        else this.calls.set(block.id, this.add({ type: 'tool', tool: label, detail, preview: previewOf(block.name, block.input), result: null, state: 'running' }));
+        const entry = run ? null : this.add({ type: 'tool', tool: label, detail, preview: this.preview(block.name, block.input), result: null, state: 'running' });
+        (run ? run.calls : this.calls).set(block.id, { tool: block.name, input: block.input, at: this.hooks.now(), entry });
+        if (block.name === 'TodoWrite') this.plan(block.input);
         this.change(actor, {
           location: locationForTool(block.name),
           ...(actor.attention ? {} : { status: 'working', bubble: detail ? clip(`${label}: ${detail}`) : label }),
@@ -211,16 +273,27 @@ export class World {
     const run = this.runOf(agentId, message.parent_tool_use_id);
     for (const block of content) {
       if (block.type !== 'tool_result') continue;
-      run?.calls.delete(block.tool_use_id);
-      const entry = this.calls.get(block.tool_use_id);
-      if (!entry) continue;
-      this.calls.delete(block.tool_use_id);
-      entry.state = block.is_error ? 'failed' : 'done';
-      // Raport subagenta ma własny zwój, a treść pliku po Read tylko zaśmieca rozmowę.
-      if (block.is_error || entry.preview?.kind === 'command') entry.result = plain(block.content);
-      this.emit({ type: 'entry', entry });
+      const calls = run ? run.calls : this.calls;
+      const call = calls.get(block.tool_use_id);
+      if (!call) continue;
+      calls.delete(block.tool_use_id);
+      const failed = block.is_error ?? false;
+      const { entry } = call;
+      if (entry) {
+        entry.state = failed ? 'failed' : 'done';
+        // Raport subagenta ma własny zwój, a treść pliku po Read tylko zaśmieca rozmowę.
+        if (failed || entry.preview?.kind === 'command') entry.result = plain(block.content);
+        this.publish(entry);
+      }
+      if (!failed) this.planned(call, 'tool_use_result' in message ? message.tool_use_result : null);
+      const feats = this.ledger.observe(call.tool, call.input, plain(block.content, Infinity), failed);
+      this.reward(feats);
+      const { command } = (call.input ?? {}) as { command?: unknown };
+      if (typeof command !== 'string' || !/\bgit\b/.test(command)) continue;
+      // „git commit -q” milczy, więc o nowy commit trzeba zapytać samo repo.
+      this.hooks.onGit(!failed && makesCommit(command) && !feats.some((f) => f.kind === 'commit') ? call.at : null);
     }
-    const actor = run ? this.actors.get(run.actorId)! : agentId || message.parent_tool_use_id ? null : this.companion;
+    const actor = run ? this.actors.get(run.actorId)! : agentId || message.parent_tool_use_id ? null : this.hero;
     const pending = run ? run.calls.size : this.calls.size;
     if (actor && pending === 0 && actor.status === 'working') this.change(actor, { status: 'thinking' });
   }
@@ -237,28 +310,31 @@ export class World {
     }
     this.interrupted = false;
     this.endTurn(this.lastSay?.text ?? null);
-    this.update({ busy: false });
+    this.update({ state: 'ready', cost: message.total_cost_usd ?? this.quest.cost, touchedAt: this.hooks.now() });
+    this.hooks.onGit(null);
   }
 
   private endTurn(text: string | null): void {
     if (this.lastSay) {
       this.lastSay.final = true;
-      this.emit({ type: 'entry', entry: this.lastSay });
+      this.publish(this.lastSay);
+      this.update({ unread: [...this.quest.unread, this.lastSay.id] });
     }
-    for (const entry of this.calls.values()) {
+    for (const { entry } of this.calls.values()) {
+      if (!entry) continue;
       entry.state = 'failed';
-      this.emit({ type: 'entry', entry });
+      this.publish(entry);
     }
     this.calls.clear();
     this.live = null;
     this.lastSay = null;
-    this.change(this.companion, { status: 'idle', location: 'player', bubble: text && headline(text) });
+    this.change(this.hero, { status: 'idle', location: 'tavern', bubble: text && headline(text) });
   }
 
   private say(text: string): void {
     if (this.live) {
       this.live.text = text;
-      this.emit({ type: 'entry', entry: this.live });
+      this.publish(this.live);
       this.lastSay = this.live;
       this.live = null;
     } else {
@@ -267,31 +343,59 @@ export class World {
   }
 
   private begin(taskId: string, toolUseId: string | null, kind: string, title: string): void {
-    const resident = this.actors.get(kind);
-    const free = resident?.role === 'resident' && !this.taskOf(resident.id);
-    const actorId = free ? resident.id : taskId;
-    this.runs.set(taskId, { taskId, toolUseId, actorId, title, lastText: '', calls: new Set() });
-    if (free) {
-      this.change(resident, { status: 'thinking', bubble: clip(title) });
-    } else {
-      this.show({
-        id: actorId, role: 'summoned', name: kind, description: title, ...this.look(kind),
-        status: 'thinking', location: 'portal', bubble: clip(title), attention: false,
-      });
-    }
+    const actorId = `${this.quest.id}/${taskId}`;
+    this.runs.set(taskId, { taskId, toolUseId, actorId, title, lastText: '', calls: new Map() });
+    this.show({
+      id: actorId, quest: this.quest.id, role: 'unit', name: kind, description: title, species: this.speciesFor(kind), color: this.quest.color,
+      status: 'thinking', location: 'portal', bubble: clip(title), attention: false,
+    });
   }
 
   private finish(run: Run, ok: boolean, text: string): void {
     this.runs.delete(run.taskId);
     const actor = this.actors.get(run.actorId);
     if (!actor) return;
-    this.add({ type: 'report', actorId: actor.id, who: actor.name, title: run.title, text, ok });
-    if (actor.role === 'summoned') {
-      this.actors.delete(actor.id);
-      this.emit({ type: 'gone', id: actor.id });
-    } else {
-      this.change(actor, { status: 'idle', location: 'tavern', bubble: headline(text), attention: false });
+    const { id } = this.add({ type: 'report', who: actor.name, title: run.title, text, ok });
+    this.update({ unread: [...this.quest.unread, id] });
+    this.actors.delete(actor.id);
+    this.hooks.emit({ type: 'gone', id: actor.id });
+  }
+
+  /** Lista celów, którą prowadzi agent. TodoWrite przysyła ją zawsze w całości. */
+  private plan(input: unknown): void {
+    const { todos } = (input ?? {}) as { todos?: { content?: string; status?: Objective['status'] }[] };
+    if (!Array.isArray(todos)) return;
+    const before = new Map([...this.objectives.values()].map((o) => [o.text, o.status]));
+    this.objectives = new Map(todos.map((todo, i) => [String(i), { text: clip(todo.content ?? '', 200), status: todo.status ?? 'pending' }]));
+    for (const { text, status } of this.objectives.values()) {
+      if (status === 'completed' && before.has(text) && before.get(text) !== 'completed') this.reward(this.ledger.objective(text));
     }
+    this.update({ objectives: [...this.objectives.values()] });
+  }
+
+  /** Nowsze Claude Code prowadzi cele osobnymi narzędziami, a numer celu podaje dopiero w odpowiedzi. */
+  private planned({ tool, input }: Call, output: unknown): void {
+    if (tool === 'TaskCreate') {
+      const task = (output as { task?: { id?: string; subject?: string } } | null)?.task;
+      if (!task?.id) return;
+      if ([...this.objectives.values()].every((o) => o.status === 'completed')) this.objectives.clear();
+      this.objectives.set(task.id, { text: clip(task.subject ?? '', 200), status: 'pending' });
+    } else if (tool === 'TaskUpdate') {
+      const { taskId, status } = input as { taskId?: string; status?: string };
+      const objective = this.objectives.get(taskId ?? '');
+      if (!objective || !status) return;
+      if (status === 'deleted') this.objectives.delete(taskId!);
+      else objective.status = status as Objective['status'];
+      if (status === 'completed') this.reward(this.ledger.objective(objective.text));
+    } else {
+      return;
+    }
+    this.update({ objectives: [...this.objectives.values()] });
+  }
+
+  private reward(feats: Feat[]): void {
+    if (this.ledger.tests !== this.quest.tests) this.update({ tests: this.ledger.tests });
+    for (const feat of feats) this.hooks.onFeat(feat);
   }
 
   private runOf(agentId: string | undefined, toolUseId: string | null): Run | undefined {
@@ -301,38 +405,53 @@ export class World {
 
   private actorOf(agentId: string | undefined): Actor {
     const run = agentId && this.runs.get(agentId);
-    return (run && this.actors.get(run.actorId)) || this.companion;
+    return (run && this.actors.get(run.actorId)) || this.hero;
   }
 
-  private get companion(): Actor {
-    return this.actors.get(COMPANION)!;
+  private get hero(): Actor {
+    return this.actors.get(this.quest.id)!;
   }
 
-  /** Najrzadziej używany stwór i barwa, żeby mieszkańcy się nie zlewali. */
-  private look(kind: string): Pick<Actor, 'species' | 'color'> {
-    const all = [...this.actors.values()];
-    const species = UNIT_FOR_TYPE[kind] ?? leastUsed(UNITS, all.map((a) => a.species));
-    return { species, color: leastUsed(BANNERS.map((_, i) => i), all.map((a) => a.color)) };
+  /** Stały wygląd dla znanych subagentów, a dla reszty stwór, którego tu jeszcze nie ma. */
+  private speciesFor(kind: string): Actor['species'] {
+    return UNIT_FOR_TYPE[kind] ?? leastUsed(UNITS, [...this.actors.values()].map((a) => a.species), kind);
+  }
+
+  private preview(tool: string, input: unknown): Preview | null {
+    const preview = previewOf(tool, input);
+    return preview && this.nearby(preview);
+  }
+
+  /** Podgląd ze ścieżką liczoną od folderu wyprawy. */
+  private nearby(preview: Preview): Preview {
+    return preview.kind === 'diff' && preview.file.startsWith(`${this.cwd}/`) ? { ...preview, file: preview.file.slice(this.cwd.length + 1) } : preview;
   }
 
   private show(actor: Actor): void {
     this.actors.set(actor.id, actor);
-    this.emit({ type: 'actor', actor });
+    this.hooks.emit({ type: 'actor', actor });
   }
 
   private change(actor: Actor, patch: Partial<Actor>): void {
     Object.assign(actor, patch);
-    this.emit({ type: 'actor', actor });
+    this.hooks.emit({ type: 'actor', actor });
   }
 
   private add<T extends NewEntry>(entry: T): T & { id: number; at: number } {
-    const full = { ...entry, id: this.nextId++, at: this.now() };
+    const full = { ...entry, id: this.nextId++, at: this.hooks.now() };
     this.entries.push(full as unknown as Entry);
-    if (this.entries.length > MAX_ENTRIES) this.entries.shift();
-    this.emit({ type: 'entry', entry: full as unknown as Entry });
+    // Nowy wpis zajmuje miejsce najstarszego, ale nie zwoju, na który ktoś jeszcze czeka.
+    if (this.entries.length > MAX_ENTRIES) this.entries.splice(this.entries.findIndex((e) => e !== this.lastSay && !this.quest.unread.includes(e.id)), 1);
+    this.publish(full as unknown as Entry);
     return full;
   }
+
+  private publish(entry: Entry): void {
+    this.hooks.emit({ type: 'entry', quest: this.quest.id, entry });
+  }
 }
+
+export const isMode = (mode: unknown): mode is Quest['mode'] => ['default', 'acceptEdits', 'plan', 'auto'].includes(mode as string);
 
 /** Co pokazać przy narzędziu. `before` dla Write uzupełnia sesja, bo tylko ona czyta dysk. */
 export function previewOf(tool: string, input: unknown): Preview | null {
@@ -353,14 +472,8 @@ export function headline(markdown: string): string {
   return clip(/^.+?[.!?](?=\s|$)/.exec(line)?.[0] ?? line);
 }
 
-function plain(content: unknown): string {
+function plain(content: unknown, limit = MAX_RESULT): string {
   const text = typeof content === 'string' ? content
     : Array.isArray(content) ? content.map((b: { type?: string; text?: string }) => (b.type === 'text' ? b.text : `[${b.type}]`)).join('\n') : '';
-  return text.length > MAX_RESULT ? `${text.slice(0, MAX_RESULT)}\n… (skrócono, całość widzi agent)` : text;
-}
-
-function leastUsed<T>(options: readonly T[], used: readonly unknown[]): T {
-  const count = (o: T) => used.filter((u) => u === o).length;
-  const fewest = Math.min(...options.map(count));
-  return options.find((o) => count(o) === fewest)!;
+  return text.length > limit ? `${text.slice(0, limit)}\n… (skrócono, całość widzi agent)` : text;
 }
