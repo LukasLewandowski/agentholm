@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_IMAGES } from '../shared/protocol.ts';
 
 const id = z.string().min(1).max(200);
 const path = z.string().trim().min(1).max(4000);
@@ -12,7 +13,7 @@ export const ACT = z.discriminatedUnion('act', [
   // Rozmowa
   z.object({
     act: z.literal('prompt'), quest, text: z.string().max(400_000), to: id.nullable(),
-    images: z.array(z.object({ type: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']), data: z.string().regex(/^[\w+/]+=*$/) })).max(8).default([]),
+    images: z.array(z.object({ type: z.enum(['image/png', 'image/jpeg', 'image/gif', 'image/webp']), data: z.string().regex(/^[\w+/]+=*$/) })).max(MAX_IMAGES).default([]),
   }).refine((m) => m.text.trim() !== '' || m.images.length > 0),
   z.object({
     act: z.literal('verdict'), id,

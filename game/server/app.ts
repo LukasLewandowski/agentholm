@@ -3,12 +3,12 @@ import { type Server, createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { json, serveStatic } from '../../server/app.ts';
 import { hardenHeaders, ownHost, refuseUpgrade, sameToken } from '../../server/guard.ts';
-import type { ServerMessage } from '../shared/protocol.ts';
+import { MAX_IMAGES, MAX_IMAGE_BYTES, type ServerMessage } from '../shared/protocol.ts';
 import { ACT, type Act } from './acts.ts';
 
 const HELLO_TIMEOUT_MS = 5000;
-/** Mieści kilka wklejonych zrzutów ekranu. */
-const MAX_MESSAGE = 40 * 1024 * 1024;
+/** Komplet najcięższych obrazków w base64 i najdłuższy tekst. */
+const MAX_MESSAGE = Math.ceil(MAX_IMAGES * MAX_IMAGE_BYTES * 4 / 3) + 4_000_000;
 
 export interface AppOptions {
   staticDir: string;

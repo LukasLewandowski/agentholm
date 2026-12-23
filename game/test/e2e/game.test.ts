@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { MAX_IMAGE_BYTES } from '../../shared/protocol.ts';
 import { openGame } from './open.ts';
 
 /** Cała praca z klawiatury: prompt, zwój, zgoda, druga wyprawa z tablicy i relikt na koniec. */
@@ -26,9 +27,23 @@ test('od promptu przez zwój i zgodę do nagrody', { timeout: 100_000 }, async (
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }));
   });
   assert.equal(await prompt.inputValue(), '@src/tabela.tsx ');
-  await prompt.fill('');
-  await page.keyboard.type('Suma w koszyku to NaN, napraw');
-  await page.keyboard.press('Enter');
+  await prompt.fill('Suma w koszyku to NaN, napraw');
+  // Zrzut ekranu cięższy niż limit i Enter tuż po wklejeniu: gra go zmniejsza i wysyła razem z tekstem.
+  const weight = await prompt.evaluate(async (field: HTMLTextAreaElement) => {
+    const canvas = new OffscreenCanvas(3024, 1964);
+    const context = canvas.getContext('2d')!;
+    const pixels = context.createImageData(canvas.width, canvas.height);
+    const words = new Uint32Array(pixels.data.buffer);
+    // Szum, bo gładki obrazek PNG ściska prawie do zera.
+    for (let i = 0, seed = 1; i < words.length; i++) words[i] = (seed = Math.imul(seed, 1664525) + 1013904223) | 0xff_f0_f0_f0;
+    context.putImageData(pixels, 0, 0);
+    const files = new DataTransfer();
+    files.items.add(new File([await canvas.convertToBlob({ type: 'image/png' })], 'zrzut.png', { type: 'image/png' }));
+    field.dispatchEvent(new ClipboardEvent('paste', { clipboardData: files, cancelable: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+    return files.files[0]!.size;
+  });
+  assert.ok(weight > MAX_IMAGE_BYTES, `obrazek próbny waży tylko ${weight}`);
   await page.getByRole('button', { name: /Nowe zwoje: 1/ }).waitFor();
   await page.keyboard.press('r');
   await page.locator('.parchment h3', { hasText: 'Pętla wychodzi o krok za daleko' }).waitFor();
@@ -86,6 +101,6 @@ test('od promptu przez zwój i zgodę do nagrody', { timeout: 100_000 }, async (
   await quests.first().waitFor();
   await page.keyboard.press('r');
   await page.getByRole('button', { name: 'Rozmowa', exact: true }).click();
-  await page.locator('.talk .prompt', { hasText: 'Suma w koszyku' }).waitFor();
+  await page.locator('.talk .prompt', { hasText: 'Ty, obrazków: 1' }).getByText('Suma w koszyku to NaN, napraw').waitFor();
   assert.deepEqual(problems, []);
 });

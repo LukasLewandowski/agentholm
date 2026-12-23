@@ -172,6 +172,23 @@ test('po komendzie git i na koniec tury gra zagląda do repo, a po cichym commic
   assert.deepEqual(looks, [null, null], 'widocznego i nieudanego nie trzeba szukać');
 });
 
+test('długa rozmowa gubi stare wpisy, ale nie zwoje, których nikt jeszcze nie czytał', () => {
+  const { world, feed, entries } = game();
+  const work = (from: number, to: number) => { for (let i = from; i < to; i++) feed(use(`n${i}`, 'Read', { file_path: `${i}.ts` }), result(`n${i}`, '')); };
+  world.prompt('Przejrzyj całe repo', null);
+  feed(started('a', 'Explore'), say('Raport sprzed wielu godzin', 'a'), ended('a'), say('Biorę się do pracy.'));
+  work(0, 600);
+  feed(success());
+  const { unread } = world.quest;
+  const left = () => entries().map((e) => e.id);
+  assert.equal(left().length, 500);
+  assert.deepEqual([unread.length, unread.filter((id) => !left().includes(id))], [2, []], 'raport i wypowiedź czekają na przeczytanie');
+
+  world.seen(unread);
+  work(600, 602);
+  assert.deepEqual(unread.filter((id) => left().includes(id)), [], 'przeczytane ustępują miejsca jak wszystkie inne');
+});
+
 test('ścieżka w podglądzie liczy się od folderu wyprawy', () => {
   const { feed, entries } = game();
   feed(use('1', 'Edit', { file_path: '/sklep/src/a.ts', old_string: 'a', new_string: 'b' }));

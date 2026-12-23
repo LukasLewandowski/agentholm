@@ -6,6 +6,12 @@ import type { DeedKind, Hero } from './rpg.ts';
 export { BANNERS, LOCATION_LABEL, SPECIES_LABEL } from '../../shared/protocol.ts';
 export type { LocationId, Species };
 
+/** Tyle wpisów rozmowy pamiętają serwer i karta, więc cały dzień pracy ich nie zapcha. */
+export const MAX_ENTRIES = 500;
+/** Ile obrazków mieści się w jednym prompcie i ile może ważyć każdy z nich. */
+export const MAX_IMAGES = 8;
+export const MAX_IMAGE_BYTES = 5_000_000;
+
 /** Kiedy Claude pyta o zgodę. Trybu bez żadnych pytań gra celowo nie podaje. */
 export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
 export const MODE_LABEL: Record<Mode, string> = {

@@ -5,6 +5,7 @@ import { type AddressInfo, connect } from 'node:net';
 import { type TestContext, test } from 'node:test';
 import { WebSocket } from 'ws';
 import { createApp } from '../server/app.ts';
+import { MAX_IMAGES, MAX_IMAGE_BYTES } from '../shared/protocol.ts';
 
 async function start(t: TestContext) {
   const received: unknown[] = [];
@@ -47,6 +48,19 @@ test('z tokenem: stan, a potem polecenia', async (t) => {
   assert.deepEqual(await ask(50, { act: 'prompt', quest: 'a', text: 'Hej', to: null }), { type: 'reply', id: 50, data: 'zrobione' });
   assert.deepEqual(received, [{ act: 'prompt', quest: 'a', text: 'Hej', to: null, images: [] }]);
   assert.deepEqual(await ask(51, { act: 'read', quest: 'a' }), { type: 'reply', id: 51, error: 'Nie ma takiej wyprawy' });
+});
+
+test('komplet największych obrazków i długi tekst dochodzą w jednej wiadomości', async (t) => {
+  const { app, dial, received } = await start(t);
+  const socket = dial();
+  await once(socket, 'open');
+  socket.send(JSON.stringify({ type: 'hello', token: app.token }));
+  await once(socket, 'message');
+  const images = Array.from({ length: MAX_IMAGES }, () => ({ type: 'image/png', data: 'A'.repeat(Math.ceil(MAX_IMAGE_BYTES / 3) * 4) }));
+  socket.send(JSON.stringify({ type: 'ask', id: 1, act: { act: 'prompt', quest: 'a', text: 'ż'.repeat(400_000), to: null, images } }));
+  const [answer] = await Promise.race([once(socket, 'message'), once(socket, 'close')]);
+  assert.equal(String(answer), '{"type":"reply","id":1,"data":"zrobione"}');
+  assert.equal((received[0] as { images: unknown[] }).images.length, MAX_IMAGES);
 });
 
 test('bez tokenu polecenia nie działają, a nic nie wycieka', async (t) => {

@@ -146,7 +146,7 @@ async function load(id: string): Promise<void> {
   const entries = await server.ask({ act: 'read', quest: id }).catch(() => null);
   loading.delete(id);
   if (!entries || !state.quests.has(id)) return;
-  talks.set(id, new Talk(entries, (scroll) => reader.open(scroll)));
+  talks.set(id, new Talk(entries, (scroll) => reader.open(scroll), (entry) => state.quests.get(id)?.unread.includes(entry) ?? false));
   refresh();
 }
 

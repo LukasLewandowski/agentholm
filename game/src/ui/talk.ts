@@ -1,4 +1,4 @@
-import type { Entry } from '../../shared/protocol.ts';
+import { type Entry, MAX_ENTRIES } from '../../shared/protocol.ts';
 import { DEEDS } from '../../shared/rpg.ts';
 import { button, el } from './dom.ts';
 import { markdown } from './markdown.ts';
@@ -7,8 +7,6 @@ import { renderPreview } from './preview.ts';
 export type Scroll = Extract<Entry, { type: 'say' | 'report' }>;
 export const isScroll = (entry: Entry | undefined): entry is Scroll => entry?.type === 'report' || (entry?.type === 'say' && entry.final);
 
-/** Serwer pamięta tyle samo, więc karta otwarta cały dzień nie puchnie. */
-const MAX_ENTRIES = 500;
 /** Tyle razy na sekundę dokładamy słowa na żywo. Oko więcej nie potrzebuje, a Markdown kosztuje. */
 const FLUSH_MS = 80;
 
@@ -22,9 +20,11 @@ export class Talk {
   private live = new Map<number, LiveProse>();
   private flushing = false;
   private onOpen: (id: number) => void;
+  private isUnread: (id: number) => boolean;
 
-  constructor(entries: Entry[], onOpen: (id: number) => void) {
+  constructor(entries: Entry[], onOpen: (id: number) => void, isUnread: (id: number) => boolean) {
     this.onOpen = onOpen;
+    this.isUnread = isUnread;
     for (const entry of entries) this.add(entry);
   }
 
@@ -76,7 +76,8 @@ export class Talk {
     this.nodes.set(entry.id, node);
     this.root.append(node);
     if (this.entries.size <= MAX_ENTRIES) return;
-    const oldest = this.entries.keys().next().value!;
+    // Ta sama zasada co na serwerze: nieprzeczytany zwój czeka.
+    const oldest = [...this.entries.keys()].find((id) => !this.isUnread(id))!;
     this.nodes.get(oldest)!.remove();
     this.nodes.delete(oldest);
     this.entries.delete(oldest);

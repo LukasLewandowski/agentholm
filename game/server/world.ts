@@ -1,10 +1,9 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { UNITS, UNIT_FOR_TYPE, leastUsed } from '../../shared/looks.ts';
 import { clip, describeInput, locationForTool, toolLabel } from '../../shared/tools.ts';
-import type { Actor, Entry, Limit, Objective, Petition, Preview, Quest, ServerMessage } from '../shared/protocol.ts';
+import { type Actor, type Entry, type Limit, MAX_ENTRIES, type Objective, type Petition, type Preview, type Quest, type ServerMessage } from '../shared/protocol.ts';
 import { type Feat, Ledger, makesCommit } from './deeds.ts';
 
-const MAX_ENTRIES = 500;
 const MAX_RESULT = 4000;
 
 interface Call {
@@ -441,7 +440,8 @@ export class World {
   private add<T extends NewEntry>(entry: T): T & { id: number; at: number } {
     const full = { ...entry, id: this.nextId++, at: this.hooks.now() };
     this.entries.push(full as unknown as Entry);
-    if (this.entries.length > MAX_ENTRIES) this.entries.shift();
+    // Nowy wpis zajmuje miejsce najstarszego, ale nie zwoju, na który ktoś jeszcze czeka.
+    if (this.entries.length > MAX_ENTRIES) this.entries.splice(this.entries.findIndex((e) => e !== this.lastSay && !this.quest.unread.includes(e.id)), 1);
     this.publish(full as unknown as Entry);
     return full;
   }

@@ -41,7 +41,7 @@ Each quest has its own model and permission mode, which you change above the con
 
 | Key | What it does |
 |---|---|
-| `Enter` | write to the chosen quest; `Tab` changes the addressee, `@` finds files and subagents, `/` lists commands, `Ctrl+V` pastes images |
+| `Enter` | write to the chosen quest; `Tab` changes the addressee, `@` finds files and subagents, `/` lists commands, `Ctrl+V` pastes up to 8 images and makes big ones smaller |
 | `1`-`9` | go to a quest |
 | `Q` | go to the next quest that waits for you |
 | `B` | quest board: a new quest |

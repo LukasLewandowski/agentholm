@@ -1,5 +1,5 @@
 import type { Ask } from '../../server/acts.ts';
-import type { Lore, Quest } from '../../shared/protocol.ts';
+import { type Lore, MAX_IMAGES, MAX_IMAGE_BYTES, type Quest } from '../../shared/protocol.ts';
 import { bannerOf } from '../state.ts';
 import { button, el, write } from './dom.ts';
 
@@ -23,8 +23,8 @@ interface Hint {
   agent?: string;
 }
 
-const MAX_IMAGES = 8;
-const MAX_IMAGE_BYTES = 5_000_000;
+/** Większych Claude nie ogląda: sam zmniejsza je do tylu pikseli na dłuższym boku. */
+const MAX_SIDE = 2576;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
 
 /** Pole promptu. Pisze do wybranej wyprawy, a dla każdej trzyma osobny szkic. */
@@ -45,6 +45,8 @@ export class Composer {
   private lore: Lore | null = null;
   private to: string | null = null;
   private images: Images = [];
+  /** Wklejone obrazki, które jeszcze się wczytują. */
+  private packing: Promise<void> | null = null;
   private drafts = new Map<string, { text: string; to: string | null; images: Images }>();
   private back = 0;
   private actions: ComposerActions;
@@ -70,12 +72,12 @@ export class Composer {
     this.input.onpaste = (e) => {
       const files = [...(e.clipboardData?.files ?? [])];
       if (files.length) e.preventDefault();
-      void this.attach(files);
+      this.attach(files);
     };
     this.box.ondragover = (e) => e.preventDefault();
     this.box.ondrop = (e) => {
       e.preventDefault();
-      void this.attach([...(e.dataTransfer?.files ?? [])]);
+      this.attach([...(e.dataTransfer?.files ?? [])]);
     };
     this.box.append(this.hints, el('div', 'line', this.chip, this.where, el('small', '', '@ plik lub pomocnik, / komenda, Tab adresat')), this.input, this.shelf);
     this.root.append(this.bar, this.box);
@@ -175,9 +177,9 @@ export class Composer {
   }
 
   private async submit(): Promise<void> {
-    const { quest, to, images } = this;
+    const { quest, to, images, packing } = this;
     const text = this.input.value.trim();
-    if (!quest || (!text && !images.length)) return;
+    if (!quest || (!text && !images.length && !packing)) return;
     this.input.value = '';
     this.images = [];
     this.back = 0;
@@ -186,7 +188,9 @@ export class Composer {
     this.address(null);
     if (!this.actions.stay()) this.close();
     try {
-      await this.actions.send(quest.id, text, to, images);
+      // Enter tuż po Ctrl+V też wysyła obrazek: dojdzie do tej samej listy.
+      await packing;
+      if (text || images.length) await this.actions.send(quest.id, text, to, images);
     } catch (error) {
       // Nie doszło, więc tekst wraca na miejsce, o ile nie piszesz już czegoś nowego.
       this.actions.trouble((error as Error).message);
@@ -258,22 +262,25 @@ export class Composer {
     this.hints.hidden = true;
   }
 
-  private async attach(files: File[]): Promise<void> {
+  /** Zanim obrazek się wczyta, możesz być już przy innej wyprawie. Trafi do tej, w której go wklejono. */
+  private attach(files: File[]): void {
+    const mine = this.load(files, this.images, this.packing).finally(() => {
+      if (this.packing === mine) this.packing = null;
+      this.drawShelf();
+    });
+    this.packing = mine;
+  }
+
+  private async load(files: File[], images: Images, earlier: Promise<void> | null): Promise<void> {
+    await earlier;
     for (const file of files) {
-      const type = IMAGE_TYPES.find((t) => t === file.type);
-      if (!type) this.actions.trouble('Wkleić można obrazki PNG, JPEG, GIF i WebP. Zwykły plik wskaż przez @.');
-      else if (file.size > MAX_IMAGE_BYTES) this.actions.trouble('Obrazek może mieć najwyżej 5 MB.');
-      else if (this.images.length >= MAX_IMAGES) this.actions.trouble(`Do promptu mieści się ${MAX_IMAGES} obrazków.`);
-      else {
-        const url = await new Promise<string>((done) => {
-          const reader = new FileReader();
-          reader.onload = () => done(String(reader.result));
-          reader.readAsDataURL(file);
-        });
-        this.images.push({ type, data: url.slice(url.indexOf(',') + 1) });
+      try {
+        if (images.length >= MAX_IMAGES) throw new Error(`Do promptu mieści się ${MAX_IMAGES} obrazków.`);
+        images.push(await pack(file));
+      } catch (error) {
+        this.actions.trouble((error as Error).message);
       }
     }
-    this.drawShelf();
   }
 
   private drawShelf(): void {
@@ -292,4 +299,29 @@ export class Composer {
       return remove;
     }));
   }
+}
+
+/** Obrazek gotowy do wysłania. Zrzut z ekranu Retina bywa cięższy niż limit, więc zamiast go odrzucać, zmniejszamy. */
+async function pack(file: File): Promise<Images[number]> {
+  if (!IMAGE_TYPES.some((type) => type === file.type)) throw new Error('Wkleić można obrazki PNG, JPEG, GIF i WebP. Zwykły plik wskaż przez @.');
+  const picture = file.size > MAX_IMAGE_BYTES ? await shrink(file) : file;
+  if (picture.size > MAX_IMAGE_BYTES) throw new Error('Ten obrazek jest za duży. Zmniejsz go albo wytnij fragment.');
+  const url = await new Promise<string>((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => fail(new Error('Nie udało się odczytać tego obrazka.'));
+    reader.readAsDataURL(picture);
+  });
+  return { type: picture.type as Images[number]['type'], data: url.slice(url.indexOf(',') + 1) };
+}
+
+async function shrink(file: File): Promise<Blob> {
+  const picture = await createImageBitmap(file).catch(() => { throw new Error('Nie udało się odczytać tego obrazka.'); });
+  const scale = Math.min(1, MAX_SIDE / Math.max(picture.width, picture.height));
+  const canvas = new OffscreenCanvas(Math.round(picture.width * scale), Math.round(picture.height * scale));
+  const context = canvas.getContext('2d')!;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  picture.close();
+  return canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
 }
