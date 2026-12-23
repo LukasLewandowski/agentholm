@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { type AddressInfo, createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright-core';
@@ -22,8 +23,10 @@ async function freePort(): Promise<number> {
 /** Prawdziwe `npm start`: ekran startowy, podgląd i gra w osobnych procesach. */
 test('z ekranu startowego do podglądu i do gry', { timeout: 60_000, skip: ready ? false : 'gra nie jest zbudowana' }, async (t) => {
   const viewerPort = await freePort();
+  const home = mkdtempSync(join(tmpdir(), 'agentholm-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
   const app: ChildProcess = spawn(process.execPath, ['start.ts', '--no-open'], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, AGENTHOLM_PORT: String(viewerPort), AGENTHOLM_START_PORT: String(await freePort()) },
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, AGENTHOLM_PORT: String(viewerPort), AGENTHOLM_START_PORT: String(await freePort()), AGENTHOLM_HOME: home },
   });
   t.after(() => app.kill('SIGKILL'));
   let output = '';
@@ -53,7 +56,7 @@ test('z ekranu startowego do podglądu i do gry', { timeout: 60_000, skip: ready
   problems.length = 0; // Chrome wypisuje w konsoli każdą odpowiedź 400, także tę zamierzoną.
 
   await page.getByRole('button', { name: 'Najpierw demo' }).click();
-  await page.locator('.party', { hasText: 'code-reviewer' }).waitFor();
+  await page.locator('.quests li', { hasText: 'Suma w koszyku to NaN' }).waitFor();
   const game = new URL(page.url()).origin;
   assert.deepEqual(problems, []);
 

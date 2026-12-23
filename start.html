@@ -11,7 +11,7 @@
     <main>
       <header>
         <h1>Agentholm</h1>
-        <p>Osada, w której pracują Twoi agenci Claude Code.</p>
+        <p>Obóz, w którym pracują Twoi agenci Claude Code.</p>
       </header>
 
       <p id="trouble" role="alert" hidden></p>
@@ -19,23 +19,23 @@
       <div id="gates">
         <button type="button" id="watch">
           <strong>Oglądaj</strong>
-          <span>Sesje z terminala jako stwory w osadzie. Widzisz, kto pracuje, a kto czeka na Ciebie. Niczego nie uruchamia.</span>
+          <span>Sesje z terminala jako stwory w obozie. Widzisz, kto pracuje, a kto czeka na Ciebie. Niczego nie uruchamia.</span>
         </button>
         <button type="button" id="play">
           <strong>Graj</strong>
-          <span>Wejdź do osady i pracuj stąd: zlecaj zadania, czytaj raporty i odpowiadaj na prośby o zgodę.</span>
+          <span>Wejdź do obozu i pracuj stąd: zlecaj zadania, czytaj raporty i odpowiadaj na prośby o zgodę.</span>
         </button>
       </div>
 
       <form id="journey" hidden>
         <h2>Dokąd ruszamy?</h2>
-        <label for="folder">Folder projektu</label>
-        <input id="folder" list="folders" placeholder="~/moj-projekt" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+        <label for="folder">Folder projektu (puste: wróć do zapisanych wypraw)</label>
+        <input id="folder" list="folders" placeholder="~/moj-projekt" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <datalist id="folders"></datalist>
         <div id="recent" class="recent"></div>
         <p class="note">Claude Code będzie tam czytał pliki, a o zmiany i komendy zapyta zgodnie z Twoimi ustawieniami.</p>
         <div class="actions">
-          <button type="submit" class="go">Wejdź do osady</button>
+          <button type="submit" class="go">Wejdź do obozu</button>
           <button type="button" id="demo">Najpierw demo</button>
           <button type="button" class="back">Wróć</button>
         </div>

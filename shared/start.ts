@@ -11,6 +11,8 @@ export interface StartInfo {
 }
 
 export interface PlayRequest {
-  /** null: demo z udawanym agentem. */
+  /** Folder pierwszej wyprawy; null wraca do zapisanych. */
   folder: string | null;
+  /** Udawani agenci zamiast Claude Code. */
+  demo: boolean;
 }

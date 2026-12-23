@@ -17,8 +17,8 @@ export interface LauncherOptions {
   missing: () => Missing;
   /** Folder, z którego ktoś wywołał Agentholm. */
   folder: string | null;
-  /** Uruchamia grę i oddaje jej link. Bez folderu: demo. */
-  play: (folder: string | null) => Promise<string>;
+  /** Uruchamia grę i oddaje jej link. */
+  play: (request: PlayRequest) => Promise<string>;
 }
 
 /** Ekran startowy. Może uruchomić grę, a gra agentów, więc każde polecenie wymaga tokenu z linku. */
@@ -55,12 +55,12 @@ export function createLauncher({ staticDir, viewer, missing, folder, play }: Lau
   }
 
   async function start(request: PlayRequest | null, res: ServerResponse): Promise<void> {
-    if (!request) return json(res, 400, { error: 'Podaj folder projektu.' });
+    if (!request) return json(res, 400, { error: 'Nie rozumiem tego polecenia.' });
     const path = request.folder === null ? null : expand(request.folder);
     if (path !== null && !isAbsolute(path)) return json(res, 400, { error: 'Podaj pełną ścieżkę, na przykład ~/moj-projekt.' });
     if (path !== null && !(await stat(path).catch(() => null))?.isDirectory()) return json(res, 400, { error: `Nie ma takiego folderu: ${path}` });
     try {
-      json(res, 200, { url: await play(path) });
+      json(res, 200, { url: await play({ folder: path, demo: request.demo }) });
     } catch (error) {
       json(res, 502, { error: error instanceof Error ? error.message : String(error) });
     }
@@ -80,7 +80,7 @@ const expand = (path: string) => (/^~(?=\/|$)/.test(path.trim()) ? join(homedir(
 const shorten = (path: string) => (path === homedir() || path.startsWith(`${homedir()}/`) ? `~${path.slice(homedir().length)}` : path);
 
 /** Podpowiedzi podczas pisania ścieżki: podfoldery, których nazwa pasuje do początku. */
-async function suggest(typed: string): Promise<string[]> {
+export async function suggest(typed: string): Promise<string[]> {
   const path = expand(typed);
   if (!isAbsolute(path)) return [];
   const [parent, start] = typed.endsWith('/') ? [path, ''] : [dirname(path), basename(path).toLowerCase()];
@@ -99,8 +99,9 @@ async function readRequest(req: IncomingMessage): Promise<PlayRequest | null> {
     if (body.length > MAX_BODY) return null;
   }
   try {
-    const { folder } = JSON.parse(body) as Partial<PlayRequest>;
-    return folder === null || (typeof folder === 'string' && folder.trim()) ? { folder } : null;
+    const { folder, demo } = JSON.parse(body) as Partial<PlayRequest>;
+    if (folder !== null && typeof folder !== 'string') return null;
+    return { folder: folder?.trim() || null, demo: demo === true };
   } catch {
     return null;
   }
