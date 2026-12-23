@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Agentholm</title>
-<meta name="description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Możesz też zagrać i pracować prosto z osady.">
+<meta name="description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznym obozie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Możesz też zagrać i pracować prosto z obozu.">
 <link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Agentholm">
-<meta property="og:description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznej osadzie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Możesz też zagrać i pracować prosto z osady.">
+<meta property="og:description" content="Sesje i subagenci Claude Code na żywo, jako stwory w mrocznym obozie 3D. Widać, kto pracuje, a kto Cię potrzebuje. Możesz też zagrać i pracować prosto z obozu.">
 <meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
 <meta property="og:locale" content="pl_PL">
@@ -60,10 +60,13 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .marks button:hover,.marks button[aria-current=true]{background:var(--blood);border-color:var(--gilt)}
 .marks time{margin-right:7px;color:var(--gilt);font-variant-numeric:tabular-nums}
 
-/* Gra: kierunek projektu */
+/* Gra */
 .play .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:clamp(24px,4vw,56px);align-items:center}
 .play p{margin-top:14px}
 .play img{border:2px solid #83693a;outline:1px solid #000}
+.play .places{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+.play .places img{aspect-ratio:8/5}
+.play .code{margin-top:0}
 
 /* Miejsca */
 .places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 22px;margin-top:34px}
@@ -116,7 +119,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 
 @media(max-width:1000px){.places{grid-template-columns:repeat(2,minmax(0,1fr))} .alert .in,.play .in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.steps,.notes{grid-template-columns:minmax(0,1fr)}.hero img{height:56vh}.hero .in{margin-top:-110px}}
-@media(max-width:560px){.places{grid-template-columns:minmax(0,1fr)}.heroes,.units{grid-template-columns:repeat(2,minmax(0,1fr))}.heroes figure:nth-child(n){grid-column:auto}.heroes figure:first-child{grid-column:span 2}}
+@media(max-width:560px){.places,.play .places{grid-template-columns:minmax(0,1fr)}.heroes,.units{grid-template-columns:repeat(2,minmax(0,1fr))}.heroes figure:nth-child(n){grid-column:auto}.heroes figure:first-child{grid-column:span 2}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -126,7 +129,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <img src="media/hero.jpg" width="2000" height="1000" alt="Siedmiu bohaterów przy ognisku: w środku demon ze skrzydłami i archanioł z płonącym mieczem, po bokach licz, kowal, rycerz, mag i minotaur">
   <div class="in">
     <h1>Agentholm</h1>
-    <p>Twoje sesje i subagenci Claude Code jako stwory w mrocznej osadzie 3D. Na żywo widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę. Możesz ich oglądać albo wejść i stamtąd pracować.</p>
+    <p>Twoje sesje i subagenci Claude Code jako stwory w mrocznym obozie 3D. Na żywo widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę. Możesz ich oglądać albo wejść i stamtąd pracować.</p>
     <div class="go"><a href="#film">Obejrzyj demo</a><a href="#gra">Oglądaj albo graj</a><a href="#uruchom">Jak uruchomić</a><a href="https://github.com/LukasLewandowski/agentholm">Kod na GitHubie</a><a href="index.html" lang="en" hreflang="en">English</a></div>
   </div>
 </header>
@@ -136,16 +139,17 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <div class="in">
     <video id="demo" controls playsinline muted preload="metadata" poster="media/poster.jpg" width="1280" height="720"><source src="media/demo.mp4" type="video/mp4"></video>
     <div class="marks" id="marks" role="group" aria-label="Sceny w filmie">
-      <button data-t="4.2"><time>0:04</time>Bohaterowie wychodzą z portalu</button>
-      <button data-t="14"><time>0:14</time>Mag przeszukuje kod</button>
-      <button data-t="18.5"><time>0:18</time>Kowal edytuje plik</button>
-      <button data-t="21.7"><time>0:21</time>Przybywa subagent Explore</button>
-      <button data-t="24.6"><time>0:24</time>Rycerz prosi o zgodę</button>
-      <button data-t="34.8"><time>0:34</time>Kowal wzywa wiwernę</button>
-      <button data-t="46.2"><time>0:46</time>Rycerz czyta w wieży</button>
-      <button data-t="55"><time>0:55</time>Odpoczynek przy ognisku</button>
+      <button data-t="3.2"><time>0:03</time>Bohaterowie wychodzą z portalu</button>
+      <button data-t="6.9"><time>0:06</time>Mag przeszukuje kod</button>
+      <button data-t="10.4"><time>0:10</time>Kowal edytuje plik</button>
+      <button data-t="17.4"><time>0:17</time>Rycerz prosi o zgodę</button>
+      <button data-t="30.3"><time>0:30</time>Gra: nowe zadanie</button>
+      <button data-t="37.6"><time>0:37</time>Raport i prośba o zgodę</button>
+      <button data-t="44.1"><time>0:44</time>Testy przechodzą, nowy poziom</button>
+      <button data-t="49.8"><time>0:49</time>Walka na arenie</button>
+      <button data-t="58.9"><time>0:58</time>Wyprawa w nowym worktree</button>
     </div>
-    <p class="lead">Nagranie prawdziwej aplikacji po kliknięciu „Symuluj ruch”. Kamera była sterowana skryptem, w aplikacji obracasz ją myszą. Film nie ma dźwięku.</p>
+    <p class="lead">Prawdziwa aplikacja z wbudowanymi sesjami demo: najpierw Oglądaj, potem Graj. Kamerą i klawiszami steruje skrypt, a gracz ma w kolejnych ujęciach różne poziomy. Film nie ma dźwięku.</p>
   </div>
 </section>
 
@@ -153,19 +157,29 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <div class="in">
     <div>
       <h2>Oglądaj albo graj</h2>
-      <p>Jedna osada, dwa tryby. <b>Oglądaj</b> pokazuje sesje z Twoich terminali i nigdy nie uruchamia agentów. <b>Graj</b> służy do pracy w samej osadzie.</p>
-      <p>W grze jesteś rycerzem, a Claude to mag u Twojego boku. Subagenci z Twojego repo mieszkają przy ognisku, biorą zadania i przynoszą raporty jako zwoje. Gdy agent potrzebuje zgody, przybiega do Ciebie z diffem.</p>
-      <p>Tryb gry to proof of concept z własnymi zależnościami, ponad 400 MB. Jego demo niczego nie uruchamia i nie zużywa tokenów.</p>
-      <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
+      <p>Jeden obóz, dwa tryby. <b>Oglądaj</b> pokazuje sesje z Twoich terminali i nigdy nie uruchamia agentów. <b>Graj</b> służy do pracy w samym obozie.</p>
+      <p>W grze jesteś rycerzem. Każde zadanie to wyprawa z własnym bohaterem, który wykonuje prawdziwą pracę w Twoim repozytorium i wraca ze zwojem. Gdy agent potrzebuje zgody, przybiega do Ciebie z diffem.</p>
+      <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">Jak grać (po angielsku)</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.pl.md">Dokąd zmierza projekt i dlaczego jeszcze nie Tauri ani Bevy</a></p>
+    </div>
+    <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="Gra: raport z code review otwarty jako zwój, a obok prośba Claude'a o zgodę na edycję pliku">
+    <div class="places">
+      <article><img loading="lazy" src="media/board.jpg" width="1440" height="900" alt="Tablica wypraw: wybrany projekt, zadanie i nowy worktree dla niego"><h3>Kilka zadań naraz</h3><p>Każda wyprawa to osobna sesja Claude Code we własnym repozytorium albo git worktree. Gra może sama założyć worktree i usunąć go na koniec.</p></article>
+      <article><img loading="lazy" src="media/fight.jpg" width="1440" height="900" alt="Rycerz razi szkielet piorunem, a obok atakują gargulec i cerber"><h3>Arena na czas czekania</h3><p>Walcz z falami stworów, gdy agenci pracują. Walka sama staje, gdy któryś potrzebuje odpowiedzi.</p></article>
+      <article><img loading="lazy" src="media/sheet.jpg" width="1440" height="900" alt="Karta postaci z poziomem, talentami i reliktami"><h3>Nagrody za skończoną pracę</h3><p>Przechodzące testy, commity, pull requesty i ukończone wyprawy dają doświadczenie, talenty i relikty, a obóz rośnie. Prompty i tokeny nie dają nic.</p></article>
+      <article><img loading="lazy" src="media/settings.jpg" width="1440" height="900" alt="Menu ustawień z czterema poziomami jakości i osobnymi opcjami grafiki"><h3>Grafika na miarę komputera</h3><p>Cztery poziomy jakości, osobne opcje rozdzielczości, cieni, mgły i trawy oraz limit klatek. Jakość automatyczna sama schodzi o poziom, gdy komputer nie nadąża.</p></article>
+    </div>
+    <div>
+      <h3>Instalacja gry</h3>
+      <p>Gra używa Claude Code, które już masz, albo wbudowanego. Wbudowane zajmuje ok. 325 z 400 MB. Żeby je pominąć, dodaj <code>--omit=optional</code> do drugiej instalacji.</p>
+      <p>Demo niczego nie uruchamia i nie zużywa tokenów.</p>
+    </div>
+    <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
 npm install
 npm install --prefix game
 npm run build
 npm run build --prefix game
 npm start</pre></div>
-      <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">Jak grać (po angielsku)</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.pl.md">Dokąd zmierza projekt i dlaczego jeszcze nie Tauri ani Bevy</a></p>
-    </div>
-    <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="Gra: raport z code review otwarty jako zwój, a obok prośba Claude'a o zgodę na edycję pliku">
   </div>
 </section>
 
@@ -174,12 +188,12 @@ npm start</pre></div>
     <h2>Narzędzie wybiera miejsce</h2>
     <p class="lead">Hook Claude Code zgłasza nazwę narzędzia, a postać idzie tam, gdzie taką pracę się wykonuje.</p>
     <div class="places">
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wieza.jpg"><img loading="lazy" src="media/wieza.gif" style="background:url(media/wieza.jpg) center/cover" width="460" height="346" alt="Mag rzuca zaklęcie na kryształ przed wieżą"></picture><h3>Wieża Maga</h3><p>Czytanie i szukanie: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>. Tu trafiają też narzędzia MCP.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/kuznia.jpg"><img loading="lazy" src="media/kuznia.gif" style="background:url(media/kuznia.jpg) center/cover" width="460" height="346" alt="Kowal uderza młotem w kowadło obok pieca"></picture><h3>Kuźnia</h3><p>Zmiany w plikach: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>. Każde uderzenie młota krzesze iskry.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.gif" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="Rycerz na arenie z wykrzyknikiem nad głową"></picture><h3>Arena</h3><p>Polecenia <code>Bash</code>. Rycerz tłucze manekiny, dopóki nie poprosi Cię o zgodę.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.gif" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="Oko Otchłani wylatuje z zielonego portalu"></picture><h3>Portal przywołań</h3><p>Narzędzie <code>Agent</code>. Bohater wzywa subagenta, który po pracy tędy wraca.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.gif" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="Wiwerna pracuje przy kowadle"></picture><h3>Subagent przy pracy</h3><p>Przywołany stwór sam chodzi po budynkach i nosi barwę sesji, która go wezwała.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.gif" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="Rycerz i mag przy ognisku, nad magiem wykrzyknik"></picture><h3>Ognisko przed tawerną</h3><p>Koniec pracy, powiadomienie albo 30 sekund ciszy, chyba że działa narzędzie. Tu agenci odpoczywają.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wieza.jpg"><img loading="lazy" src="media/wieza.webp" style="background:url(media/wieza.jpg) center/cover" width="460" height="346" alt="Mag rzuca zaklęcie na kryształ przed wieżą"></picture><h3>Wieża Maga</h3><p>Czytanie i szukanie: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>. Tu trafiają też narzędzia MCP.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/kuznia.jpg"><img loading="lazy" src="media/kuznia.webp" style="background:url(media/kuznia.jpg) center/cover" width="460" height="346" alt="Kowal uderza młotem w kowadło obok pieca"></picture><h3>Kuźnia</h3><p>Zmiany w plikach: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>. Każde uderzenie młota krzesze iskry.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.webp" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="Rycerz na arenie z wykrzyknikiem nad głową"></picture><h3>Arena</h3><p>Polecenia <code>Bash</code>. Rycerz tłucze manekiny, dopóki nie poprosi Cię o zgodę.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.webp" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="Oko Otchłani wylatuje z zielonego portalu"></picture><h3>Portal przywołań</h3><p>Narzędzie <code>Agent</code>. Bohater wzywa subagenta, który po pracy tędy wraca.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.webp" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="Wiwerna pracuje przy kowadle"></picture><h3>Subagent przy pracy</h3><p>Przywołany stwór sam chodzi po budynkach i nosi barwę sesji, która go wezwała.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.webp" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="Rycerz i mag przy ognisku, nad magiem wykrzyknik"></picture><h3>Ognisko przed tawerną</h3><p>Koniec pracy, powiadomienie albo 30 sekund ciszy, chyba że działa narzędzie. Tu agenci odpoczywają.</p></article>
     </div>
   </div>
 </section>
@@ -191,7 +205,7 @@ npm start</pre></div>
       <p>Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które czeka na Twoją odpowiedź. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj <code>git push --force</code>.</p>
       <p>Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę zdarzeń.</p>
     </div>
-    <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="Widok całej osady z panelem: Rycerz czeka na zgodę, nad jego głową płonie wykrzyknik">
+    <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="Widok całego obozu z panelem: Rycerz czeka na zgodę, nad jego głową płonie wykrzyknik">
   </div>
 </section>
 
@@ -200,8 +214,8 @@ npm start</pre></div>
     <h2>Bestiariusz</h2>
     <p class="lead">Kolor to sesja, gatunek to rola. Peleryna, krąg na ziemi i ramka portretu mają tę samą barwę u bohatera i jego subagentów. Bohater jest losowany dla każdej nowej sesji.</p>
     <div class="beasts clips">
-      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/archaniol.jpg"><img loading="lazy" src="media/archaniol.gif" style="background:url(media/archaniol.jpg) center/cover" width="560" height="420" alt="Archanioł tnie manekina płonącym mieczem"></picture><figcaption><b>Archanioł na arenie</b></figcaption></figure>
-      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/demon-kuznia.jpg"><img loading="lazy" src="media/demon.gif" style="background:url(media/demon-kuznia.jpg) center/cover" width="560" height="420" alt="Demon uderza tasakiem przy kowadle"></picture><figcaption><b>Demon w kuźni</b></figcaption></figure>
+      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/archaniol.jpg"><img loading="lazy" src="media/archaniol.webp" style="background:url(media/archaniol.jpg) center/cover" width="560" height="420" alt="Archanioł tnie manekina płonącym mieczem"></picture><figcaption><b>Archanioł na arenie</b></figcaption></figure>
+      <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/demon-kuznia.jpg"><img loading="lazy" src="media/demon.webp" style="background:url(media/demon-kuznia.jpg) center/cover" width="560" height="420" alt="Demon uderza tasakiem przy kowadle"></picture><figcaption><b>Demon w kuźni</b></figcaption></figure>
     </div>
     <h3 class="kind">Bohaterowie, czyli główne sesje</h3>
     <div class="beasts heroes" id="heroes">
@@ -273,7 +287,7 @@ claude --settings ./claude-settings.local.json</pre></div>
 
     <h2 class="second">Dobrze wiedzieć</h2>
     <ul class="notes">
-      <li><b>Bardzo długie polecenia wyglądają jak odpoczynek.</b> Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w osadzie są jeszcze jego subagenci.</li>
+      <li><b>Bardzo długie polecenia wyglądają jak odpoczynek.</b> Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w obozie są jeszcze jego subagenci.</li>
       <li><b>Wykrzyknik znika z opóźnieniem.</b> Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.</li>
       <li><b>Dane zostają u Ciebie.</b> Serwer podglądu słucha tylko na <code>127.0.0.1</code> i pamięta nazwę narzędzia z krótkim opisem (albo polecenie, które prosi o zgodę), bez treści plików i promptów.</li>
       <li><b>Hook nie blokuje pracy.</b> Czeka najwyżej sekundę i zawsze kończy się powodzeniem, także przy wyłączonym serwerze.</li>

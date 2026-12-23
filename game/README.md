@@ -1,16 +1,19 @@
 # Agentholm: the Play mode
 
-A proof of concept of the second gate on the [start screen](../README.md#watch-or-play). Instead of opening Claude Code in a terminal, you open a settlement: you are the knight, Claude is the mage at your side, and the subagents defined in your repository live by the campfire. They do real work in your project.
+The second gate on the [start screen](../README.md#watch-or-play). Instead of opening Claude Code in a terminal, you walk into an encampment as a knight. Every task you give becomes a quest with its own hero, and the heroes do real work in your repositories.
 
 The interface is in Polish.
+
+![A report open as a scroll while Claude asks to edit a file](../docs/media/game.jpg)
 
 ## Run it
 
 You need Node.js 22.18 or newer and a working Claude Code login or `ANTHROPIC_API_KEY`.
 
 ```bash
-npm install                    # in the repository root: the scene, three.js, Vite
-npm install --prefix game      # Claude Agent SDK, about 400 MB with its bundled Claude Code
+npm install                                   # in the repository root: the scene, three.js, Vite
+npm install --prefix game                     # about 400 MB with the bundled Claude Code
+npm install --prefix game --omit=optional     # or about 80 MB, using the Claude Code you already have
 npm run build && npm run build --prefix game
 
 npm start                      # choose Graj (play), then a project or the demo
@@ -18,38 +21,104 @@ npm start -- play ~/my-project # or skip the start screen
 npm run demo --prefix game     # only the demo: runs nothing, uses no tokens
 ```
 
-Each project you choose on the start screen gets its own game, so two can run in two tabs. `npm start -- play` also takes options: `--resume <session id>` (also for sessions started in the terminal), `--model`, `--port` (4060 by default), `--no-open`.
+`npm start -- play` also takes `--resume <session id>` (also for a session started in the terminal), `--port` (4060 by default) and `--no-open`.
 
-## Play
+One game runs at a time. When you start a second one with another folder, it opens a quest there in the game that is already running. Quests, conversations and your hero come back after a restart. They are saved in `~/.agentholm`, or in `AGENTHOLM_HOME`. Claude Code deletes conversations that were not used for 30 days, unless you change that in its settings. Such a quest starts a new conversation in the same folder and tells you so.
+
+## Quests
+
+A quest is one Claude Code session in one folder. You can run many at once, in different repositories or in different worktrees of the same one.
+
+1. Press `B` at any time and choose a project. The list comes from your earlier Claude Code sessions, and you can type any path.
+2. Choose where to work: the main folder, an existing worktree, or a **new worktree** from a branch you pick. You can also continue an earlier conversation.
+3. Write the task. The hero walks to the place that fits its tool: the tower for reading, the forge for editing, the arena for commands, the portal for subagents.
+4. The hero comes to you with a scroll when it is done, or runs to you when it needs a decision.
+5. Finish the quest at the portal or from the conversation. The game shows what is not committed and can remove the worktree. The branch and its commits stay.
+
+Each quest has its own model and permission mode, which you change above the conversation.
+
+## Keys
 
 | Key | What it does |
 |---|---|
-| `WASD` or arrows, mouse | walk, turn the camera |
-| `Enter` | prompt Claude; `Tab` changes the addressee |
-| `E` | talk to the nearest character, or take the scroll it carries |
-| `1`-`9` | give a task to a resident without walking there |
-| `R` | newest unread scroll, or the conversation |
+| `Enter` | write to the chosen quest; `Tab` changes the addressee, `@` finds files and subagents, `/` lists commands, `Ctrl+V` pastes images |
+| `1`-`9` | go to a quest |
+| `Q` | go to the next quest that waits for you |
+| `B` | quest board: a new quest |
+| `R` | the newest scroll, or the conversation |
+| `G` | changes in files |
 | `T` / `N` | allow / deny the request on screen |
 | `P` | interrupt Claude |
-| `Esc` | close |
+| `WASD` or arrows, `Shift` | walk, dodge |
+| `E` or a click | talk to someone or use what is next to you |
+| Mouse | drag to turn the camera, wheel to zoom |
+| `X`, `Space`, `F` | arena: start, sword, whirl |
+| `C`, `M`, `Esc` | character sheet, mute, close or open the menu |
 
-- **Residents** are the agents in `.claude/agents` of the project and of your Claude config folder. Without any, the built-in Explore, Plan and general-purpose move in. Every other subagent comes through the portal and leaves when it is done.
-- **A task for a resident goes through Claude**, who calls the subagent. It therefore lands in the main conversation too.
-- **Permissions work as in Claude Code.** Your settings, `CLAUDE.md`, skills and hooks are loaded. "Always allow" shows exactly which rule it will add and where.
+Walking is never required. Every place in the encampment has a key.
+
+## Levels, relics and the arena
+
+Experience comes only from finished work that the game can see in Claude Code's own output:
+
+| Work | Experience |
+|---|---|
+| Pull request opened | 120 |
+| Quest finished | 60, plus a relic |
+| Failing tests pass again | 45 |
+| Commit | 40 |
+| Tests pass after changes | 25 |
+| Goal from the to-do list done | 10 |
+
+- **Levels** give talent points. Talents only help in the arena and never change how the agents work.
+- **Relics** change how your knight looks. The more finished work in a quest, the rarer the relic.
+- **The encampment grows.** Commits improve the forge, green tests the arena, pull requests the portal, goals the tower and finished quests the tavern.
+- **Failing tests bring a storm** and a few imps. Both leave when the tests pass.
+- **The arena** gives no experience. It is there for the minutes when agents work, and it pauses when one of them needs you.
+
+## Which Claude Code
+
+`Esc`, then "Claude Code" in the menu:
+
+- **Installed on this computer** (default): the same program as in your terminal. It updates itself, independently of the game.
+- **Bundled**: the version that came with the Agent SDK. It changes only when you update the game.
+
+Both use the same login, settings and conversations. If the chosen one does not start, the game tries the other and tells you why.
+
+## Graphics
+
+`Esc`, then "Grafika". Automatic quality starts from what your graphics card reports and goes down a level when the computer cannot keep up. You can also pick low, medium, high or ultra, or set these separately: scene resolution, edge smoothing, sun and fire shadows, fog, grass, textures, contact shadows, lens effects, a frame limit and the time of day. "Wstrząsy i błyski" turns off camera shake and lightning flashes.
+
+On a MacBook Pro with M4 Pro, in a 1512 × 900 window, low, medium and high keep 60 frames per second even in a fight, and ultra gives about 48. Drawing one frame takes about 5, 9, 12 and 22 ms. When nothing happens, the scene is drawn less often.
 
 ## Security
 
 Whoever can write to this server can run commands on your computer. So it listens on `127.0.0.1` only, checks `Host` and `Origin`, and requires a random token that is new on every start. The token is in the link after `#`: do not share it. The start screen is protected the same way, because it can start the game. Agent output is sanitised before it is shown, and images from the network are blocked.
 
-## Not there yet
-
-One project and one main conversation at a time. No image pasting, no `@file` completion, no list of slash commands (typing one, such as `/compact`, works). See [where the project is going](../docs/direction.md).
+Your permission settings, `CLAUDE.md`, skills and hooks work as in the terminal. "Always allow" shows exactly which rule it will add and where. The mode without any questions is left out on purpose.
 
 ## How it fits together
 
-`server/session.ts` talks to the Claude Agent SDK, `server/world.ts` turns its messages into characters, scrolls and requests, and `server/app.ts` serves the page and the WebSocket. The browser part in `src/` reuses the scene from `../src/world`.
+```
+server.ts            starts the game, or hands the folder to one that is running
+server/guild.ts      all quests: opening, resuming, finishing, experience
+server/session.ts    one conversation through the Claude Agent SDK
+server/world.ts      its messages → characters, scrolls, requests
+server/deeds.ts      what counts as finished work
+server/lands.ts      repositories, worktrees, changes in files
+server/engine.ts     installed or bundled Claude Code
+server/app.ts        the page and the WebSocket
+shared/rpg.ts        experience, talents, relics, growth of the encampment
+src/battle.ts        arena rules, without graphics
+src/trial.ts         the arena on screen
+src/ui/              conversation, board, requests, character sheet, settings
+```
+
+The scene comes from [`../src/world`](../src/world) and is shared with the Watch mode.
 
 ```bash
-npm test --prefix game          # logic, session, server access, diff
+npm test --prefix game          # logic, sessions, git, access to the server
 npm run test:e2e --prefix game  # the built game in a real browser (needs Google Chrome)
 ```
+
+[Where the project is going](../docs/direction.md)

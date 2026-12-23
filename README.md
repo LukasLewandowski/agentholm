@@ -2,9 +2,9 @@
 
 [Polska wersja](README.pl.md)
 
-Your Claude Code sessions and subagents, live, as creatures in a dark-fantasy 3D settlement. See at a glance who is reading, who is writing code, who is running commands, and who is waiting for your approval.
+Your Claude Code sessions and subagents, live, as creatures in a dark-fantasy 3D encampment. See at a glance who is reading, who is writing code, who is running commands, and who is waiting for your approval.
 
-**One settlement, two modes.** Watch the sessions you run in your terminals, or [play](#watch-or-play): walk in as a knight and work with Claude Code from there.
+**One encampment, two modes.** Watch the sessions you run in your terminals, or [play](#watch-or-play): walk in as a knight and work with Claude Code from there, on several tasks at once.
 
 [![Seven heroes around a campfire, a demon and an archangel in the middle](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/)
 
@@ -12,22 +12,44 @@ Your Claude Code sessions and subagents, live, as creatures in a dark-fantasy 3D
 
 The look is inspired by Heroes of Might and Magic III and Disciples II. Every model is drawn procedurally in Three.js, so there are no assets to download. Everything runs on your machine.
 
-![Demo: heroes leave the portal, work, summon subagents and ask for approval](docs/media/demo.gif)
+![Giving a task, allowing an edit, levelling up and fighting in the arena](docs/media/demo.webp)
 
-Clips from the built-in demo. [Watch the whole 72-second video](https://lukaslewandowski.github.io/agentholm/#film).
+Clips from the built-in demos. [Watch the whole video](https://lukaslewandowski.github.io/agentholm/#film).
 
 ## Watch or play
 
-`npm start` opens the settlement with two gates.
+`npm start` opens the encampment with two gates.
 
-![The start screen: the settlement at night with two gates, Watch and Play](docs/media/start.jpg)
+![The start screen: the encampment at night with two gates, Watch and Play](docs/media/start.jpg)
 
 - **Watch** (*Oglądaj*) shows the sessions you run in your terminals. It never starts or controls an agent.
-- **Play** (*Graj*) is for working from the settlement instead of a terminal. You walk around, give tasks to Claude and your subagents, read their reports as scrolls and answer permission requests.
+- **Play** (*Graj*) is for working from the encampment instead of a terminal. You walk around, give tasks to Claude and your subagents, read their reports as scrolls and answer permission requests.
 
 ![A subagent's report open as a scroll while Claude asks to edit a file](docs/media/game.jpg)
 
-Play is a proof of concept. It has its own dependencies (over 400 MB), so watching stays light and you install it only if you want it:
+### What Play gives you
+
+- **Several tasks at once.** Every quest is a separate Claude Code session in its own repository or git worktree. The game can create the worktree from a branch you choose and remove it when you finish. `1`-`9` switch between quests, and `Q` takes you to the next one that waits for you.
+- **Reading and deciding in one place.** Reports open as scrolls, changes as coloured diffs, and permission requests show exactly what will happen. Prompts take `@files`, `/commands` and pasted images.
+- **An RPG that rewards finished work.** Passing tests, commits, pull requests and finished quests give you experience, levels, talents and relics, and the encampment grows with them. Prompts and tokens give nothing. When tests fail, a storm gathers until they pass again.
+- **An arena for the wait.** Fight waves of creatures while your agents work. The fight pauses when one of them needs an answer.
+- **Your Claude Code or the bundled one.** By default the game runs the Claude Code installed on your computer, so its updates arrive on their own. You can switch in the settings.
+- **Graphics that fit your computer.** Quality adjusts itself, or you pick one of four levels and set resolution, shadows, fog, grass and a frame limit separately.
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/media/fight.jpg" alt="The knight strikes a skeleton with lightning while a gargoyle and a cerberus close in"><br><b>The arena</b></td>
+    <td width="50%" align="center"><img src="docs/media/board.jpg" alt="The quest board: a project, a task and a new worktree"><br><b>A new quest in its own worktree</b></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/media/sheet.jpg" alt="The character sheet with talents and relics"><br><b>Talents and relics</b></td>
+    <td width="50%" align="center"><img src="docs/media/settings.jpg" alt="The settings menu with quality levels and separate options"><br><b>Graphics settings</b></td>
+  </tr>
+</table>
+
+### Install Play
+
+It has its own dependencies, so watching stays light and you install them only if you want to play:
 
 ```bash
 npm install --prefix game && npm run build --prefix game
@@ -35,7 +57,9 @@ npm start                       # choose Play, then your project or the demo
 npm start -- play ~/my-project  # or walk straight in
 ```
 
-The demo has a scripted agent: it runs nothing and uses no tokens. Read [how to play](game/README.md) and [where the project is going](docs/direction.md), including why it stays in the browser for now and does not move to Tauri or Bevy yet.
+That is about 400 MB, most of it the bundled Claude Code. If you already have Claude Code installed, `npm install --prefix game --omit=optional` leaves it out and needs about 80 MB.
+
+The demo has scripted agents: it runs nothing and uses no tokens. Read [how to play](game/README.md) and [where the project is going](docs/direction.md), including why it stays in the browser for now and does not move to Tauri or Bevy yet.
 
 ## The tool picks the place
 
@@ -43,14 +67,14 @@ A Claude Code hook reports the tool name, and the creature walks to where that k
 
 <table>
   <tr>
-    <td width="33%" valign="top"><img src="docs/media/wieza.gif" alt="Mage Tower"><br><b>Mage Tower</b><br>Reading and searching: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>, and unknown tools such as MCP</td>
-    <td width="33%" valign="top"><img src="docs/media/kuznia.gif" alt="Forge"><br><b>Forge</b><br>Changing files: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>, <code>NotebookEdit</code></td>
-    <td width="33%" valign="top"><img src="docs/media/arena.gif" alt="Arena"><br><b>Arena</b><br>Commands: <code>Bash</code></td>
+    <td width="33%" valign="top"><img src="docs/media/wieza.webp" alt="Mage Tower"><br><b>Mage Tower</b><br>Reading and searching: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>, and unknown tools such as MCP</td>
+    <td width="33%" valign="top"><img src="docs/media/kuznia.webp" alt="Forge"><br><b>Forge</b><br>Changing files: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>, <code>NotebookEdit</code></td>
+    <td width="33%" valign="top"><img src="docs/media/arena.webp" alt="Arena"><br><b>Arena</b><br>Commands: <code>Bash</code></td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><img src="docs/media/portal.gif" alt="Summoning portal"><br><b>Summoning portal</b><br><code>Agent</code>: a hero summons a subagent, which leaves the same way</td>
-    <td width="33%" valign="top"><img src="docs/media/wiwerna.gif" alt="Subagents at work"><br><b>Subagents at work</b><br>A summoned creature walks between buildings on its own, in the colour of its session</td>
-    <td width="33%" valign="top"><img src="docs/media/ognisko.gif" alt="Tavern campfire"><br><b>Tavern campfire</b><br><code>Stop</code>, <code>Notification</code>, or 30 seconds without events, unless a tool is running</td>
+    <td width="33%" valign="top"><img src="docs/media/portal.webp" alt="Summoning portal"><br><b>Summoning portal</b><br><code>Agent</code>: a hero summons a subagent, which leaves the same way</td>
+    <td width="33%" valign="top"><img src="docs/media/wiwerna.webp" alt="Subagents at work"><br><b>Subagents at work</b><br>A summoned creature walks between buildings on its own, in the colour of its session</td>
+    <td width="33%" valign="top"><img src="docs/media/ognisko.webp" alt="Tavern campfire"><br><b>Tavern campfire</b><br><code>Stop</code>, <code>Notification</code>, or 30 seconds without events, unless a tool is running</td>
   </tr>
 </table>
 
@@ -58,7 +82,7 @@ A Claude Code hook reports the tool name, and the creature walks to where that k
 
 It appears on a permission request, a question, or a notification that waits for your answer. The reminder Claude Code sends a minute after every finished turn does not count. The same agent is highlighted in the panel together with the request, here `git push --force`. The panel also shows every agent's state, its last tool and a short event log.
 
-![The whole settlement with the panel: the Knight is waiting for approval](docs/media/panel.jpg)
+![The whole encampment with the panel: the Knight is waiting for approval](docs/media/panel.jpg)
 
 ## Bestiary
 
@@ -66,8 +90,8 @@ It appears on a permission request, a question, or a notification that waits for
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/media/archaniol.gif" alt="Archangel in the arena"><br><b>Archangel in the arena</b></td>
-    <td width="50%" align="center"><img src="docs/media/demon.gif" alt="Demon in the forge"><br><b>Demon in the forge</b></td>
+    <td width="50%" align="center"><img src="docs/media/archaniol.webp" alt="Archangel in the arena"><br><b>Archangel in the arena</b></td>
+    <td width="50%" align="center"><img src="docs/media/demon.webp" alt="Demon in the forge"><br><b>Demon in the forge</b></td>
   </tr>
 </table>
 
@@ -193,12 +217,14 @@ server/launcher.ts      start screen server
 shared/                 shared types and the tool map
 src/world/places/       buildings
 src/world/creatures/    creatures and their animations
+src/world/nature/       forest, grass, lake, tents
+src/world/render/       light, fog, surfaces and quality levels
 src/world/models.ts     swapping in .glb models
 src/world/figure.ts     movement: walking, working, leaving
 src/hud.ts              panel with the roster and the log
 src/start/              start screen
 hooks/send-event.sh     Claude Code hook
-game/                   the game: work with Claude Code from the settlement
+game/                   the game: work with Claude Code from the encampment
 docs/                   the preview page
 docs/direction.md       where the project is going and why
 ```

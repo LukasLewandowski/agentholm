@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Watch your Claude Code sessions and subagents live as dark-fantasy creatures in a 3D settlement, or play and work from there",
+  "description": "Watch your Claude Code sessions and subagents live as dark-fantasy creatures in a 3D encampment, or play and work from there",
   "license": "MIT",
   "homepage": "https://lukaslewandowski.github.io/agentholm/",
   "repository": {

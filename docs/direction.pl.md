@@ -2,16 +2,16 @@
 
 [English version](direction.md)
 
-Agentholm to **jedna osada i dwa tryby**. Wybierasz na ekranie startowym:
+Agentholm to **jeden obóz i dwa tryby**. Wybierasz na ekranie startowym:
 
 | | Oglądaj | Graj ([`game/`](../game/README.md)) |
 |---|---|---|
-| Po co | widzieć od razu, co robią agenci | pracować w osadzie zamiast w terminalu |
+| Po co | widzieć od razu, co robią agenci | pracować w obozie zamiast w terminalu |
 | Co robi | pokazuje sesje uruchomione gdziekolwiek | sam uruchamia Claude Code |
 | Skąd ma dane | hooki, w jedną stronę | Claude Agent SDK, w obie strony |
-| Stan | działa, zostaje bierny i lekki | proof of concept |
+| Stan | działa, zostaje bierny i lekki | pełna gra: kilka wypraw naraz, poziomy, arena |
 
-Zaczęło się od oglądania i ten tryb zostaje. Projekt rośnie w stronę gry: zamiast przełączać karty terminala, żeby przeczytać, co napisał każdy agent, chodzisz po jednej osadzie i tam zlecasz zadania, czytasz raporty i odpowiadasz na prośby.
+Zaczęło się od oglądania i ten tryb zostaje. Projekt rośnie w stronę gry: zamiast przełączać karty terminala, żeby przeczytać, co napisał każdy agent, chodzisz po jednym obozie i tam zlecasz zadania, czytasz raporty i odpowiadasz na prośby.
 
 ## Jeden projekt czy dwa?
 
@@ -25,14 +25,15 @@ Od jednego pytania: czy po tygodniu nadal otwierasz ją do prawdziwej pracy? Wyn
 
 - **Chodzenie nigdy nie jest podatkiem.** Wszystko ma skrót klawiszowy.
 - **Czytanie jest najważniejsze.** Większość pracy to czytanie odpowiedzi i diffów, więc ten panel liczy się bardziej niż grafika.
-- **Żadnych punktów za prompty ani tokeny.** Jeśli gra będzie coś nagradzać, to skończoną pracę, na przykład przechodzące testy.
+- **Żadnych punktów za prompty ani tokeny.** Doświadczenie daje tylko skończona praca: przechodzące testy, commity, pull requesty, ukończone wyprawy. Arena jest dla zabawy i nic nie daje.
 
 ## Następne kroki
 
-1. Używać POC w prawdziwym projekcie i zapisywać każdy powrót do terminala.
-2. Zmierzyć zużycie pamięci i GPU, a potem rysować mniej klatek, gdy nic się nie dzieje.
-3. Jeśli gra jest używana na co dzień, spróbować aplikacji na komputer w Tauri.
-4. Później: sesje z terminali jako goście w grze, żeby oba tryby spotkały się w jednej osadzie; kilka projektów w jednej osadzie, podpowiedzi `@pliki`, wklejanie obrazów, lista komend.
+Kilka projektów w jednym obozie, podpowiedzi `@pliki`, wklejanie obrazów, lista komend, ustawienia grafiki i rzadsze rysowanie w spoczynku już działają.
+
+1. Przez tydzień używać gry w prawdziwych projektach i zapisywać każdy powrót do terminala.
+2. Jeśli gra jest używana na co dzień, spróbować aplikacji na komputer w Tauri.
+3. Później: sesje z terminali jako goście w grze, żeby oba tryby spotkały się w jednym obozie, oraz angielski interfejs.
 
 ## Przeglądarka, Tauri czy Bevy?
 
@@ -40,8 +41,8 @@ Od jednego pytania: czy po tygodniu nadal otwierasz ją do prawdziwej pracy? Wyn
 
 Pytanie brzmiało, czy aplikacja natywna, może w Rust, byłaby lżejsza. W większości nie:
 
-- **Dysk.** Zależności gry zajmują ok. 420 MB, z czego ok. 340 MB to program Claude Code dołączony do SDK. Język gry tego nie zmienia. Pomóc może użycie Claude Code, który już masz zainstalowany.
-- **GPU i bateria.** Spodziewamy się, że najwięcej kosztuje ciągłe rysowanie sceny z cieniami i poświatą. Rzadsze rysowanie powinno dać więcej niż inny język. Tego jeszcze nie zmierzyliśmy.
+- **Dysk.** Zależności gry zajmują ok. 400 MB, z czego ok. 325 MB to program Claude Code dołączony do SDK. Język gry tego nie zmienia. Zmienia to rezygnacja z niego: gra używa Claude Code, które już masz, i wtedy zajmuje ok. 80 MB.
+- **GPU i bateria.** Najwięcej kosztuje rysowanie sceny, a nie język. Jedna klatka na M4 Pro zajmuje od ok. 5 ms (niska jakość) do 22 ms (ultra). Dlatego gra ma poziomy jakości i limit klatek, a gdy nic się nie dzieje, rysuje rzadziej.
 - **SDK.** Oficjalny Claude Agent SDK jest dla TypeScriptu i Pythona. W Rust trzeba by samemu obsługiwać protokół Claude Code i nadążać za jego zmianami.
 
 | Opcja | Co zyskujemy | Ile kosztuje |
