@@ -2,32 +2,21 @@
 
 [English version](README.md)
 
-Twoje sesje i subagenci Claude Code na żywo, jako stwory w mrocznym obozie 3D. Od razu widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę.
+**Mroczne RPG, w którym pracujesz z Claude Code.** Chodzisz jako rycerz po obozie 3D i wysyłasz agentów na wyprawy, czyli do prawdziwych zadań w Twoich repozytoriach, po kilka naraz. Wracają z raportami i diffami, w razie potrzeby proszą o zgodę, a skończona praca daje Ci poziomy, talenty i relikty.
 
-**Jeden obóz, dwa tryby.** Oglądaj sesje uruchomione w terminalach albo [graj](#oglądaj-albo-graj): wejdź do obozu jako rycerz i stamtąd pracuj z Claude Code, nad kilkoma zadaniami naraz.
+Wolisz zostać w terminalu? [Tryb oglądania](#tryb-oglądania) pokazuje uruchomione tam sesje jako stwory w tym samym obozie.
 
 [![Siedmiu bohaterów przy ognisku, w środku demon i archanioł](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/pl.html)
 
-**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Podłączenie Claude Code](#podłączenie-claude-code) · [Oglądaj albo graj](#oglądaj-albo-graj)
+**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Jak grać](game/README.md) (po angielsku) · [Tryb oglądania](#tryb-oglądania)
 
 Klimat to ukłon w stronę Heroes of Might and Magic III i Disciples II. Wszystkie modele są rysowane proceduralnie w Three.js, więc nie trzeba niczego pobierać. Całość działa lokalnie.
 
-![Zlecenie zadania, zgoda na edycję, awans i walka na arenie](docs/media/demo.webp)
+## Gra
 
-Fragmenty wbudowanych demo. [Cały film](https://lukaslewandowski.github.io/agentholm/pl.html#film).
+![Spacer po obozie, zlecenie zadania, zgoda na edycję, awans i walka na arenie](docs/media/demo.webp)
 
-## Oglądaj albo graj
-
-`npm start` otwiera obóz z dwiema bramami.
-
-![Ekran startowy: nocny obóz i dwie bramy, Oglądaj i Graj](docs/media/start.jpg)
-
-- **Oglądaj** pokazuje sesje uruchomione w Twoich terminalach. Nigdy nie uruchamia agentów i nimi nie steruje.
-- **Graj** służy do pracy w obozie zamiast w terminalu. Chodzisz po nim, zlecasz zadania Claude'owi i subagentom, czytasz ich raporty jako zwoje i odpowiadasz na prośby o zgodę.
-
-![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
-
-### Co daje gra
+Fragmenty wbudowanego demo. [Cały film](https://lukaslewandowski.github.io/agentholm/pl.html#film).
 
 - **Kilka zadań naraz.** Każda wyprawa to osobna sesja Claude Code we własnym repozytorium albo git worktree. Gra może sama założyć worktree z wybranej gałęzi i usunąć go na koniec. Klawisze `1`-`9` przełączają wyprawy, a `Q` prowadzi do następnej, która na Ciebie czeka.
 - **Czytanie i decyzje w jednym miejscu.** Raporty otwierają się jako zwoje, zmiany jako kolorowe diffy, a prośby o zgodę pokazują dokładnie, co się stanie. Prompt przyjmuje `@pliki`, `/komendy` i wklejone obrazy.
@@ -35,6 +24,8 @@ Fragmenty wbudowanych demo. [Cały film](https://lukaslewandowski.github.io/agen
 - **Arena na czas czekania.** Walcz z falami stworów, gdy agenci pracują. Walka sama staje, gdy któryś potrzebuje odpowiedzi.
 - **Twoje Claude Code albo wbudowane.** Domyślnie gra używa Claude Code zainstalowanego na komputerze, więc aktualizacje przychodzą same. Zmienisz to w ustawieniach.
 - **Grafika na miarę komputera.** Jakość dopasowuje się sama albo wybierasz jeden z czterech poziomów i osobno ustawiasz rozdzielczość, cienie, mgłę, trawę i limit klatek.
+
+![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
 
 <table>
   <tr>
@@ -47,23 +38,45 @@ Fragmenty wbudowanych demo. [Cały film](https://lukaslewandowski.github.io/agen
   </tr>
 </table>
 
-### Instalacja gry
+Przeczytaj, [jak grać](game/README.md) (po angielsku) i [dokąd zmierza projekt](docs/direction.pl.md), także dlaczego na razie zostaje w przeglądarce, a nie w Tauri czy Bevy.
 
-Gra ma własne zależności, więc oglądanie zostaje lekkie, a resztę instalujesz tylko wtedy, gdy chcesz grać:
+## Uruchomienie
+
+Wymagany Node.js 22.18 lub nowszy.
 
 ```bash
+git clone https://github.com/LukasLewandowski/agentholm.git
+cd agentholm
+npm install && npm run build
 npm install --prefix game && npm run build --prefix game
-npm start                        # wybierz Graj, a potem swój projekt albo demo
-npm start -- play ~/moj-projekt  # albo wejdź od razu
+npm start
 ```
 
-To ok. 400 MB, w większości wbudowane Claude Code. Jeśli masz już zainstalowane Claude Code, `npm install --prefix game --omit=optional` je pomija i zajmuje ok. 80 MB.
+Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z terminala. Wybierz **Graj**, a potem **Najpierw demo** albo swój projekt. W demo grają udawani agenci: niczego nie uruchamiają i nie zużywają tokenów. Prawdziwe wyprawy korzystają z Twojego logowania do Claude Code albo z `ANTHROPIC_API_KEY`.
 
-W demo grają udawani agenci: niczego nie uruchamiają i nie zużywają tokenów. Przeczytaj, [jak grać](game/README.md) (po angielsku) i [dokąd zmierza projekt](docs/direction.pl.md), także dlaczego na razie zostaje w przeglądarce, a nie w Tauri czy Bevy.
+![Ekran startowy: nocny obóz i dwie bramy, Oglądaj i Graj](docs/media/start.jpg)
+
+- **Pakiety gry zajmują ok. 400 MB**, w większości to wbudowane Claude Code. Jeśli masz już zainstalowane Claude Code, `npm install --prefix game --omit=optional` je pomija i zajmuje ok. 80 MB.
+- **Chcesz tylko oglądać?** Pomiń linię z `--prefix game` i wybierz na ekranie startowym **Oglądaj**.
+
+| Polecenie | Co robi |
+|---|---|
+| `npm start` | ekran startowy (4042) i podgląd (4040), który od razu słucha hooków |
+| `npm start -- play <folder>` | sama gra, w podanym projekcie |
+| `npm run demo --prefix game` | demo gry, bez ekranu startowego |
+| `npm start -- watch` | sam podgląd |
+| `npm run dev` | do pracy nad podglądem: serwer zdarzeń (4040) i frontend Vite (4041) |
+| `npm run build` | sprawdza typy i buduje frontend do `dist/` |
+| `npm run hooks` | zapisuje `claude-settings.local.json` z hookami dla Twojego komputera |
+| `npm run lint` | oxlint dla podglądu i gry |
+| `npm test` | testy logiki, serwera, hooków, stworów i ruchu |
+| `npm run test:e2e` | zbudowana aplikacja w prawdziwej przeglądarce (wymaga Google Chrome) |
+
+`build`, `test` i `test:e2e` dotyczą ekranu startowego i podglądu. Z `--prefix game` robią to samo dla gry. Z `--no-open` żadne z poleceń `npm start` nie otworzy przeglądarki.
 
 ## Narzędzie wybiera miejsce
 
-Hook Claude Code zgłasza nazwę narzędzia, a postać idzie tam, gdzie taką pracę się wykonuje.
+W obu trybach postać idzie tam, gdzie wykonuje się jej pracę. Decyduje narzędzie, którego używa.
 
 <table>
   <tr>
@@ -74,19 +87,13 @@ Hook Claude Code zgłasza nazwę narzędzia, a postać idzie tam, gdzie taką pr
   <tr>
     <td width="33%" valign="top"><img src="docs/media/portal.webp" alt="Portal przywołań"><br><b>Portal przywołań</b><br><code>Agent</code>: bohater wzywa subagenta, który tędy też odchodzi</td>
     <td width="33%" valign="top"><img src="docs/media/wiwerna.webp" alt="Subagent przy pracy"><br><b>Subagent przy pracy</b><br>Przywołany stwór sam chodzi po budynkach, w barwie swojej sesji</td>
-    <td width="33%" valign="top"><img src="docs/media/ognisko.webp" alt="Ognisko przed tawerną"><br><b>Ognisko przed tawerną</b><br><code>Stop</code>, <code>Notification</code> albo 30 sekund bez zdarzeń, chyba że działa narzędzie</td>
+    <td width="33%" valign="top"><img src="docs/media/ognisko.webp" alt="Ognisko przed tawerną"><br><b>Ognisko przed tawerną</b><br>Praca skończona. W trybie oglądania także <code>Notification</code> albo 30 sekund bez zdarzeń, chyba że działa narzędzie</td>
   </tr>
 </table>
 
-## Wykrzyknik znaczy: agent czeka na Ciebie
-
-Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które czeka na Twoją odpowiedź. Przypomnienie, które Claude Code wysyła minutę po każdej skończonej turze, się nie liczy. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj `git push --force`. Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę.
-
-![Cały obóz z panelem: Rycerz czeka na zgodę](docs/media/panel.jpg)
-
 ## Bestiariusz
 
-**Kolor to sesja.** Peleryna, krąg na ziemi i ramka portretu mają tę samą barwę u bohatera i wszystkich jego subagentów. **Gatunek to rola.** Główne sesje są bohaterami losowanymi dla każdej nowej sesji, a subagenci przywołanymi stworami.
+**Kolor to sesja.** Peleryna, krąg na ziemi i ramka portretu mają tę samą barwę u bohatera i wszystkich jego subagentów. **Gatunek to rola.** Główne sesje są bohaterami losowanymi dla każdej nowej sesji, a subagenci przywołanymi stworami. W grze rycerzem jesteś Ty, a wyprawy prowadzą pozostali bohaterowie.
 
 <table>
   <tr>
@@ -128,35 +135,34 @@ Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które c
   </tr>
 </table>
 
-## Uruchomienie
+## Tryb oglądania
 
-Wymagany Node.js 22.18 lub nowszy.
+**Oglądaj** pokazuje na żywo sesje Claude Code uruchomione w Twoich terminalach. Od razu widać, kto czyta, kto pisze kod, kto odpala polecenia, a kto czeka na Twoją zgodę. Ten tryb nigdy nie uruchamia agentów i nimi nie steruje.
+
+Żeby od razu zobaczyć ruch, wybierz na ekranie startowym **Oglądaj** i kliknij **Symuluj ruch**.
+
+### Wykrzyknik znaczy: agent czeka na Ciebie
+
+Pojawia się przy prośbie o zgodę, przy pytaniu i przy powiadomieniu, które czeka na Twoją odpowiedź. Przypomnienie, które Claude Code wysyła minutę po każdej skończonej turze, się nie liczy. Ten sam agent podświetla się w panelu razem z treścią prośby, tutaj `git push --force`. Panel pokazuje też stan każdego agenta, jego ostatnie narzędzie i krótką kronikę.
+
+![Cały obóz z panelem: Rycerz czeka na zgodę](docs/media/panel.jpg)
+
+### Podłączenie Claude Code
+
+Wygeneruj ustawienia i wypróbuj je na jednej sesji. Twoje własne ustawienia zostają bez zmian:
 
 ```bash
-git clone https://github.com/LukasLewandowski/agentholm.git
-cd agentholm
-npm install
-npm run build
-npm start
+npm run hooks
+claude --settings ./claude-settings.local.json
 ```
 
-Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z terminala. Wybierz **Oglądaj** i kliknij **Symuluj ruch**.
+Na stałe: przenieś klucz `hooks` z tego pliku do `~/.claude/settings.json`, a jeśli używasz `CLAUDE_CONFIG_DIR`, do `$CLAUDE_CONFIG_DIR/settings.json`.
 
-| Polecenie | Co robi |
-|---|---|
-| `npm start` | ekran startowy (4042) i podgląd (4040), który od razu słucha hooków |
-| `npm start -- watch` | sam podgląd |
-| `npm start -- play <folder>` | sama gra, w podanym projekcie |
-| `npm run dev` | do pracy nad podglądem: serwer zdarzeń (4040) i frontend Vite (4041) |
-| `npm run build` | sprawdza typy i buduje frontend do `dist/` |
-| `npm run hooks` | zapisuje `claude-settings.local.json` z hookami dla Twojego komputera |
-| `npm run lint` | oxlint dla podglądu i gry |
-| `npm test` | testy logiki, serwera, hooków, stworów i ruchu |
-| `npm run test:e2e` | zbudowana aplikacja w prawdziwej przeglądarce (wymaga Google Chrome) |
+Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sześć podstawowych hooków: `SessionStart`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `SubagentStop` i `Stop`. Bez `Notification` nie zobaczysz wykrzyknika przy powiadomieniach, a bez `SessionEnd` zamknięta sesja siedzi przy ognisku jeszcze 30 minut. Bez `Interrupt` narzędzie przerwane klawiszem Esc może wyglądać na zajęte nawet przez 10 minut. Szablony to `claude-settings-snippet.json` i `claude-settings-snippet.full.json`.
 
-Z `--no-open` żadne z poleceń `npm start` nie otworzy przeglądarki.
+`hooks/send-event.sh` nie przeszkadza Claude Code: czeka najwyżej sekundę, niczego nie wypisuje i zawsze kończy się kodem 0, także przy wyłączonym serwerze. Po przeniesieniu projektu uruchom `npm run hooks` jeszcze raz.
 
-## Test bez Claude Code
+### Test bez Claude Code
 
 ```bash
 # Demo: Mag, Kowal i Rycerz oraz dwa przywołane stwory (ok. minuty)
@@ -179,22 +185,7 @@ curl -X POST localhost:4040/event -d '{"session_id":"test","hook_event_name":"Se
 curl localhost:4040/state
 ```
 
-## Podłączenie Claude Code
-
-Wygeneruj ustawienia i wypróbuj je na jednej sesji. Twoje własne ustawienia zostają bez zmian:
-
-```bash
-npm run hooks
-claude --settings ./claude-settings.local.json
-```
-
-Na stałe: przenieś klucz `hooks` z tego pliku do `~/.claude/settings.json`, a jeśli używasz `CLAUDE_CONFIG_DIR`, do `$CLAUDE_CONFIG_DIR/settings.json`.
-
-Domyślnie powstaje pełny zestaw. `npm run hooks -- --basic` zapisuje tylko sześć podstawowych hooków: `SessionStart`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `SubagentStop` i `Stop`. Bez `Notification` nie zobaczysz wykrzyknika przy powiadomieniach, a bez `SessionEnd` zamknięta sesja siedzi przy ognisku jeszcze 30 minut. Bez `Interrupt` narzędzie przerwane klawiszem Esc może wyglądać na zajęte nawet przez 10 minut. Szablony to `claude-settings-snippet.json` i `claude-settings-snippet.full.json`.
-
-`hooks/send-event.sh` nie przeszkadza Claude Code: czeka najwyżej sekundę, niczego nie wypisuje i zawsze kończy się kodem 0, także przy wyłączonym serwerze. Po przeniesieniu projektu uruchom `npm run hooks` jeszcze raz.
-
-## Dobrze wiedzieć
+### Dobrze wiedzieć
 
 - **Bardzo długie polecenia wyglądają jak odpoczynek.** Hooki milczą, gdy narzędzie pracuje, więc po 10 minutach agent wraca do ogniska, chyba że w obozie są jeszcze jego subagenci. Próg to `callTimeoutMs` w `server/registry.ts`.
 - **Wykrzyknik znika z opóźnieniem.** Claude Code nie zgłasza samej zgody, dlatego znak gaśnie dopiero po zakończeniu narzędzia. Prośba bez odpowiedzi czeka 12 godzin.
@@ -209,6 +200,7 @@ Wrzuć pliki do `public/models/` i dopisz je do `manifest.json`. Kod zostaje bez
 
 ```
 start.ts                npm start: ekran startowy i oba tryby
+game/                   gra: praca z Claude Code prosto z obozu
 server.ts               start serwera podglądu
 server/registry.ts      zdarzenia hooków → stan agentów (cała logika)
 server/app.ts           HTTP, WebSocket, pliki statyczne
@@ -224,7 +216,6 @@ src/world/figure.ts     zachowanie postaci: marsz, praca, odejście
 src/hud.ts              panel z listą i kroniką
 src/start/              ekran startowy
 hooks/send-event.sh     hook Claude Code
-game/                   gra: praca z Claude Code prosto z obozu
 docs/                   strona z prezentacją
 docs/direction.pl.md    dokąd zmierza projekt i dlaczego
 ```

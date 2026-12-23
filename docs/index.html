@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Agentholm</title>
-<meta name="description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D encampment. See who is working and who needs you, or play and work from the encampment itself.">
+<meta name="description" content="A dark-fantasy RPG for working with Claude Code: send your agents on quests in your own repositories, review their diffs and level up for finished work. Or just watch your terminal sessions as creatures in a 3D encampment.">
 <link rel="canonical" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="en" href="https://lukaslewandowski.github.io/agentholm/">
 <link rel="alternate" hreflang="pl" href="https://lukaslewandowski.github.io/agentholm/pl.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Agentholm">
-<meta property="og:description" content="Watch your Claude Code sessions and subagents live as creatures in a dark-fantasy 3D encampment. See who is working and who needs you, or play and work from the encampment itself.">
+<meta property="og:description" content="A dark-fantasy RPG for working with Claude Code: send your agents on quests in your own repositories, review their diffs and level up for finished work. Or just watch your terminal sessions as creatures in a 3D encampment.">
 <meta property="og:url" content="https://lukaslewandowski.github.io/agentholm/">
 <meta property="og:image" content="https://lukaslewandowski.github.io/agentholm/media/hero.jpg">
 <meta property="og:locale" content="en_US">
@@ -66,7 +66,6 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .play img{border:2px solid #83693a;outline:1px solid #000}
 .play .places{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
 .play .places img{aspect-ratio:8/5}
-.play .code{margin-top:0}
 
 /* Miejsca */
 .places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 22px;margin-top:34px}
@@ -129,8 +128,8 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <img src="media/hero.jpg" width="2000" height="1000" alt="Seven heroes around a campfire: a winged demon and an archangel with a burning sword in the middle, with a lich, smith, knight, mage and minotaur around them">
   <div class="in">
     <h1>Agentholm</h1>
-    <p>Your Claude Code sessions and subagents as creatures in a dark 3D encampment. See live who is reading, who is writing code, who is running commands, and who is waiting for your approval. Watch them, or walk in and work from there.</p>
-    <div class="go"><a href="#film">Watch the demo</a><a href="#game">Watch or play</a><a href="#run">How to run it</a><a href="https://github.com/LukasLewandowski/agentholm">Code on GitHub</a><a href="pl.html" lang="pl" hreflang="pl">Polski</a></div>
+    <p>A dark-fantasy RPG for working with Claude Code. You walk around a 3D encampment as a knight and send your agents on quests: real tasks in your own repositories, several at once. Finished work earns you levels, talents and relics.</p>
+    <div class="go"><a href="#film">Watch the demo</a><a href="#game">The game</a><a href="#run">How to run it</a><a href="https://github.com/LukasLewandowski/agentholm">Code on GitHub</a><a href="pl.html" lang="pl" hreflang="pl">Polski</a></div>
   </div>
 </header>
 
@@ -139,26 +138,26 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
   <div class="in">
     <video id="demo" controls playsinline muted preload="metadata" poster="media/poster.jpg" width="1280" height="720"><source src="media/demo.mp4" type="video/mp4"></video>
     <div class="marks" id="marks" role="group" aria-label="Scenes in the video">
-      <button data-t="3.2"><time>0:03</time>Heroes leave the portal</button>
-      <button data-t="6.9"><time>0:06</time>The Mage searches the code</button>
-      <button data-t="10.4"><time>0:10</time>The Smith edits a file</button>
-      <button data-t="17.4"><time>0:17</time>The Knight asks for approval</button>
-      <button data-t="30.3"><time>0:30</time>Play: a new task</button>
-      <button data-t="37.6"><time>0:37</time>A report and a request</button>
-      <button data-t="44.1"><time>0:44</time>Tests pass, level up</button>
-      <button data-t="49.8"><time>0:49</time>A fight in the arena</button>
-      <button data-t="58.9"><time>0:58</time>A quest in a new worktree</button>
+      <button data-t="3.7"><time>0:03</time>A new task</button>
+      <button data-t="11.0"><time>0:11</time>A report and a request</button>
+      <button data-t="17.5"><time>0:17</time>Tests pass, level up</button>
+      <button data-t="23.2"><time>0:23</time>A fight in the arena</button>
+      <button data-t="32.3"><time>0:32</time>A quest in a new worktree</button>
+      <button data-t="42.3"><time>0:42</time>Watch mode: heroes leave the portal</button>
+      <button data-t="45.9"><time>0:45</time>The Mage searches the code</button>
+      <button data-t="49.4"><time>0:49</time>The Smith edits a file</button>
+      <button data-t="56.4"><time>0:56</time>The Knight asks for approval</button>
     </div>
-    <p class="lead">The real app with its built-in demo sessions, first Watch, then Play. A script moves the camera and presses the keys, and the clips show the player at different levels. The video has no sound, and the in-app interface is in Polish for now.</p>
+    <p class="lead">The real app with its built-in demo sessions: first the game, then Watch mode. A script moves the camera and presses the keys, and the clips show the player at different levels. The video has no sound, and the in-app interface is in Polish for now.</p>
   </div>
 </section>
 
 <section class="band play" id="game">
   <div class="in">
     <div>
-      <h2>Watch or play</h2>
-      <p>One encampment, two modes. <b>Watch</b> shows the sessions from your terminals and never starts an agent. <b>Play</b> is for working from the encampment itself.</p>
-      <p>In Play you are the knight. Every task is a quest with its own hero, who does real work in your repository and comes back with a scroll. When an agent needs approval, it runs to you with the diff.</p>
+      <h2>The game</h2>
+      <p>You are the knight. Every task is a quest with its own hero, who does real work in your repository and comes back with a scroll. When an agent needs approval, it runs to you with the diff.</p>
+      <p>Prefer to stay in the terminal? <b>Watch mode</b> shows the sessions you run there as creatures in the same encampment, and it never starts an agent.</p>
       <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">How to play</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.md">Where the project is going, and why not Tauri or Bevy yet</a></p>
     </div>
     <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="The game: a code review report open as a scroll, and next to it Claude asking for approval to edit a file">
@@ -168,32 +167,20 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
       <article><img loading="lazy" src="media/sheet.jpg" width="1440" height="900" alt="The character sheet with levels, talents and relics"><h3>Rewards for finished work</h3><p>Passing tests, commits, pull requests and finished quests give experience, talents and relics, and the encampment grows. Prompts and tokens give nothing.</p></article>
       <article><img loading="lazy" src="media/settings.jpg" width="1440" height="900" alt="The settings menu with four quality levels and separate graphics options"><h3>Graphics that fit your computer</h3><p>Four quality levels, separate options for resolution, shadows, fog and grass, and a frame limit. Automatic quality goes down a level when the computer cannot keep up.</p></article>
     </div>
-    <div>
-      <h3>Install Play</h3>
-      <p>The game runs the Claude Code you already have, or the one bundled with it. The bundled one takes about 325 MB of the 400 MB. To leave it out, add <code>--omit=optional</code> to the second install.</p>
-      <p>The demo runs nothing and uses no tokens.</p>
-    </div>
-    <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
-cd agentholm
-npm install
-npm install --prefix game
-npm run build
-npm run build --prefix game
-npm start</pre></div>
   </div>
 </section>
 
 <section class="band">
   <div class="in">
     <h2>The tool picks the place</h2>
-    <p class="lead">A Claude Code hook reports the tool name, and the creature walks to where that kind of work is done.</p>
+    <p class="lead">In both modes a creature walks to where its kind of work is done. The tool it uses decides.</p>
     <div class="places">
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wieza.jpg"><img loading="lazy" src="media/wieza.webp" style="background:url(media/wieza.jpg) center/cover" width="460" height="346" alt="The Mage casts a spell at a crystal in front of the tower"></picture><h3>Mage Tower</h3><p>Reading and searching: <code>Read</code>, <code>Grep</code>, <code>Glob</code>, <code>WebSearch</code>, <code>WebFetch</code>. MCP tools end up here too.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/kuznia.jpg"><img loading="lazy" src="media/kuznia.webp" style="background:url(media/kuznia.jpg) center/cover" width="460" height="346" alt="The Smith hammers on the anvil next to the furnace"></picture><h3>Forge</h3><p>Changing files: <code>Edit</code>, <code>Write</code>, <code>MultiEdit</code>. Every hammer blow throws sparks.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/arena.jpg"><img loading="lazy" src="media/arena.webp" style="background:url(media/arena.jpg) center/cover" width="460" height="346" alt="The Knight in the arena with an exclamation mark above the head"></picture><h3>Arena</h3><p><code>Bash</code> commands. The Knight beats up training dummies until it has to ask for your approval.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/portal.jpg"><img loading="lazy" src="media/portal.webp" style="background:url(media/portal.jpg) center/cover" width="460" height="346" alt="The Eye of the Abyss flies out of the green portal"></picture><h3>Summoning portal</h3><p>The <code>Agent</code> tool. A hero summons a subagent, which leaves the same way when it is done.</p></article>
       <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/wiwerna.jpg"><img loading="lazy" src="media/wiwerna.webp" style="background:url(media/wiwerna.jpg) center/cover" width="460" height="346" alt="A wyvern works at the anvil"></picture><h3>Subagents at work</h3><p>A summoned creature walks between buildings on its own, in the colour of the session that called it.</p></article>
-      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.webp" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="The Knight and the Mage by the campfire, an exclamation mark above the Mage"></picture><h3>Tavern campfire</h3><p>Work finished, a notification, or 30 seconds of silence, unless a tool is running. This is where agents rest.</p></article>
+      <article><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/ognisko.jpg"><img loading="lazy" src="media/ognisko.webp" style="background:url(media/ognisko.jpg) center/cover" width="460" height="346" alt="The Knight and the Mage by the campfire, an exclamation mark above the Mage"></picture><h3>Tavern campfire</h3><p>This is where agents rest when the work is done. In Watch mode also after a notification or 30 seconds of silence, unless a tool is running.</p></article>
     </div>
   </div>
 </section>
@@ -202,8 +189,8 @@ npm start</pre></div>
   <div class="in">
     <div>
       <h2>An exclamation mark means an agent needs you</h2>
-      <p>It appears on a permission request, a question, or a notification that waits for your answer. The same agent is highlighted in the panel together with the request, here <code>git push --force</code>.</p>
-      <p>The panel also shows every agent's state, its last tool and a short event log.</p>
+      <p>It appears on a permission request, a question, or a notification that waits for your answer. In the game the agent also runs to you with the request.</p>
+      <p>In Watch mode the panel highlights the agent together with the request, here <code>git push --force</code>. It also shows every agent's state, its last tool and a short event log.</p>
     </div>
     <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="The whole encampment with the panel: the Knight is waiting for approval under a burning exclamation mark">
   </div>
@@ -212,7 +199,7 @@ npm start</pre></div>
 <section class="band">
   <div class="in">
     <h2>Bestiary</h2>
-    <p class="lead">Colour is the session, species is the role. The cape, the ring on the ground and the portrait frame share one colour between a hero and its subagents. Each new session gets a random hero.</p>
+    <p class="lead">Colour is the session, species is the role. The cape, the ring on the ground and the portrait frame share one colour between a hero and its subagents. Each new session gets a random hero. In the game the knight is you, and the other heroes lead your quests.</p>
     <div class="beasts clips">
       <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/archaniol.jpg"><img loading="lazy" src="media/archaniol.webp" style="background:url(media/archaniol.jpg) center/cover" width="560" height="420" alt="The Archangel cuts a training dummy with a burning sword"></picture><figcaption><b>Archangel in the arena</b></figcaption></figure>
       <figure><picture><source media="(prefers-reduced-motion:reduce)" srcset="media/demon-kuznia.jpg"><img loading="lazy" src="media/demon.webp" style="background:url(media/demon-kuznia.jpg) center/cover" width="560" height="420" alt="The Demon swings a cleaver at the anvil"></picture><figcaption><b>Demon in the forge</b></figcaption></figure>
@@ -250,19 +237,24 @@ npm start</pre></div>
         <h3>Quick start</h3>
         <div class="code"><pre>git clone https://github.com/LukasLewandowski/agentholm.git
 cd agentholm
-npm install
-npm run build
+npm install &amp;&amp; npm run build
+npm install --prefix game &amp;&amp; npm run build --prefix game
 npm start</pre></div>
-        <p>The start screen opens by itself on macOS. Elsewhere open the printed link. Then choose “Oglądaj” (watch) or “Graj” (play).</p>
+        <p>The start screen opens by itself on macOS. Elsewhere open the printed link. Choose “Graj” (play), then “Najpierw demo” (demo first) or a project of your own.</p>
+        <p>The game runs the Claude Code installed on your computer, or the bundled one, which takes about 325 of the 400 MB. To leave it out, add <code>--omit=optional</code> to the second <code>npm install</code>. Only want to watch? Skip the fourth line and choose “Oglądaj” (watch).</p>
       </div>
       <div>
         <h3>Demo without Claude Code</h3>
-        <p>Click “Symuluj ruch” in the panel or send a request. The Mage, the Smith, the Knight and two summoned creatures work for about a minute.</p>
-        <div class="code"><pre>curl -X POST localhost:4040/demo</pre></div>
+        <p>The demo of the game has scripted agents. It runs nothing and uses no tokens. Real quests use your Claude Code login. In Watch mode click “Symuluj ruch” in the panel or send a request: three heroes and two summoned creatures work for about a minute.</p>
+        <div class="code"><pre><i># the game, without the start screen</i>
+npm run demo --prefix game
+
+<i># Watch mode, when it is already running</i>
+curl -X POST localhost:4040/demo</pre></div>
       </div>
       <div>
-        <h3>Your own events</h3>
-        <p>The server takes the same JSON that the hooks send.</p>
+        <h3>Your own events in Watch mode</h3>
+        <p>Its server takes the same JSON that the hooks send.</p>
         <div class="code"><pre><i># the agent walks to the forge</i>
 curl -X POST localhost:4040/event \
   -d '{"session_id":"test","hook_event_name":"PreToolUse","tool_name":"Edit"}'
@@ -276,8 +268,8 @@ curl -X POST localhost:4040/event \
   -d '{"session_id":"test","hook_event_name":"SessionEnd"}'</pre></div>
       </div>
       <div>
-        <h3>Connect Claude Code</h3>
-        <p>Generate the settings and try them on a single session. Your own settings stay untouched.</p>
+        <h3>Connect Watch mode to Claude Code</h3>
+        <p>Only Watch mode needs this, because it gets its data from hooks. Generate the settings and try them on a single session. Your own settings stay untouched.</p>
         <div class="code"><pre>npm run hooks
 claude --settings ./claude-settings.local.json</pre></div>
         <p>To keep it, move the <code>hooks</code> key from that file into <code>~/.claude/settings.json</code>. If you use <code>CLAUDE_CONFIG_DIR</code>, it goes into <code>settings.json</code> in that directory.</p>
@@ -285,7 +277,7 @@ claude --settings ./claude-settings.local.json</pre></div>
       </div>
     </div>
 
-    <h2 class="second">Good to know</h2>
+    <h2 class="second">Good to know about Watch mode</h2>
     <ul class="notes">
       <li><b>Very long commands look like rest.</b> Hooks are silent while a tool is running, so after 10 minutes the agent goes back to the fire, unless its subagents are still around.</li>
       <li><b>The exclamation mark lingers.</b> Claude Code does not report the approval itself, so the mark goes out when the approved tool finishes. An unanswered request waits for 12 hours.</li>
