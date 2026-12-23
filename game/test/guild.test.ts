@@ -118,6 +118,20 @@ test('gdy git nie chce usunąć worktree, wyprawa zostaje', async (t) => {
   assert.equal(now(guild).quests.length, 1);
 });
 
+test('worktree zostaje, póki jest w nim inna wyprawa', async (t) => {
+  const removed: string[] = [];
+  const { open, now, embark } = await setup(t, { unfork: async (path) => { removed.push(path); } });
+  const guild = open();
+  const first = await embark(guild, { title: 'Pierwsza', branch: 'feat/x' });
+  const second = await embark(guild, { title: 'Druga', path: '/demo/sklep/.claude/worktrees/feat-x/src' });
+  const elsewhere = await embark(guild, { title: 'Obok', branch: 'feat/x-dalej' });
+  await assert.rejects(guild.act({ act: 'finish', quest: first, success: false, removeWorktree: true }), /„Druga”/);
+  assert.deepEqual(now(guild).quests.map((q) => q.id), [first, second, elsewhere]);
+  await guild.act({ act: 'finish', quest: second, success: false, removeWorktree: false });
+  await guild.act({ act: 'finish', quest: first, success: false, removeWorktree: true });
+  assert.deepEqual(removed, ['/demo/sklep/.claude/worktrees/feat-x']);
+});
+
 test('talenty i relikty: tylko te, na które Cię stać i które masz', async (t) => {
   const { open, now } = await setup(t);
   const guild = open();

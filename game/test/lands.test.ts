@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
@@ -95,6 +95,15 @@ test('zmiany: na głównej od commita, na gałęzi od jej początku, razem z now
   git('commit', '-q', '-m', 'Zmień\ti dodaj');
   const branch = await realLands.changes(cwd);
   assert.deepEqual([branch.base, branch.commits.map((c) => c.subject), branch.files.length], ['od gałęzi main', ['Zmień\ti dodaj'], 2]);
+});
+
+test('wielkiego nowego pliku gra nie wczytuje, tylko o nim mówi', async (t) => {
+  const { cwd } = await repo(t);
+  // Dziurawy plik: 3 GB na papierze, na dysku nic. Node nie wczytałby go w całości.
+  await writeFile(join(cwd, 'film.mp4'), '');
+  await truncate(join(cwd, 'film.mp4'), 3 * 1024 ** 3);
+  const { files } = await realLands.changes(cwd);
+  assert.deepEqual(files, [{ path: 'film.mp4', state: 'new', added: 0, removed: 0, patch: 'Duży plik, bez podglądu.' }]);
 });
 
 test('puste repo i folder bez gita też działają', async (t) => {

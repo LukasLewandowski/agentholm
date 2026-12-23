@@ -149,8 +149,12 @@ async function tipOf(root: string, branch: string): Promise<string> {
 
 /** Pliku, którego git jeszcze nie zna, nie ma w diffie. Pokazujemy go jako same dodane linie. */
 async function untracked(top: string, path: string): Promise<FileChange> {
-  const data = await readFile(join(top, path)).catch(() => Buffer.alloc(0));
-  if (data.length > MAX_PATCH || data.subarray(0, 8000).includes(0)) return { path, state: 'new', added: 0, removed: 0, patch: data.length > MAX_PATCH ? 'Duży plik, bez podglądu.' : 'Plik binarny.' };
+  const file = join(top, path);
+  const unread = (patch: string): FileChange => ({ path, state: 'new', added: 0, removed: 0, patch });
+  // Rozmiar sprawdzamy przed wczytaniem: kilkadziesiąt filmów naraz zapchałoby pamięć.
+  if (await stat(file).then(({ size }) => size > MAX_PATCH, () => false)) return unread('Duży plik, bez podglądu.');
+  const data = await readFile(file).catch(() => Buffer.alloc(0));
+  if (data.subarray(0, 8000).includes(0)) return unread('Plik binarny.');
   const lines = data.toString('utf8').replace(/\n$/, '').split('\n');
   return { path, state: 'new', added: lines.length, removed: 0, patch: `@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join('\n')}` };
 }

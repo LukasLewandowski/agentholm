@@ -62,6 +62,8 @@ async function joinRunning(): Promise<void> {
   const answered = await new Promise<boolean>((done) => {
     const socket = new WebSocket(`${origin.replace('http', 'ws')}/ws`, { origin, handshakeTimeout: 3000 });
     socket.on('error', () => done(false));
+    // Na tym porcie jest już ktoś inny i nie zna naszego tokenu.
+    socket.on('close', () => done(false));
     socket.on('open', () => socket.send(JSON.stringify({ type: 'hello', token: hash.slice(1) })));
     socket.on('message', (data) => {
       const message = JSON.parse(String(data)) as { type: string; error?: string };

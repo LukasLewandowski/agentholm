@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { sep } from 'node:path';
 import { BANNERS } from '../../shared/protocol.ts';
 import { HEROES, leastUsed } from '../../shared/looks.ts';
 import { clip } from '../../shared/tools.ts';
@@ -222,6 +223,8 @@ export class Guild {
   private async finish({ quest: id, success, removeWorktree }: ActOf<'finish'>): Promise<Reward> {
     const { quest, session, cwd, world } = this.band(id);
     const { store, lands, emit } = this.options;
+    const guest = removeWorktree && [...this.bands.values()].find((band) => band.quest !== quest && (band.cwd + sep).startsWith(cwd + sep));
+    if (guest) throw new Error(`W tym worktree jest też wyprawa „${guest.quest.title}”. Najpierw zakończ ją albo zostaw folder.`);
     session.close();
     if (removeWorktree) await lands.unfork(cwd);
     const { hero } = store.data;
