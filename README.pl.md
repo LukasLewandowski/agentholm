@@ -74,6 +74,31 @@ Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z ter
 
 `build`, `test` i `test:e2e` dotyczą ekranu startowego i podglądu. Z `--prefix game` robią to samo dla gry. Z `--no-open` żadne z poleceń `npm start` nie otworzy przeglądarki.
 
+<details>
+<summary><b>Opcjonalnie: firmowe i prywatne Claude Code na jednym komputerze</b></summary>
+
+Claude Code trzyma logowanie, ustawienia i rozmowy w `~/.claude` albo w folderze podanym w `CLAUDE_CONFIG_DIR`. Drugi folder to drugie, osobne konto, a gra korzysta z tego, z którym ją uruchomisz. W tym przykładzie konto firmowe zostaje w `~/.claude`, a prywatne ma `~/.claude-private`.
+
+1. Dodaj dwa aliasy do `~/.zshrc` albo `~/.bashrc`, z własną ścieżką do Agentholm, i otwórz nowy terminal:
+
+   ```bash
+   alias claude-private='CLAUDE_CONFIG_DIR="$HOME/.claude-private" claude'
+   alias agentholm='CLAUDE_CONFIG_DIR="$HOME/.claude-private" npm start --prefix "/path/to/agentholm" --'
+   ```
+
+2. Uruchom raz `claude-private` i zaloguj się na konto prywatne.
+3. Włączaj grę poleceniem `agentholm` albo od razu w projekcie: `agentholm play ~/moj-projekt`. Działa z każdego folderu.
+
+Warto wiedzieć:
+
+- **Samo `npm start` używa konta domyślnego.** Skrypty nie widzą aliasu `claude-private`, więc zmienna musi być ustawiona dla samej gry.
+- **Przed zmianą konta zamknij działającą grę.** Druga tylko dołącza do pierwszej, razem z jej kontem.
+- **Sprawdź `ANTHROPIC_API_KEY`.** Jeśli jest ustawiony w terminalu, Claude Code może użyć go zamiast Twojego logowania.
+- **Zapis gry jest wspólny.** Wyprawy i bohater leżą w `~/.agentholm` niezależnie od konta. Jeśli grasz na obu, daj jednemu z nich osobny folder przez `AGENTHOLM_HOME`.
+- **Tryb Oglądaj wymaga hooków we właściwym folderze.** Wklej je do `~/.claude-private/settings.json` albo wypróbuj na jednej sesji: `claude-private --settings ./claude-settings.local.json`. Zobacz [Podłączenie Claude Code](#podłączenie-claude-code).
+
+</details>
+
 ## Narzędzie wybiera miejsce
 
 W obu trybach postać idzie tam, gdzie wykonuje się jej pracę. Decyduje narzędzie, którego używa.

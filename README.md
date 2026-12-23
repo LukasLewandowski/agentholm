@@ -74,6 +74,31 @@ The start screen opens by itself on macOS. Elsewhere open the printed link. Choo
 
 `build`, `test` and `test:e2e` cover the start screen and the viewer. Add `--prefix game` to do the same for the game. Add `--no-open` to any `npm start` to keep the browser closed.
 
+<details>
+<summary><b>Optional: a work and a personal Claude Code on one computer</b></summary>
+
+Claude Code keeps its login, settings and conversations in `~/.claude`, or in the folder named by `CLAUDE_CONFIG_DIR`. A second folder gives you a second, separate account, and the game uses the one it was started with. In this example the work account stays in `~/.claude` and the personal one lives in `~/.claude-private`.
+
+1. Add two aliases to `~/.zshrc` or `~/.bashrc`, with your own path to Agentholm, and open a new terminal:
+
+   ```bash
+   alias claude-private='CLAUDE_CONFIG_DIR="$HOME/.claude-private" claude'
+   alias agentholm='CLAUDE_CONFIG_DIR="$HOME/.claude-private" npm start --prefix "/path/to/agentholm" --'
+   ```
+
+2. Run `claude-private` once and log in with your personal account.
+3. Start the game with `agentholm`, or go straight to a project with `agentholm play ~/my-project`. It works from any folder.
+
+Good to know:
+
+- **Plain `npm start` uses the default account.** Scripts do not see your `claude-private` alias, so the variable has to be set for the game itself.
+- **Close the running game before you change accounts.** A second one only joins the first, together with its account.
+- **Check `ANTHROPIC_API_KEY`.** If it is set in your terminal, Claude Code can use it instead of your login.
+- **The save is shared.** Quests and your hero are in `~/.agentholm` whichever account you use. To play on both, give one of them its own folder with `AGENTHOLM_HOME`.
+- **Watch mode needs hooks in the right folder.** Put them in `~/.claude-private/settings.json`, or try them on one session with `claude-private --settings ./claude-settings.local.json`. See [Connect Claude Code](#connect-claude-code).
+
+</details>
+
 ## The tool picks the place
 
 In both modes a creature walks to where its kind of work is done. The tool it uses decides.
