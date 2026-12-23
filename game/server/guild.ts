@@ -1,0 +1,279 @@
+import { randomBytes } from 'node:crypto';
+import { BANNERS } from '../../shared/protocol.ts';
+import { HEROES, leastUsed } from '../../shared/looks.ts';
+import { clip } from '../../shared/tools.ts';
+import type { Deed, Engines, Gives, Limit, Quest, Reward, ServerMessage } from '../shared/protocol.ts';
+import { DEEDS, RELICS, canLearn, pickRelic, rarityFor } from '../shared/rpg.ts';
+import type { Act, ActOf } from './acts.ts';
+import type { Feat } from './deeds.ts';
+import { enginePath } from './engine.ts';
+import { type Lands, checkFolder, searchFiles, shorten } from './lands.ts';
+import { type RunAgent, Session } from './session.ts';
+import type { Store } from './store.ts';
+import { World, headline } from './world.ts';
+
+/** Każdy proces Claude Code zajmuje kilkaset MB, więc bezczynny idzie spać. */
+const SLEEP_AFTER_MS = 15 * 60_000;
+const FILES_FRESH_MS = 8000;
+const MAX_QUESTS = 24;
+const MAX_CHRONICLE = 300;
+const UNTITLED = 'Nowa wyprawa';
+/** Rycerzem jest gracz. */
+const LEADERS = HEROES.filter((species) => species !== 'knight');
+
+export interface GuildOptions {
+  run: RunAgent;
+  store: Store;
+  lands: Lands;
+  engines: Engines;
+  emit: (message: ServerMessage) => void;
+  demo?: boolean;
+}
+
+interface Band {
+  quest: Quest;
+  cwd: string;
+  world: World;
+  session: Session;
+  /** Historia sprzed uruchomienia gry, wczytywana przy pierwszym otwarciu. */
+  recalled: Promise<void> | null;
+  files: { at: number; list: Promise<string[]> } | null;
+}
+
+/** Wszystkie wyprawy naraz i rycerz, który je zleca. */
+export class Guild {
+  invite: string | null = null;
+  private bands = new Map<string, Band>();
+  private options: GuildOptions;
+  private limit: Limit | null = null;
+  private nightWatch: NodeJS.Timeout;
+
+  constructor(options: GuildOptions) {
+    this.options = options;
+    for (const { quest, cwd, proofs } of options.store.data.quests) {
+      // Numery wpisów liczą się od nowa, więc dawne „nieprzeczytane” nic już nie znaczą.
+      const { world } = this.enlist({ ...quest, state: 'asleep', unread: [] }, cwd, proofs);
+      void this.look(world, cwd);
+    }
+    this.nightWatch = setInterval(() => this.lull(), 60_000);
+    this.nightWatch.unref();
+  }
+
+  get engines(): Engines {
+    return this.options.engines;
+  }
+
+  get quests(): Quest[] {
+    return [...this.bands.values()].map((band) => band.quest);
+  }
+
+  snapshot(): ServerMessage {
+    const worlds = [...this.bands.values()].map(({ world }) => world.snapshot());
+    return {
+      type: 'snapshot', quests: this.quests, actors: worlds.flatMap((w) => w.actors), petitions: worlds.flatMap((w) => w.petitions),
+      hero: this.options.store.data.hero, engines: this.options.engines, limit: this.limit, demo: this.options.demo ?? false, invite: this.invite,
+    };
+  }
+
+  /** Wyprawa w tym folderze: istniejąca albo nowa, żeby po starcie z terminala od razu pisać. */
+  async welcome(path: string, resume: string | null = null): Promise<string> {
+    const cwd = await checkFolder(path);
+    const known = [...this.bands.values()].find((band) => (resume ? band.quest.sessionId === resume : band.cwd === cwd));
+    this.invite = known?.quest.id ?? await this.embark({ act: 'embark', path: cwd, title: '', branch: null, from: null, resume, task: '' });
+    this.options.emit({ type: 'invite', quest: this.invite });
+    return this.invite;
+  }
+
+  async act(message: Act): Promise<unknown> {
+    const { store, lands } = this.options;
+    const { hero } = store.data;
+    switch (message.act) {
+      case 'prompt': return this.prompt(message);
+      case 'verdict': return this.band(message.id.slice(0, message.id.indexOf(':'))).session.answer(message.id, message.verdict);
+      case 'interrupt': return this.band(message.quest).session.interrupt();
+      case 'dismiss': return this.band(message.actor.split('/')[0]!).session.dismiss(message.actor);
+      case 'read': return this.read(this.band(message.quest));
+      case 'seen': return this.band(message.quest).world.seen(message.ids);
+
+      case 'projects': return lands.projects([...this.bands.values()].map(({ cwd, quest }) => ({ cwd, at: quest.touchedAt })));
+      case 'folders': return lands.folders(message.typed);
+      case 'survey': return lands.survey(this.options.demo ? message.path : await checkFolder(message.path));
+      case 'embark': return this.embark(message);
+      case 'welcome': return this.welcome(message.path, message.resume);
+      case 'rename': return this.band(message.quest).world.update({ title: message.title });
+      case 'tune': return this.band(message.quest).session.tune(message);
+      case 'finish': return this.finish(message);
+      case 'lore': return this.band(message.quest).session.lore();
+      case 'files': return this.findFiles(this.band(message.quest), message.query);
+      case 'changes': return lands.changes(this.band(message.quest).cwd);
+
+      case 'learn':
+        if (!canLearn(hero, message.talent)) throw new Error('Tego talentu jeszcze nie możesz rozwinąć.');
+        hero.talents[message.talent] = (hero.talents[message.talent] ?? 0) + 1;
+        return this.shareHero();
+      case 'wear':
+        if (message.relic === null) delete hero.worn[message.slot];
+        else if (hero.relics.includes(message.relic) && RELICS[message.relic]?.slot === message.slot) hero.worn[message.slot] = message.relic;
+        else throw new Error('Nie masz takiego reliktu.');
+        return this.shareHero();
+      case 'trial':
+        hero.wave = Math.max(hero.wave, message.wave);
+        return this.shareHero();
+      case 'engine': {
+        store.data.engine = this.options.engines.chosen = message.kind;
+        store.save();
+        // Zajęci dokończą na starym silniku, a wolni obudzą się już na nowym.
+        for (const { session } of this.bands.values()) if (session.idle) session.close();
+        this.options.emit({ type: 'engines', engines: this.options.engines });
+      }
+    }
+  }
+
+  close(): void {
+    clearInterval(this.nightWatch);
+    for (const { session } of this.bands.values()) session.close();
+    this.remember();
+    this.options.store.flush();
+  }
+
+  private band(id: string): Band {
+    const band = this.bands.get(id);
+    if (!band) throw new Error('Tej wyprawy już nie ma.');
+    return band;
+  }
+
+  private enlist(quest: Quest, cwd: string, proofs: string[] = []): Band {
+    const { run, engines } = this.options;
+    const world = new World(quest, cwd, {
+      emit: (message) => {
+        this.options.emit(message);
+        if (message.type === 'quest') this.remember();
+      },
+      onFeat: (feat) => this.reward(quest.id, feat),
+      onLimit: (limit) => {
+        this.limit = limit.blocked || limit.used !== null ? limit : null;
+        this.options.emit({ type: 'limit', limit: this.limit });
+      },
+      onGit: (since) => void this.look(world, cwd, since),
+    }, proofs);
+    const session = new Session({ run, world, cwd, engine: () => enginePath(engines) });
+    const band: Band = { quest, cwd, world, session, recalled: null, files: null };
+    this.bands.set(quest.id, band);
+    return band;
+  }
+
+  private async embark({ path, title, branch, from, resume, task }: ActOf<'embark'>): Promise<string> {
+    const { lands, demo, emit } = this.options;
+    if (this.bands.size >= MAX_QUESTS) throw new Error(`W obozie mieści się ${MAX_QUESTS} wypraw. Zakończ którąś.`);
+    const twin = resume && this.quests.find((q) => q.sessionId === resume);
+    if (twin) throw new Error(`Tę rozmowę prowadzi już wyprawa „${twin.title}”.`);
+    const folder = demo ? path : await checkFolder(path);
+    const cwd = branch ? await lands.fork(folder, branch, from) : folder;
+    const place = await lands.locate(cwd);
+    const talk = resume ? (await lands.survey(cwd)).talks.find((t) => t.id === resume) : null;
+    const { quest, world } = this.enlist({
+      id: randomBytes(6).toString('base64url').replace(/^-/, '_'), title: title || titleOf(task) || (talk && clip(talk.title, 60)) || UNTITLED,
+      project: place.name, path: shorten(cwd), branch: place.branch, worktree: place.worktree,
+      species: leastUsed(LEADERS, this.quests.map((q) => q.species), cwd), color: leastUsed(BANNERS.map((_, i) => i), this.quests.map((q) => q.color), cwd),
+      state: 'asleep', model: null, mode: 'default', sessionId: resume, context: null, cost: 0, objectives: [], unread: [], tests: null, xp: 0, touchedAt: Date.now(),
+    }, cwd);
+    emit({ type: 'quest', quest });
+    for (const actor of world.snapshot().actors) emit({ type: 'actor', actor });
+    this.remember();
+    const { session } = this.band(quest.id);
+    if (task.trim()) await session.prompt(task, null);
+    // Budzimy od razu, żeby podpowiedzi komend i pierwszy prompt nie czekały na start.
+    else session.start().catch(() => {});
+    return quest.id;
+  }
+
+  private async prompt({ quest: id, text, to, images }: ActOf<'prompt'>): Promise<void> {
+    const { quest, world, session } = this.band(id);
+    await this.read(this.band(id));
+    if (quest.title === UNTITLED && !text.startsWith('/')) world.update({ title: titleOf(text) || UNTITLED });
+    await session.prompt(text, to, images);
+  }
+
+  /** Agent sam przełącza gałęzie, a Ty możesz to zrobić w terminalu, więc podpis wyprawy i ciche commity czytamy z repo. */
+  private async look(world: World, cwd: string, since: number | null = null): Promise<void> {
+    const { lands } = this.options;
+    const place = await lands.locate(cwd).catch(() => null);
+    if (place?.branch) world.update({ branch: place.branch });
+    const tip = since === null ? null : await lands.tip(cwd).catch(() => null);
+    // Git zapisuje czas w pełnych sekundach.
+    if (tip && this.bands.has(world.quest.id) && tip.at > since! - 1000) world.committed(tip.hash, tip.subject);
+  }
+
+  private async read(band: Band): Promise<Gives['read']> {
+    const { quest, world, cwd } = band;
+    band.recalled ??= quest.sessionId && !world.snapshot().entries.length
+      ? this.options.lands.history(quest.sessionId, cwd).then((messages) => world.recall(messages), () => world.notice('Nie udało się wczytać wcześniejszej rozmowy.'))
+      : Promise.resolve();
+    await band.recalled;
+    return world.snapshot().entries;
+  }
+
+  private async findFiles(band: Band, query: string): Promise<string[]> {
+    if (!band.files || Date.now() - band.files.at > FILES_FRESH_MS) band.files = { at: Date.now(), list: this.options.lands.files(band.cwd) };
+    return searchFiles(await band.files.list, query);
+  }
+
+  /** Koniec wyprawy. Rozmowa zostaje na dysku, więc zawsze da się do niej wrócić. */
+  private async finish({ quest: id, success, removeWorktree }: ActOf<'finish'>): Promise<Reward> {
+    const { quest, session, cwd, world } = this.band(id);
+    const { store, lands, emit } = this.options;
+    session.close();
+    if (removeWorktree) await lands.unfork(cwd);
+    const { hero } = store.data;
+    // Nagroda należy się za zrobioną pracę, a nie za samo założenie i zamknięcie wyprawy.
+    const proven = success && (quest.xp > 0 || world.snapshot().entries.some((e) => e.type === 'say' && e.final));
+    let relic: string | null = null;
+    const before = quest.xp;
+    if (proven) {
+      relic = pickRelic(hero.relics, rarityFor(before), Math.random());
+      if (relic) hero.relics.push(relic);
+      this.reward(id, { kind: 'quest', text: quest.title });
+    }
+    this.bands.delete(id);
+    if (this.invite === id) this.invite = null;
+    emit({ type: 'farewell', id });
+    this.remember();
+    return { xp: quest.xp - before, relic };
+  }
+
+  private reward(id: string, feat: Feat): void {
+    const { quest, world } = this.band(id);
+    const { hero } = this.options.store.data;
+    const { xp } = DEEDS[feat.kind];
+    const deed: Deed = { ...feat, xp, at: Date.now(), quest: id, project: quest.project };
+    hero.xp += xp;
+    hero.tally[feat.kind]++;
+    hero.chronicle.push({ kind: feat.kind, text: feat.text, project: quest.project, xp, at: deed.at });
+    hero.chronicle.splice(0, hero.chronicle.length - MAX_CHRONICLE);
+    world.deed(feat, xp);
+    this.options.emit({ type: 'deed', deed, hero });
+    this.remember();
+  }
+
+  private shareHero(): void {
+    const { store, emit } = this.options;
+    emit({ type: 'hero', hero: store.data.hero });
+    store.save();
+  }
+
+  private remember(): void {
+    const { store } = this.options;
+    store.data.quests = [...this.bands.values()].map(({ quest, cwd, world }) => ({ quest, cwd, proofs: [...world.ledger.proofs] }));
+    store.save();
+  }
+
+  private lull(): void {
+    for (const { quest, session } of this.bands.values()) if (session.idle && Date.now() - quest.touchedAt > SLEEP_AFTER_MS) session.close();
+  }
+}
+
+/** Pierwsze zdanie zadania; gdy jest zbyt krótkie („Cześć!”), początek całości. */
+export function titleOf(task: string): string {
+  const first = headline(task).replace(/[.:]$/, '');
+  return clip(first.length < 12 ? task : first, 60);
+}

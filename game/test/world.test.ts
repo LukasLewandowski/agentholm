@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { Feat } from '../server/deeds.ts';
 import { World, headline } from '../server/world.ts';
 import type { ServerMessage } from '../shared/protocol.ts';
+import { questOf } from './helpers.ts';
 
 function game() {
   const sent: ServerMessage[] = [];
-  const world = new World({ project: 'sklep', path: '/sklep' }, (m) => sent.push(structuredClone(m)));
-  world.settle([{ name: 'code-reviewer', description: 'Czyta zmiany' }, { name: 'tester', description: 'Pisze testy' }]);
+  const feats: Feat[] = [];
+  const world = new World(questOf(), '/sklep', { emit: (m) => sent.push(structuredClone(m)), onFeat: (feat) => feats.push(feat) });
   const feed = (...messages: object[]) => messages.forEach((m) => world.handle(m as SDKMessage));
   const actor = (id: string) => world.snapshot().actors.find((a) => a.id === id);
-  return { world, sent, feed, actor, entries: () => world.snapshot().entries };
+  return { world, sent, feats, feed, actor, entries: () => world.snapshot().entries };
 }
 const say = (text: string, agent?: string) => ({ type: 'assistant', agent_id: agent, parent_tool_use_id: agent ? 'x' : null, message: { content: [{ type: 'text', text }] } });
 const use = (id: string, name: string, input: object, agent?: string) => ({ type: 'assistant', agent_id: agent, parent_tool_use_id: agent ? 'x' : null, message: { content: [{ type: 'tool_use', id, name, input }] } });
@@ -19,20 +21,23 @@ const started = (id: string, kind: string, extra = {}) => ({ type: 'system', sub
 const ended = (id: string, status = 'completed') => ({ type: 'system', subtype: 'task_notification', task_id: id, status, summary: 'streszczenie' });
 const success = (text = '') => ({ type: 'result', subtype: 'success', is_error: false, result: text });
 
-test('towarzysz idzie do budynku swojego narzędzia, a po turze wraca do gracza', () => {
+test('bohater idzie do budynku swojego narzędzia, a po turze wraca do ogniska z odpowiedzią', () => {
   const { world, feed, actor, entries } = game();
   world.prompt('Popraw koszyk', null);
-  assert.equal(actor('companion')!.status, 'thinking');
-  assert.equal(world.realm.busy, true);
+  assert.equal(actor('w1')!.status, 'thinking');
+  assert.equal(world.quest.state, 'busy');
 
   feed(use('1', 'Edit', { file_path: '/sklep/koszyk.ts', old_string: 'a', new_string: 'b' }));
-  assert.deepEqual([actor('companion')!.location, actor('companion')!.status, actor('companion')!.bubble], ['forge', 'working', 'Edit: koszyk.ts']);
+  assert.deepEqual([actor('w1')!.location, actor('w1')!.status, actor('w1')!.bubble], ['forge', 'working', 'Edit: koszyk.ts']);
   feed(result('1', 'ok'));
-  assert.equal(actor('companion')!.status, 'thinking');
+  assert.equal(actor('w1')!.status, 'thinking');
 
   feed(say('Gotowe. Reszta bez zmian.'), success('Gotowe. Reszta bez zmian.'));
-  assert.deepEqual([actor('companion')!.location, actor('companion')!.status, actor('companion')!.bubble], ['player', 'idle', 'Gotowe.']);
-  assert.equal(world.realm.busy, false);
+  assert.deepEqual([actor('w1')!.location, actor('w1')!.status, actor('w1')!.bubble], ['tavern', 'idle', 'Gotowe.']);
+  assert.equal(world.quest.state, 'ready');
+  assert.deepEqual(world.quest.unread, [entries().at(-1)!.id]);
+  world.seen(world.quest.unread);
+  assert.deepEqual(world.quest.unread, []);
   assert.deepEqual(entries().map((e) => e.type), ['prompt', 'tool', 'say']);
   assert.equal(entries().at(-1)!.type === 'say' && (entries().at(-1) as { final: boolean }).final, true);
 });
@@ -40,29 +45,29 @@ test('towarzysz idzie do budynku swojego narzędzia, a po turze wraca do gracza'
 test('równoległe narzędzia: praca trwa, dopóki nie skończy się ostatnie', () => {
   const { feed, actor } = game();
   feed(use('1', 'Read', { file_path: 'a' }), use('2', 'Bash', { command: 'npm test' }), result('1', ''));
-  assert.equal(actor('companion')!.status, 'working');
+  assert.equal(actor('w1')!.status, 'working');
   feed(result('2', 'ok'));
-  assert.equal(actor('companion')!.status, 'thinking');
+  assert.equal(actor('w1')!.status, 'thinking');
 });
 
-test('mieszkaniec bierze zadanie, a drugi taki sam subagent przychodzi portalem', () => {
-  const { feed, actor, entries } = game();
-  feed(started('a', 'code-reviewer'), started('b', 'code-reviewer'), use('1', 'Grep', { pattern: 'x' }, 'a'));
-  assert.deepEqual([actor('code-reviewer')!.location, actor('code-reviewer')!.status], ['library', 'working']);
-  assert.equal(actor('b')!.role, 'summoned');
-  assert.equal(actor('companion')!.status, 'idle', 'praca subagenta nie rusza towarzysza');
+test('subagent przychodzi portalem w barwach wyprawy, a po raporcie znika', () => {
+  const { feed, actor, entries, world } = game();
+  feed(started('a', 'code-reviewer'), started('b', 'Explore'), use('1', 'Grep', { pattern: 'x' }, 'a'));
+  assert.deepEqual([actor('w1/a')!.location, actor('w1/a')!.status, actor('w1/a')!.color, actor('w1/b')!.species], ['library', 'working', 2, 'eye']);
+  assert.equal(actor('w1')!.status, 'idle', 'praca subagenta nie rusza bohatera');
 
   feed(say('## Raport A', 'a'), ended('a'), ended('b'));
-  assert.deepEqual([actor('code-reviewer')!.status, actor('code-reviewer')!.location, actor('b')], ['idle', 'tavern', undefined]);
+  assert.deepEqual(world.snapshot().actors.map((a) => a.id), ['w1']);
   assert.deepEqual(entries().map((e) => e.type === 'report' && [e.who, e.title, e.text, e.ok]), [
-    ['code-reviewer', 'Zadanie a', '## Raport A', true], ['code-reviewer', 'Zadanie b', 'streszczenie', true],
+    ['code-reviewer', 'Zadanie a', '## Raport A', true], ['Explore', 'Zadanie b', 'streszczenie', true],
   ]);
+  assert.equal(world.quest.unread.length, 2);
 });
 
 test('komendy w tle i zadania porządkowe nie są postaciami', () => {
   const { feed, world } = game();
   feed(started('sh', 'x', { task_type: 'local_bash' }), started('dream', 'x', { ambient: true }));
-  assert.equal(world.snapshot().actors.length, 3);
+  assert.equal(world.snapshot().actors.length, 1);
 });
 
 test('prośba subagenta woła gracza i znika po odpowiedzi', () => {
@@ -71,12 +76,12 @@ test('prośba subagenta woła gracza i znika po odpowiedzi', () => {
   const ask = (id: string) => world.petition({ id, tool: 'Bash', reason: null, always: null, careful: false, preview: { kind: 'command', command: 'rm x', note: null } }, 'a');
   ask('p1');
   ask('p2');
-  assert.deepEqual([actor('tester')!.attention, actor('tester')!.status], [true, 'waiting']);
+  assert.deepEqual([actor('w1/a')!.attention, actor('w1/a')!.status], [true, 'waiting']);
   assert.equal(world.snapshot().petitions[0]!.who, 'tester');
   world.settlePetition('p1');
-  assert.equal(actor('tester')!.attention, true, 'druga prośba nadal czeka');
+  assert.equal(actor('w1/a')!.attention, true, 'druga prośba nadal czeka');
   world.settlePetition('p2');
-  assert.deepEqual([actor('tester')!.attention, actor('tester')!.status], [false, 'thinking']);
+  assert.deepEqual([actor('w1/a')!.attention, actor('w1/a')!.status], [false, 'thinking']);
 });
 
 test('słowa na żywo idą jako przyrosty, a gotowa wypowiedź nie dubluje wpisu', () => {
@@ -106,4 +111,69 @@ test('dymek dostaje pierwsze zdanie bez znaczników', () => {
   assert.equal(headline('## Werdykt: **do poprawy**\n\nReszta'), 'Werdykt: do poprawy');
   assert.equal(headline('---\n- Zmieniłem `a.ts` i b. Potem test.'), 'Zmieniłem a.ts i b.');
   assert.equal(headline(''), '');
+});
+
+test('cele agenta: TodoWrite w całości, a nowsze narzędzia pojedynczo', () => {
+  const { world, feed, feats } = game();
+  const todo = (...status: string[]) => use('t', 'TodoWrite', { todos: status.map((s, i) => ({ content: `Cel ${i}`, status: s })) });
+  feed(todo('in_progress', 'pending'), todo('completed', 'in_progress'), todo('completed', 'in_progress'));
+  assert.deepEqual(world.quest.objectives, [{ text: 'Cel 0', status: 'completed' }, { text: 'Cel 1', status: 'in_progress' }]);
+  assert.deepEqual(feats, [{ kind: 'objective', text: 'Cel 0' }], 'cel liczy się raz');
+
+  feed(todo('completed', 'completed'));
+  feed(use('c', 'TaskCreate', { subject: 'Nowy' }), { ...result('c', 'ok'), tool_use_result: { task: { id: '7', subject: 'Nowy' } } });
+  assert.deepEqual(world.quest.objectives, [{ text: 'Nowy', status: 'pending' }], 'po wykonaniu wszystkich zaczyna się nowa lista');
+  feed(use('u', 'TaskUpdate', { taskId: '7', status: 'completed' }), result('u', 'ok'));
+  assert.deepEqual(world.quest.objectives, [{ text: 'Nowy', status: 'completed' }]);
+  assert.deepEqual(feats.map((f) => f.text), ['Cel 0', 'Cel 1', 'Nowy']);
+});
+
+test('czyny z wyników narzędzi, także subagenta, a stan testów widać w wyprawie', () => {
+  const { world, feed, feats } = game();
+  feed(use('1', 'Bash', { command: 'npm test' }), result('1', 'ℹ fail 1', undefined, true));
+  assert.equal(world.quest.tests, 'red');
+  feed(started('a', 'tester'), use('2', 'Bash', { command: 'npm test' }, 'a'), result('2', 'ℹ pass 4\nℹ fail 0', 'a'));
+  assert.deepEqual([world.quest.tests, feats.map((f) => f.kind)], ['green', ['mended']]);
+});
+
+test('wczytana historia nie rusza postaci, nie daje punktów i nie udaje nowych zwojów', () => {
+  const { world, feats, entries, actor } = game();
+  const past = (type: 'user' | 'assistant', content: unknown) => ({ type, message: { content }, parent_tool_use_id: null });
+  world.recall([
+    past('user', '<command-name>/clear</command-name>'), past('user', 'Napraw testy'),
+    past('assistant', [{ type: 'text', text: 'Patrzę.' }, { type: 'tool_use', id: '1', name: 'Bash', input: { command: 'npm test' } }]),
+    past('user', [{ type: 'tool_result', tool_use_id: '1', content: 'ℹ fail 1', is_error: true }]),
+    past('assistant', [{ type: 'text', text: 'Gotowe.' }]), past('user', 'Dzięki'),
+  ]);
+  assert.deepEqual(entries().map((e) => [e.type, 'text' in e ? e.text : 'state' in e && e.state]), [['prompt', 'Napraw testy'], ['say', 'Patrzę.'], ['tool', 'failed'], ['say', 'Gotowe.'], ['prompt', 'Dzięki']]);
+  assert.deepEqual(entries().map((e) => e.type === 'say' && e.final), [false, false, false, true, false]);
+  assert.deepEqual([feats, world.quest.unread, world.quest.tests, actor('w1')!.status], [[], [], null, 'idle']);
+});
+
+test('po komendzie git i na koniec tury gra zagląda do repo, a po cichym commicie szuka go od startu komendy', () => {
+  const looks: (number | null)[] = [];
+  const feats: Feat[] = [];
+  let now = 1000;
+  const world = new World(questOf(), '/sklep', { emit: () => {}, onGit: (since) => looks.push(since), onFeat: (feat) => feats.push(feat), now: () => now });
+  const feed = (...messages: object[]) => messages.forEach((m) => world.handle(m as SDKMessage));
+  feed(use('1', 'Bash', { command: 'npm test' }), result('1', 'ok'), use('2', 'Read', { file_path: 'git.md' }), result('2', 'ok'));
+  assert.deepEqual(looks, []);
+  feed(use('3', 'Bash', { command: 'git switch -c nowa' }), result('3', ''), success());
+  assert.deepEqual(looks.splice(0), [null, null]);
+
+  feed(use('4', 'Bash', { command: 'git commit -q -m x' }));
+  now = 9000;
+  feed(result('4', ''));
+  assert.deepEqual(looks.splice(0), [1000]);
+  world.committed('abc1234', 'Po cichu');
+  assert.deepEqual(feats, [{ kind: 'commit', text: 'Po cichu' }]);
+  feed(use('5', 'Bash', { command: 'git commit -m x' }), result('5', '[main 7777777] Głośno'));
+  feed(use('6', 'Bash', { command: 'git commit -q -m x' }), result('6', 'hook odmówił', undefined, true));
+  assert.deepEqual(looks, [null, null], 'widocznego i nieudanego nie trzeba szukać');
+});
+
+test('ścieżka w podglądzie liczy się od folderu wyprawy', () => {
+  const { feed, entries } = game();
+  feed(use('1', 'Edit', { file_path: '/sklep/src/a.ts', old_string: 'a', new_string: 'b' }));
+  assert.deepEqual((entries()[0] as { preview: unknown }).preview, { kind: 'diff', file: 'src/a.ts', before: 'a', after: 'b' });
 });

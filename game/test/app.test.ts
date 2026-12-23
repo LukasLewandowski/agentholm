@@ -1,14 +1,21 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { type TestContext, test } from 'node:test';
 import { WebSocket } from 'ws';
 import { createApp } from '../server/app.ts';
 
 async function start(t: TestContext) {
   const received: unknown[] = [];
-  const app = createApp({ staticDir: import.meta.dirname, snapshot: () => ({ type: 'gone', id: 'stan' }), onMessage: (m) => received.push(m) });
+  const app = createApp({
+    staticDir: import.meta.dirname, snapshot: () => ({ type: 'gone', id: 'stan' }),
+    onAct: async (act) => {
+      received.push(act);
+      if (act.act === 'read') throw new Error('Nie ma takiej wyprawy');
+      return 'zrobione';
+    },
+  });
   app.server.listen(0, '127.0.0.1');
   await once(app.server, 'listening');
   t.after(() => app.close());
@@ -24,10 +31,22 @@ test('z tokenem: stan, a potem polecenia', async (t) => {
   socket.send(JSON.stringify({ type: 'hello', token: app.token }));
   const [data] = await once(socket, 'message');
   assert.deepEqual(JSON.parse(String(data)), { type: 'gone', id: 'stan' });
-  for (const bad of ['{', 'null', '{"type":"prompt","text":" ","to":null}', '{"type":"verdict","id":"1","verdict":{"decision":"hm"}}']) socket.send(bad);
-  socket.send(JSON.stringify({ type: 'prompt', text: 'Hej', to: null }));
-  while (!received.length) await new Promise((done) => setTimeout(done, 5));
-  assert.deepEqual(received, [{ type: 'prompt', text: 'Hej', to: null }]);
+  const replies: unknown[] = [];
+  socket.on('message', (m) => replies.push(JSON.parse(String(m))));
+  const ask = async (id: number, act: object) => {
+    socket.send(JSON.stringify({ type: 'ask', id, act }));
+    while (!replies.some((r) => (r as { id: number }).id === id)) await new Promise((done) => setTimeout(done, 5));
+    return replies.find((r) => (r as { id: number }).id === id) as { data?: unknown; error?: string };
+  };
+  // Śmieci bez numeru zostają bez odpowiedzi, a złe polecenia dostają powód.
+  for (const bad of ['{', 'null', '{"type":"ask","act":{"act":"projects"}}', '{"type":"hello","token":"x"}']) socket.send(bad);
+  for (const act of [{ act: 'prompt', quest: 'a', text: ' ', to: null }, { act: 'verdict', id: 'a:1', verdict: { decision: 'hm' } }, { act: 'rm' }, { act: 'embark', path: ' ' }]) {
+    assert.match((await ask(1 + replies.length, act)).error!, /nie zna/);
+  }
+  assert.deepEqual(received, []);
+  assert.deepEqual(await ask(50, { act: 'prompt', quest: 'a', text: 'Hej', to: null }), { type: 'reply', id: 50, data: 'zrobione' });
+  assert.deepEqual(received, [{ act: 'prompt', quest: 'a', text: 'Hej', to: null, images: [] }]);
+  assert.deepEqual(await ask(51, { act: 'read', quest: 'a' }), { type: 'reply', id: 51, error: 'Nie ma takiej wyprawy' });
 });
 
 test('bez tokenu polecenia nie działają, a nic nie wycieka', async (t) => {
@@ -36,7 +55,7 @@ test('bez tokenu polecenia nie działają, a nic nie wycieka', async (t) => {
   const heard: unknown[] = [];
   socket.on('message', (m) => heard.push(m));
   await once(socket, 'open');
-  socket.send(JSON.stringify({ type: 'prompt', text: 'rm -rf', to: null }));
+  socket.send(JSON.stringify({ type: 'ask', id: 1, act: { act: 'prompt', quest: 'a', text: 'rm -rf', to: null } }));
   app.broadcast({ type: 'gone', id: 'sekret' });
   socket.send(JSON.stringify({ type: 'hello', token: 'zgaduję' }));
   const [code] = await once(socket, 'close');
@@ -53,4 +72,19 @@ test('odrzuca obcą stronę, inny port na localhost, brak Origin i cudzy Host', 
   }
   const status = await new Promise((done) => request({ port, host: '127.0.0.1', headers: { host: 'evil.example' } }, (res) => done(res.statusCode)).end());
   assert.equal(status, 403);
+});
+
+test('zerwane w pół słowa obce połączenie nie wywraca serwera', async (t) => {
+  const { port, dial } = await start(t);
+  // Tak może zrobić każda strona otwarta obok: zła Origin i natychmiastowe zamknięcie.
+  for (let i = 0; i < 20; i++) {
+    const raw = connect(port, '127.0.0.1');
+    raw.on('error', () => {});
+    await once(raw, 'connect');
+    raw.write(`GET /ws HTTP/1.1\r\nHost: localhost:${port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nOrigin: http://evil.example\r\n\r\n`);
+    setImmediate(() => raw.resetAndDestroy());
+    await once(raw, 'close');
+  }
+  const socket = dial();
+  await once(socket, 'open');
 });

@@ -2,23 +2,26 @@ import { randomBytes } from 'node:crypto';
 import { type Server, createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { json, serveStatic } from '../../server/app.ts';
-import { hardenHeaders, ownHost, sameToken } from '../../server/guard.ts';
-import type { ClientMessage, ServerMessage } from '../shared/protocol.ts';
+import { hardenHeaders, ownHost, refuseUpgrade, sameToken } from '../../server/guard.ts';
+import type { ServerMessage } from '../shared/protocol.ts';
+import { ACT, type Act } from './acts.ts';
 
 const HELLO_TIMEOUT_MS = 5000;
-const MAX_MESSAGE = 2 * 1024 * 1024;
+/** Mieści kilka wklejonych zrzutów ekranu. */
+const MAX_MESSAGE = 40 * 1024 * 1024;
 
 export interface AppOptions {
   staticDir: string;
   snapshot: () => ServerMessage;
-  onMessage: (message: Exclude<ClientMessage, { type: 'hello' }>) => void;
+  /** To, co odda, wraca do przeglądarki jako odpowiedź, a wyjątek jako komunikat błędu. */
+  onAct: (act: Act) => Promise<unknown>;
 }
 
 /**
  * Kto może tu pisać, ten uruchamia komendy na tym komputerze. Dlatego Agentholmowe „tylko localhost”
  * nie wystarcza: każde połączenie musi podać jednorazowy token z linku, który wypisał terminal.
  */
-export function createApp({ staticDir, snapshot, onMessage }: AppOptions): {
+export function createApp({ staticDir, snapshot, onAct }: AppOptions): {
   server: Server; token: string; broadcast: (message: ServerMessage) => void; close: () => Promise<void>;
 } {
   const token = randomBytes(24).toString('base64url');
@@ -36,10 +39,7 @@ export function createApp({ staticDir, snapshot, onMessage }: AppOptions): {
   });
 
   server.on('upgrade', (req, socket, head) => {
-    if (req.url !== '/ws' || !ownHost(req) || req.headers.origin !== `http://${req.headers.host}`) {
-      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
-      return;
-    }
+    if (req.url !== '/ws' || !ownHost(req) || req.headers.origin !== `http://${req.headers.host}`) return refuseUpgrade(socket);
     sockets.handleUpgrade(req, socket, head, (client) => {
       const timeout = setTimeout(() => client.terminate(), HELLO_TIMEOUT_MS);
       client.on('error', () => client.terminate());
@@ -49,15 +49,23 @@ export function createApp({ staticDir, snapshot, onMessage }: AppOptions): {
       });
       client.on('message', (data) => {
         const message = parse(String(data));
-        if (!message) return;
-        if (message.type !== 'hello') {
-          if (trusted.has(client)) onMessage(message);
+        if (!trusted.has(client)) {
+          if (message?.type !== 'hello') return;
+          if (!sameToken(String(message.token), token)) return client.close(4401, 'zły token');
+          clearTimeout(timeout);
+          trusted.add(client);
+          client.send(JSON.stringify(snapshot()));
           return;
         }
-        if (!sameToken(message.token, token)) return client.close(4401, 'zły token');
-        clearTimeout(timeout);
-        trusted.add(client);
-        client.send(JSON.stringify(snapshot()));
+        if (message?.type !== 'ask' || typeof message.id !== 'number') return;
+        const { id } = message;
+        const reply = (outcome: { data?: unknown; error?: string }) => {
+          if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'reply', id, ...outcome } satisfies ServerMessage));
+        };
+        const act = ACT.safeParse(message.act);
+        if (!act.success) return reply({ error: `Gra nie zna takiego polecenia: ${act.error.issues[0]?.message ?? ''}` });
+        // Funkcja async zamienia też zwykły wyjątek w odrzuconą obietnicę.
+        (async () => onAct(act.data))().then((result) => reply({ data: result }), (error: unknown) => reply({ error: error instanceof Error ? error.message : String(error) }));
       });
     });
   });
@@ -77,32 +85,11 @@ export function createApp({ staticDir, snapshot, onMessage }: AppOptions): {
   };
 }
 
-function parse(data: string): ClientMessage | null {
-  let m: Record<string, unknown>;
+function parse(data: string): Record<string, unknown> | null {
   try {
-    m = JSON.parse(data) as Record<string, unknown>;
+    const message = JSON.parse(data) as unknown;
+    return typeof message === 'object' && message !== null ? (message as Record<string, unknown>) : null;
   } catch {
     return null;
-  }
-  if (typeof m !== 'object' || m === null) return null;
-  const text = (key: string) => typeof m[key] === 'string';
-  switch (m.type) {
-    case 'hello': return text('token') ? (m as ClientMessage) : null;
-    case 'prompt': return text('text') && (m.text as string).trim() && (m.to === null || text('to')) ? (m as ClientMessage) : null;
-    case 'verdict': return text('id') && isVerdict(m.verdict) ? (m as ClientMessage) : null;
-    case 'dismiss': return text('actorId') ? (m as ClientMessage) : null;
-    case 'interrupt': return { type: 'interrupt' };
-    default: return null;
-  }
-}
-
-function isVerdict(raw: unknown): boolean {
-  if (typeof raw !== 'object' || raw === null) return false;
-  const v = raw as Record<string, unknown>;
-  switch (v.decision) {
-    case 'allow': case 'always': return true;
-    case 'deny': return typeof v.message === 'string';
-    case 'answer': return typeof v.answers === 'object' && v.answers !== null;
-    default: return false;
   }
 }
