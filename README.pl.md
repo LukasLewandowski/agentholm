@@ -2,6 +2,9 @@
 
 [English version](README.md)
 
+> [!WARNING]
+> **Projekt eksperymentalny, w trakcie prac.** Agentholm wciąż powstaje i nie jest jeszcze dokładnie sprawdzony. Licz się z błędami i zmianami, które mogą coś zepsuć, i nie traktuj go na razie jako gotowego narzędzia.
+
 **Mroczne RPG, w którym pracujesz z Claude Code.** Chodzisz jako rycerz po obozie 3D i wysyłasz agentów na wyprawy, czyli do prawdziwych zadań w Twoich repozytoriach, po kilka naraz. Wracają z raportami i diffami, w razie potrzeby proszą o zgodę, a skończona praca daje Ci poziomy, talenty i relikty.
 
 Wolisz zostać w terminalu? [Tryb oglądania](#tryb-oglądania) pokazuje uruchomione tam sesje jako stwory w tym samym obozie.

@@ -2,6 +2,9 @@
 
 [Polska wersja](README.pl.md)
 
+> [!WARNING]
+> **Experimental, work in progress.** Agentholm is still being built and has not been thoroughly tested. Expect bugs and breaking changes, and don't treat it as a finished tool yet.
+
 **A dark-fantasy RPG for working with Claude Code.** You walk around a 3D encampment as a knight and send your agents on quests: real tasks in your own repositories, several at once. They come back with reports and diffs, ask for your approval when they need it, and finished work earns you levels, talents and relics.
 
 Prefer to stay in the terminal? [Watch mode](#watch-mode) shows the sessions you run there as creatures in the same encampment.
