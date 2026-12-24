@@ -8,6 +8,9 @@ import type { Slot } from './places/place.ts';
 import { HEARTH_LAYER } from './render/frame.ts';
 
 const SPEED = 6.2;
+/** Tyle sekund postać nabiera prędkości, a na tylu metrach przed celem zwalnia. */
+const START_TIME = 0.45;
+const BRAKE = 2.4;
 /** Minimalny pobyt przy budynku. Read trwa milisekundy, a praca ma być widoczna. */
 const MIN_STAY = 2.2;
 
@@ -51,6 +54,7 @@ export class Figure {
   private path: THREE.CurvePath<THREE.Vector3> | null = null;
   private pathLength = 0;
   private walked = 0;
+  private pace = 0;
   private stayed = Infinity;
   private heading = 0;
   private lane: number;
@@ -160,11 +164,15 @@ export class Figure {
     this.path = roadBetween(this.root.position, to, ROAD_RADIUS + this.lane);
     this.pathLength = this.path.getLength();
     this.walked = 0;
+    this.pace = 0;
   }
 
   private walk(dt: number): void {
     const path = this.path!;
-    this.walked += SPEED * dt;
+    // Rusza i staje płynnie: ciało zdąży się pochylić, a stopy wyhamować.
+    const brake = Math.sqrt(Math.min(1, (this.pathLength - this.walked) / BRAKE));
+    this.pace = Math.min(this.pace + (SPEED / START_TIME) * dt, SPEED * Math.max(brake, 0.22));
+    this.walked += this.pace * dt;
     const u = Math.min(this.walked / this.pathLength, 1);
     path.getPointAt(u, this.root.position);
     const tangent = path.getTangentAt(u);
@@ -191,10 +199,12 @@ export class Figure {
     if (this.marching) {
       const way = wayTo(position, goal);
       course = Math.atan2(way.x - position.x, way.z - position.z);
-      const step = Math.min(SPEED * (distance > 8 ? 1.6 : 1.1) * dt, distance - near);
+      this.pace = Math.min(this.pace + (SPEED / START_TIME) * dt, SPEED * (distance > 8 ? 1.6 : 1.1) * Math.max(0.25, Math.sqrt(Math.min(1, (distance - near) / BRAKE))));
+      const step = Math.min(this.pace * dt, distance - near);
       position.set(position.x + Math.sin(course) * step, 0, position.z + Math.cos(course) * step);
       keepClear(position);
     }
+    if (!this.marching) this.pace = 0;
     this.turn(course, dt);
   }
 

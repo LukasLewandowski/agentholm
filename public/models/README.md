@@ -30,6 +30,6 @@ Wrzuć tu pliki `.glb` (np. z paczek KayKit albo Kenney) i opisz je w `manifest.
 - **Stwory:** `eye`, `golem`, `dragon`, `imp`, `treant`, `skeleton`, `hound`, `wraith`
 - `rotation` w stopniach. Model ma patrzeć w stronę +Z.
 - `height` to wysokość wykrzyknika i kadr portretu. Domyślnie liczona z modelu.
-- `clips` to nazwy animacji w pliku. Sprawdzisz je na https://gltf-viewer.donmccurdy.com. Brakująca akcja używa `idle`.
+- `clips` to nazwy animacji w pliku. Sprawdzisz je na https://gltf-viewer.donmccurdy.com. Możesz też podać ruchy z walki: `backhand`, `whirl`, `dash` i `fall`. Bez nich `backhand` i `whirl` używają `slash`, a `dash` używa `walk`. Każda inna brakująca akcja używa `idle`.
 
 Kolor sesji zostaje widoczny jako krąg pod postacią, bo tekstury modelu nie są przemalowywane.
