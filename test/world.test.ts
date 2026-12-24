@@ -49,6 +49,7 @@ test('błąd składni w manifest.json zostawia modele proceduralne, a nie pustą
 for (const species of SPECIES) {
   test(`${SPECIES_LABEL[species]}: ma poprawną bryłę i zadaje ciosy w każdej pracy`, () => {
     const view = buildCreature(species, 3);
+    view.root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(view.root);
     const size = box.getSize(new THREE.Vector3());
     assert.ok([size.x, size.y, size.z].every((n) => Number.isFinite(n) && n > 0.3), `rozmiar ${size.toArray()}`);

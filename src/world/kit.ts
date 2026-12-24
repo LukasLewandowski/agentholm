@@ -100,19 +100,31 @@ export class Kit {
     return this;
   }
 
+  /** Oddaje sklejone dotąd części osobno, żeby można je było przypiąć do kości przed połączeniem. */
+  take(): { geometry: THREE.BufferGeometry; glow: boolean }[] {
+    const { solid, glow } = this.parts;
+    this.parts = { solid: [], glow: [] };
+    return [...solid.map((geometry) => ({ geometry, glow: false })), ...glow.map((geometry) => ({ geometry, glow: true }))];
+  }
+
   /** `material`: własna kopia, gdy bryła ma błyskać albo zmieniać barwę niezależnie od innych. */
   build(material?: THREE.Material): THREE.Group {
     const group = new THREE.Group();
-    for (const [name, parts] of Object.entries(this.parts)) {
-      if (!parts.length) continue;
-      const solid = name === 'solid';
-      const mesh = new THREE.Mesh(mergeGeometries(parts), solid ? material ?? (materials[this.kind] ??= surfaceMaterial({ for: this.kind })) : glow);
-      mesh.castShadow = mesh.receiveShadow = solid;
-      parts.forEach((p) => p.dispose());
-      group.add(mesh);
-    }
+    const meshes = Kit.merge(this.parts, this.kind, material);
+    if (meshes.length) group.add(...meshes);
     this.parts = { solid: [], glow: [] };
     return group;
+  }
+
+  /** Jedna siatka na materiał. */
+  static merge(all: Record<'solid' | 'glow', THREE.BufferGeometry[]>, kind: 'place' | 'creature', material?: THREE.Material): THREE.Mesh[] {
+    return (['solid', 'glow'] as const).filter((name) => all[name].length).map((name) => {
+      const solid = name === 'solid';
+      const mesh = new THREE.Mesh(mergeGeometries(all[name]), solid ? material ?? (materials[kind] ??= surfaceMaterial({ for: kind })) : glow);
+      mesh.castShadow = mesh.receiveShadow = solid;
+      all[name].forEach((part) => part.dispose());
+      return mesh;
+    });
   }
 
   /** Współrzędne faktury w jednostkach świata. Włókna (oś u) biegną wzdłuż najdłuższego wymiaru części. */

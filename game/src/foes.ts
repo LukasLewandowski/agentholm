@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildCreature } from '../../src/world/creatures/index.ts';
+import { PERIOD, STRIKE_AT } from '../../src/world/creatures/motion.ts';
 import type { Action, CreatureView } from '../../src/world/creatures/rig.ts';
 import type { Particles } from '../../src/world/particles.ts';
 import { FX_LAYER, HEARTH_LAYER, SCENE_GLSL, frame, sceneUniforms } from '../../src/world/render/frame.ts';
@@ -10,6 +11,8 @@ import { BREEDS, type Battle, type Foe, type FoeKind, type Orb } from './battle.
 export const SOUL: Record<FoeKind, string> = { imp: '#ff6a2c', skeleton: '#9ff0c8', hound: '#ff4a1f', wraith: '#8fb6ff', golem: '#ffb04a', dragon: '#ff3b2a' };
 const SIZE: Partial<Record<FoeKind, number>> = { imp: 0.82, golem: 1.18, dragon: 1.75 };
 const CLOTH = '#2b0d10';
+/** Tyle po ciosie ciało jeszcze go kończy, zanim odpocznie. */
+const FOLLOW_THROUGH = 0.25;
 const ADDITIVE = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending } as const;
 
 interface Body {
@@ -50,7 +53,10 @@ export class Foes {
 
   hit(foe: Foe, power: number): void {
     const body = this.bodies.get(foe.id);
-    if (body) body.lit = 1;
+    if (body) {
+      body.lit = 1;
+      body.view.jolt?.(foe.push.clone().setLength((BREEDS[foe.kind].heavy ? 5 : 10) * power));
+    }
     const at = foe.at.clone().setY(1.2 * (SIZE[foe.kind] ?? 1));
     for (let i = 0; i < 7 + power * 7; i++) {
       const a = Math.random() * 6.28;
@@ -157,15 +163,14 @@ export class Foes {
     const heat = fading > 0 ? 3 : 2.2;
     flash.value.set(soul.r * heat + body.lit * 0.7, soul.g * heat + body.lit * 0.7, soul.b * heat + body.lit * 0.7, glow);
 
-    const recoil = foe.state === 'reel' ? Math.sin(Math.min(foe.time / 0.32, 1) * Math.PI) * 0.45 : 0;
-    // Przed ciosem odchyla się i drży: to samo mówi znak na ziemi, ale patrzy się zwykle na wroga.
+    view.root.rotation.x = -fading * 0.5;
     const tension = foe.state === 'wind' ? foe.time / breed.windup : 0;
-    view.root.rotation.x = -recoil - tension * 0.22 + (foe.state === 'strike' ? 0.35 : 0);
-    view.root.position.x = tension > 0.5 ? Math.sin(t * 70) * 0.03 : 0;
     const walking = foe.state === 'chase' && foe.push.lengthSq() < 1;
-    const action: Action = walking ? 'walk' : foe.state === 'wind' || foe.state === 'strike' ? (breed.attack === 'orb' ? 'cast' : breed.attack === 'slam' ? 'hammer' : 'slash') : 'idle';
-    if (foe.state === 'wind' && foe.time <= dt) view.rush(0.08, 0.62 / breed.windup);
-    if (walking) view.rush((t * (0.9 + (foe.id % 5) * 0.05) * breed.speed * 0.42 + foe.id * 0.37) % 1, 0);
+    const attack: Action = breed.attack === 'orb' ? 'cast' : breed.attack === 'slam' ? 'hammer' : 'slash';
+    const attacking = foe.state === 'wind' || foe.state === 'strike' || (foe.state === 'rest' && foe.time < FOLLOW_THROUGH);
+    const action: Action = walking ? 'walk' : attacking ? attack : foe.state === 'dying' ? 'fall' : 'idle';
+    // Zamach trwa tyle, ile zapowiedź, więc broń trafia dokładnie wtedy, gdy liczy się cios.
+    if (foe.state === 'wind' && foe.time <= dt) view.rush(0.08, ((STRIKE_AT - 0.08) * PERIOD[attack]) / breed.windup);
     view.animate(action, t, dt);
 
     bar.visible = foe.health < foe.max && foe.health > 0;

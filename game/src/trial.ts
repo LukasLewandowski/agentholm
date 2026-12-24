@@ -230,6 +230,7 @@ export class Trial {
       case 'hurt':
         stage.pipeline.pulse.color.copy(HURT);
         this.pain = Math.min(0.8, 0.42 + event.damage / 70);
+        player.flinch(event.from, event.damage);
         this.number(player.position.clone().setY(2.9), `-${Math.round(event.damage)}`, 'pain');
         this.stop(0.07);
         stage.shake(0.3 + event.damage / 70);

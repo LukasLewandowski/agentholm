@@ -8,6 +8,8 @@ import { type Hero, RELICS } from '../shared/rpg.ts';
 import { Trail } from './trail.ts';
 
 const SPEED = 7.2;
+/** Jak szybko nabiera i wytraca prędkość, 1/s: ruch jest miękki, a klawisze nadal odpowiadają od razu. */
+const GRIP = 15;
 const MOVES: Record<string, [x: number, z: number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
@@ -68,6 +70,8 @@ export class Player {
   private step = 0;
   private dash = { left: 0, angle: 0 };
   private paced = 0;
+  /** Prędkość, z jaką naprawdę biegnie, i jej kierunek. */
+  private run = { speed: 0, angle: 0 };
   private aura: string | null = null;
   private motes = 0;
   /** Dokąd prowadzi klik myszą. `at` wroga porusza się razem z nim. */
@@ -138,6 +142,12 @@ export class Player {
     return true;
   }
 
+  /** Cios wroga odgina ciało w przeciwną stronę. */
+  flinch(from: THREE.Vector3, damage: number): void {
+    const push = this.position.clone().sub(from).setY(0);
+    if (push.lengthSq() > 1e-4) this.view.jolt?.(push.setLength(6 + damage * 0.35));
+  }
+
   evade(camera: THREE.Camera): void {
     if (this.fallen || this.wait.dash > 0) return;
     const to = this.direction(camera);
@@ -198,6 +208,14 @@ export class Player {
         }
       }
     }
+    const { run } = this;
+    if (this.swing || this.dash.left > 0 || this.fallen) [run.speed, run.angle] = [Math.min(speed, SPEED), along];
+    else {
+      run.speed = THREE.MathUtils.damp(run.speed, speed, GRIP, dt);
+      if (to === null) along = run.angle;
+      else run.angle = along;
+      speed = run.speed < 0.3 && to === null ? 0 : run.speed;
+    }
     if (speed > 0) {
       position.set(position.x + Math.sin(along) * speed * dt, 0, position.z + Math.cos(along) * speed * dt);
       keepClear(position);
@@ -212,9 +230,10 @@ export class Player {
     }
 
     const { root } = this.view;
-    root.rotation.set(THREE.MathUtils.damp(root.rotation.x, this.fallen ? -1.45 : this.dash.left > 0 ? 0.32 : 0, this.fallen ? 5 : 16, dt), this.heading + spin, 0);
+    root.rotation.set(THREE.MathUtils.damp(root.rotation.x, this.fallen ? -1.45 : 0, this.fallen ? 5 : 9, dt), this.heading + spin, 0);
     root.position.y = THREE.MathUtils.damp(root.position.y, this.fallen ? 0.35 : 0, 6, dt);
-    this.view.animate(this.swing ? (this.swing.kind === 'whirl' ? 'whirl' : COMBO[this.swing.step]!.action) : walking ? 'walk' : 'idle', t, dt);
+    const action: Action = this.fallen ? 'fall' : this.swing ? (this.swing.kind === 'whirl' ? 'whirl' : COMBO[this.swing.step]!.action) : this.dash.left > 0 ? 'dash' : walking ? 'walk' : 'idle';
+    this.view.animate(action, t, dt);
     this.advance(dt);
     this.trail.update(dt, this.swing !== null && this.swing.time < this.swing.end - 0.05);
     if (this.aura) this.shine(dt, glow, this.aura);

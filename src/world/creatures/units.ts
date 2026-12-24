@@ -5,7 +5,7 @@ import { BONE, DARK_IRON, IRON, LEATHER, TARNISH, arm, cloak, drape, embers, hoo
 import { Rig } from './rig.ts';
 
 function eye(cloth: string): Rig {
-  const rig = new Rig(11, { height: 1.75, scale: 1.25, hover: 0.55, lunges: true });
+  const rig = new Rig(11, { height: 1.75, scale: 1.25, hover: 0.55, lunges: true, stiff: true, hip: 0.8 });
   const flesh = '#33211f';
   const pale = '#4d3530';
   rig.skins = { [flesh]: 'skin', [pale]: 'skin', '#8a7450': 'skin' };
@@ -41,20 +41,24 @@ function eye(cloth: string): Rig {
       k.add(cone(0.021, 0.13 - Math.abs(i % 2) * 0.035, 5), BONE, { at: [x, 0.565, z], rot: [Math.PI + 0.2, 0, 0], finish: 'smooth' });
       k.add(cone(0.019, 0.11 - Math.abs((i + 1) % 2) * 0.03, 5), BONE, { at: [x + 0.024, 0.465, z - 0.012], rot: [-0.15, 0, 0], finish: 'smooth' });
     }
-    // Czułki zakończone żarzącymi się źrenicami.
+  });
+  // Czułki zakończone żarzącymi się źrenicami rozglądają się osobno od wielkiego oka.
+  rig.part('head', [0, 1.1, -0.12], (k) => {
     for (let i = 0; i < 9; i++) {
       const a = -1.35 + (i / 8) * 2.7;
       const h = 0.36 + Math.cos(a) * 0.3 + (i % 2) * 0.1;
-      const tip: Vec3 = [Math.sin(a) * 0.8, 1.16 + h * 0.8, -0.2 + (i % 3) * 0.16];
-      k.add(tube([[Math.sin(a) * 0.36, 1.1, -0.12], [Math.sin(a) * 0.66, 1.18 + h * 0.2, -0.26], [Math.sin(a) * 0.62, 1.16 + h * 0.55, -0.2], tip], 0.028, 12), pale, { finish: 'smooth' });
+      const tip: Vec3 = [Math.sin(a) * 0.8, 0.06 + h * 0.8, -0.08 + (i % 3) * 0.16];
+      k.add(tube([[Math.sin(a) * 0.36, 0, 0], [Math.sin(a) * 0.66, 0.08 + h * 0.2, -0.14], [Math.sin(a) * 0.62, 0.06 + h * 0.55, -0.08], tip], 0.028, 12), pale, { finish: 'smooth' });
       k.add(ball(0.05, 10), flesh, { at: tip, finish: 'smooth' });
       k.add(ball(0.024, 8), '#ff5a1a', { at: [tip[0], tip[1], tip[2] + 0.036], finish: 'glow', power: 2.4 });
     }
+  });
+  rig.part('body', [0, 0, 0], (k) => {
     // Kajdany w barwie sesji.
     k.add(ring(0.51, 0.03, 34), DARK_IRON, { at: [0, 0.8, -0.14], finish: 'metal' });
     for (const s of [-1, 1]) k.add(rag(0.2, 0.75, s + 2), cloth, { finish: 'smooth', at: [s * 0.46, 0.84, -0.16], rot: [0.1, s * 0.6, s * 0.12], shade: 0.6 });
   });
-  rig.part('tail', [0, 0.36, -0.04], (k) => {
+  rig.trailing([0, 0.36, -0.04], [[0, 0.05, 0], [0, -0.2, 0], [0, -0.42, 0], [0, -0.62, 0], [0, -0.82, 0]], (k) => {
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
       const [x, z] = [Math.cos(a) * 0.2, Math.sin(a) * 0.17];
@@ -65,7 +69,7 @@ function eye(cloth: string): Rig {
 }
 
 function golem(cloth: string): Rig {
-  const rig = new Rig(12, { height: 2.15, scale: 1.3, rest: { body: [0.08, 0, 0], armL: [-0.16, 0, 0.12], armR: [-0.16, 0, -0.12] } });
+  const rig = new Rig(12, { height: 2.15, scale: 1.3, arm: 1, boulders: true, twoFisted: true, heavy: true, rest: { body: [0.08, 0, 0], armL: [-0.16, 0, 0.12], armR: [-0.16, 0, -0.12] } });
   const stone = '#48464a';
   const dark = '#343338';
   const core = '#ff6a1c';
@@ -76,7 +80,7 @@ function golem(cloth: string): Rig {
     rig.part(s > 0 ? 'legL' : 'legR', [s * 0.26, 0.78, 0], (k) => {
       boulders(k, [[0, -0.1, 0, 0.2], [s * 0.02, -0.3, 0.03, 0.17], [0, -0.5, 0, 0.19]]);
       k.add(box(0.36, 0.18, 0.46), dark, { at: [0, -0.68, 0.05], rot: [0, s * 0.12, 0] });
-    }, 'root');
+    });
   }
   rig.part('body', [0, 0, 0], (k) => {
     boulders(k, [
@@ -112,7 +116,7 @@ function golem(cloth: string): Rig {
 
 /** Wiwerna: długa szyja, kolczasty grzbiet, skrzydła zamiast przednich łap. */
 function dragon(cloth: string): Rig {
-  const rig = new Rig(13, { height: 2.05, scale: 1.3, hover: 0.35, lunges: true, rest: { wingL: [0.1, 0.3, 0.12], wingR: [0.1, -0.3, -0.12] } });
+  const rig = new Rig(13, { height: 2.05, scale: 1.3, hover: 0.35, lunges: true, hip: 0.8, flap: [6.5, 0.42], rest: { wingL: [0.1, 0.3, 0.12], wingR: [0.1, -0.3, -0.12] } });
   const scale = '#28322c';
   const belly = '#594c37';
   rig.skins = { [scale]: 'scales', [belly]: 'leather', '#14181a': 'bone' };
@@ -154,16 +158,20 @@ function dragon(cloth: string): Rig {
     embers(k, 0.062, 0.125, 0.066, '#ffb224', 0.014);
   });
   for (const s of [-1, 1]) rig.part(s > 0 ? 'wingL' : 'wingR', [s * 0.13, 1.06, -0.2], (k) => wing(k, s, 1.65, '#3a1d18', scale));
-  rig.part('tail', [0, 0.72, -0.42], (k) => {
+  rig.trailing([0, 0.72, -0.42], [[0, 0.04, 0.12], [0.02, -0.1, -0.12], [-0.02, -0.26, -0.45], [-0.11, -0.34, -0.8], [0.12, -0.17, -1.24]], (k) => {
     k.add(horn([[0, 0.04, 0.12], [0.04, -0.2, -0.28], [-0.12, -0.36, -0.72], [0.1, -0.24, -1.15]], 0.15), scale, { finish: 'smooth' });
-    for (let i = 0; i < 6; i++) k.add(plate([[-0.025, 0], [0.03, 0], [-0.04, 0.1]], 0.012), '#14181a', { at: [0, 0.03 - i * 0.05, -0.12 - i * 0.12], rot: [-0.9, Math.PI / 2, 0] });
+    const ridge = new THREE.CatmullRomCurve3([[0, 0.04, 0.12], [0.04, -0.2, -0.28], [-0.12, -0.36, -0.72], [0.1, -0.24, -1.15]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    for (let i = 0; i < 6; i++) {
+      const p = ridge.getPointAt(0.2 + i * 0.12);
+      k.add(plate([[-0.025, 0], [0.03, 0], [-0.04, 0.1]], 0.012), '#14181a', { at: [p.x, p.y + 0.11 - i * 0.015, p.z], rot: [-0.9, Math.PI / 2, 0] });
+    }
     k.add(horn([[0.1, -0.24, -1.08], [0.13, -0.17, -1.24], [0.12, -0.04, -1.36]], 0.045), BONE, { finish: 'smooth' });
   });
   return rig;
 }
 
 function imp(cloth: string): Rig {
-  const rig = new Rig(14, { height: 1.95, scale: 1.32, hover: 0.25, rest: { body: [0.24, 0, 0], armL: [-0.55, 0, 0.32], armR: [-0.6, 0, -0.28], wingL: [0, 0.42, 0.1], wingR: [0, -0.42, -0.1] } });
+  const rig = new Rig(14, { height: 1.95, scale: 1.32, hover: 0.25, thrust: true, carry: -0.35, march: -0.15, hip: 0.84, rest: { body: [0.24, 0, 0], armL: [-0.55, 0, 0.32], armR: [-0.6, 0, -0.28], wingL: [0, 0.42, 0.1], wingR: [0, -0.42, -0.1] } });
   const stone = '#3c3f45';
   const dark = '#2a2c31';
   rig.skins = { [stone]: 'stone', [dark]: 'stone', '#17181b': 'stone' };
@@ -198,14 +206,14 @@ function imp(cloth: string): Rig {
   const limb = { upper: stone, lower: dark, hand: '#17181b', bulk: 1.05 };
   const claws = (k: Kit) => { for (const o of [-0.022, 0, 0.022]) k.add(horn([[o, -0.7, 0.03], [o * 1.6, -0.78, 0.06], [o * 1.8, -0.84, 0.03]], 0.013), '#17181b', { finish: 'smooth' }); };
   rig.part('armL', [0.23, 1.33, 0], (k) => { arm(k, 0.7, limb); claws(k); });
-  rig.part('armR', [-0.23, 1.33, 0], (k) => {
-    arm(k, 0.7, limb);
+  rig.part('armR', [-0.23, 1.33, 0], (k) => arm(k, 0.7, limb));
+  rig.hold('R', (k) => {
     k.add(cyl(0.015, 0.018, 1.6, 7), '#1d1613', { at: [0, -0.68, 0.32], rot: [Math.PI / 2, 0, 0] });
     for (const x of [-0.1, 0, 0.1]) k.add(plate([[-0.016, 0], [0.016, 0], [0.024, x ? 0.16 : 0.22], [0, x ? 0.28 : 0.4], [-0.024, x ? 0.16 : 0.22]], 0.012), IRON, { at: [x, -0.68, 1.12], rot: [Math.PI / 2, 0, 0], finish: 'metal' });
     k.add(box(0.23, 0.026, 0.03), DARK_IRON, { at: [0, -0.68, 1.12], finish: 'metal' });
   });
   for (const s of [-1, 1]) rig.part(s > 0 ? 'wingL' : 'wingR', [s * 0.1, 1.28, -0.15], (k) => wing(k, s, 1.35, '#25262b', dark));
-  rig.part('tail', [0, 0.84, -0.1], (k) => {
+  rig.trailing([0, 0.84, -0.1], [[0, 0, 0], [0.02, -0.17, -0.16], [0.07, -0.27, -0.38], [0.13, -0.28, -0.6], [0.04, -0.1, -0.82]], (k) => {
     k.add(horn([[0, 0, 0], [0.02, -0.22, -0.24], [0.14, -0.3, -0.56], [0.04, -0.1, -0.82]], 0.045), dark, { finish: 'smooth' });
     k.add(plate([[0, 0.12], [0.05, 0], [0, 0.02], [-0.05, 0]], 0.012), '#17181b', { at: [0.04, -0.1, -0.82], rot: [-0.7, 0, 0] });
   });
@@ -213,7 +221,7 @@ function imp(cloth: string): Rig {
 }
 
 function treant(cloth: string): Rig {
-  const rig = new Rig(15, { height: 2.65, scale: 1.3, rest: { body: [0.05, 0, 0], armL: [-0.2, 0, 0.22], armR: [-0.25, 0, -0.22] } });
+  const rig = new Rig(15, { height: 2.65, scale: 1.3, arm: 1, twoFisted: true, heavy: true, rest: { body: [0.05, 0, 0], armL: [-0.2, 0, 0.22], armR: [-0.25, 0, -0.22] } });
   const bark = '#33291f';
   const pale = '#453829';
   rig.skins = { [bark]: 'bark', [pale]: 'bark', '#2b3320': 'fur', '#3a3f24': 'fur' };
@@ -224,7 +232,7 @@ function treant(cloth: string): Rig {
         k.add(tube([[Math.cos(a) * 0.07, 0.05, Math.sin(a) * 0.07], [Math.cos(a + 0.8) * 0.085, -0.32, Math.sin(a + 0.8) * 0.085], [Math.cos(a + 1.5) * 0.09, -0.66, Math.sin(a + 1.5) * 0.09]], 0.07, 10), i % 2 ? bark : pale, { jitter: 0.12 });
       }
       for (let i = 0; i < 6; i++) k.add(horn([[0, -0.62, 0], [Math.cos(i * 1.05) * 0.18, -0.68, Math.sin(i * 1.05) * 0.18], [Math.cos(i * 1.05 + 0.3) * 0.36, -0.75, Math.sin(i * 1.05 + 0.3) * 0.36]], 0.055), bark);
-    }, 'root');
+    });
   }
   rig.part('body', [0, 0, 0], (k) => {
     // Tułów spleciony z korzeni.
@@ -276,14 +284,14 @@ function treant(cloth: string): Rig {
 }
 
 function skeleton(cloth: string): Rig {
-  const rig = new Rig(16, { height: 1.95, scale: 1.45, rest: { body: [0.07, 0, 0], armL: [-0.55, 0, 0.14], armR: [-0.35, 0, -0.16] } });
+  const rig = new Rig(16, { height: 1.95, scale: 1.45, carry: 0.25, march: -0.9, rest: { body: [0.07, 0, 0], armL: [-0.55, 0, 0.14], armR: [-0.35, 0, -0.16] } });
   const bones = { upper: BONE, lower: BONE, hand: BONE, bulk: 0.52 };
   for (const s of [-1, 1]) {
     rig.part(s > 0 ? 'legL' : 'legR', [s * 0.09, 0.94, 0], (k) => {
       leg(k, 0.94, { ...bones, bulk: 0.5 });
       if (s > 0) k.add(cyl(0.062, 0.048, 0.3, 10), '#4a3626', { at: [0, -0.66, 0], finish: 'metal' });
       k.add(ball(0.045, 8), BONE, { at: [0, -0.45, 0.01], finish: 'smooth' });
-    }, 'root');
+    });
   }
   rig.part('body', [0, 0, 0], (k) => {
     k.add(ball(0.12, 12), BONE, { at: [0, 0.97, 0], scale: [1.2, 0.55, 0.8], finish: 'smooth' });
@@ -305,16 +313,16 @@ function skeleton(cloth: string): Rig {
     k.add(cone(0.02, 0.13, 5), DARK_IRON, { at: [0, 0.37, -0.01], finish: 'metal' });
     k.add(plate([[-0.012, 0.1], [0.012, 0.1], [0.012, -0.03], [-0.012, -0.03]], 0.014), DARK_IRON, { at: [0, 0.13, 0.13], finish: 'metal' });
   });
-  rig.part('armL', [0.215, 1.47, 0], (k) => {
-    arm(k, 0.7, bones);
+  rig.part('armL', [0.215, 1.47, 0], (k) => arm(k, 0.7, bones));
+  rig.hold('L', (k) => {
     // Okrągła tarcza: deski, żelazna obręcz, umbo.
     const tilt = 0.5;
     for (let i = -2; i <= 2; i++) k.add(box(0.108, Math.sqrt(0.074 - (i * 0.108) ** 2) * 2, 0.025), i % 2 ? cloth : '#3a2a1d', { at: [0.05 + i * 0.108, -0.48, 0.1], rot: [tilt, 0, 0], jitter: 0.12 });
     k.add(ring(0.275, 0.019, 28), IRON, { at: [0.05, -0.48, 0.1], rot: [tilt, 0, 0], finish: 'metal' });
     k.add(ball(0.07, 12), IRON, { at: [0.05, -0.475, 0.125], scale: [1, 1, 0.75], finish: 'metal' });
   });
-  rig.part('armR', [-0.215, 1.47, 0], (k) => {
-    arm(k, 0.7, bones);
+  rig.part('armR', [-0.215, 1.47, 0], (k) => arm(k, 0.7, bones));
+  rig.hold('R', (k) => {
     sword(k, -0.68, 0.98, '#6b5a48', TARNISH, 0.036);
   });
   cloak(rig, 1.47, cloth, { width: 0.42, length: 1.05, tatter: 0.5 });
@@ -323,7 +331,7 @@ function skeleton(cloth: string): Rig {
 
 /** Cerber: trójgłowy ogar z żarem pod skórą. */
 function hound(cloth: string): Rig {
-  const rig = new Rig(17, { height: 1.5, scale: 1.45, lunges: true, rest: { tail: [0.35, 0, 0] } });
+  const rig = new Rig(17, { height: 1.5, scale: 1.45, lunges: true });
   const hide = '#211a1a';
   const flesh = '#35211e';
   const core = '#ff5a14';
@@ -340,10 +348,10 @@ function hound(cloth: string): Rig {
     k.add(ball(0.075, 10), hide, { at: [0, -0.77, 0.05], scale: [1, 0.55, 1.35], finish: 'smooth' });
     for (const o of [-0.04, 0, 0.04]) k.add(horn([[o, -0.76, 0.12], [o * 1.3, -0.77, 0.18], [o * 1.4, -0.82, 0.21]], 0.017), BONE, { finish: 'smooth' });
   };
-  rig.part('legL', [0.2, 0.82, 0.32], (k) => limb(k, 1, false), 'root');
-  rig.part('legR', [-0.2, 0.82, 0.32], (k) => limb(k, -1, false), 'root');
-  rig.part('hindL', [0.17, 0.82, -0.5], (k) => limb(k, 1, true), 'root');
-  rig.part('hindR', [-0.17, 0.82, -0.5], (k) => limb(k, -1, true), 'root');
+  rig.part('legL', [0.2, 0.82, 0.32], (k) => limb(k, 1, false));
+  rig.part('legR', [-0.2, 0.82, 0.32], (k) => limb(k, -1, false));
+  rig.part('hindL', [0.17, 0.82, -0.5], (k) => limb(k, 1, true));
+  rig.part('hindR', [-0.17, 0.82, -0.5], (k) => limb(k, -1, true));
   rig.part('body', [0, 0, 0], (k) => {
     k.add(ball(0.3, 20), hide, { at: [0, 0.92, 0.26], scale: [0.95, 1.08, 1.15], finish: 'smooth', shade: 0.5 });
     k.add(ball(0.235, 18), hide, { at: [0, 0.9, -0.46], scale: [0.95, 1, 1.1], finish: 'smooth', shade: 0.5 });
@@ -376,7 +384,7 @@ function hound(cloth: string): Rig {
       }
     }
   });
-  rig.part('tail', [0, 0.95, -0.66], (k) => {
+  rig.trailing([0, 0.95, -0.66], [[0, 0, 0.06], [0.01, 0.03, -0.18], [-0.05, 0.14, -0.4], [-0.05, 0.33, -0.57], [0.05, 0.6, -0.6]], (k) => {
     k.add(horn([[0, 0, 0.06], [0.02, 0.05, -0.26], [-0.1, 0.24, -0.5], [0.04, 0.46, -0.62]], 0.065), hide, { finish: 'smooth' });
     k.add(horn([[0.03, 0.44, -0.61], [0.07, 0.54, -0.62], [0.05, 0.66, -0.55]], 0.03), core, { finish: 'glow', power: 1.8 });
   });
@@ -385,7 +393,7 @@ function hound(cloth: string): Rig {
 
 /** Upiór: pusty kaptur, strzępy całunu i latarnia z duszą. */
 function wraith(cloth: string): Rig {
-  const rig = new Rig(18, { height: 2.05, scale: 1.4, hover: 0.32, rest: { body: [0.12, 0, 0], armL: [-1.05, 0, 0.2], armR: [-0.8, 0, -0.26] } });
+  const rig = new Rig(18, { height: 2.05, scale: 1.4, hover: 0.32, arm: 0.78, rest: { body: [0.12, 0, 0], armL: [-1.05, 0, 0.2], armR: [-0.8, 0, -0.26] } });
   const shroud = '#2c3536';
   const soul = '#7cc9e8';
   rig.part('body', [0, 0, 0], (k) => {
@@ -411,7 +419,8 @@ function wraith(cloth: string): Rig {
       arm(k, 0.78, { upper: '#6e7771', lower: '#6e7771', hand: '#6e7771', bulk: 0.55 });
       k.add(drape([[0.14, -0.62], [0.1, -0.4], [0.075, -0.18], [0.06, 0.02]], { folds: 5, depth: 0.2, tatter: 0.34, squash: 1.1, seed: s + 3 }), shroud, { finish: 'smooth', shade: 0.6 });
       for (let i = 0; i < 4; i++) k.add(horn([[(i - 1.5) * 0.018, -0.78, 0.03], [(i - 1.5) * 0.034, -0.9, 0.06], [(i - 1.5) * 0.03, -1.0, 0.0]], 0.011), '#8b928a', { finish: 'smooth' });
-      if (s < 0) return;
+    });
+    if (s > 0) rig.hold('L', (k) => {
       // Latarnia: oś w dół względem świata, bo ręka jest wyciągnięta do przodu.
       const hang: [number, number, number] = [1.0, 0, 0];
       const p = (d: number): Vec3 => [0, -0.84 - d * 0.5, 0.06 - d * 0.87];

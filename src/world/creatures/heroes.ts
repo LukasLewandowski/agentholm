@@ -5,7 +5,7 @@ import { BONE, DARK_IRON, IRON, LEATHER, SKIN, TARNISH, arm, cloak, drape, ember
 import { Rig } from './rig.ts';
 
 function mage(cloth: string): Rig {
-  const rig = new Rig(1, { height: 2.05, scale: 1.52, rest: { armL: [-0.35, 0, 0.16], armR: [-0.55, 0, -0.14] } });
+  const rig = new Rig(1, { height: 2.05, scale: 1.52, staff: true, rest: { armL: [-0.35, 0, 0.16], armR: [-0.55, 0, -0.14] } });
   const robe = '#23242c';
   rig.skins = { '#a29d92': 'fur', '#87837a': 'fur' };
   rig.part('body', [0, 0, 0], (k) => {
@@ -45,8 +45,8 @@ function mage(cloth: string): Rig {
     k.add(box(0.055, 0.1, 0.045), SKIN, { at: [0, -0.68, 0.02], finish: 'smooth' });
   };
   rig.part('armL', [0.21, 1.47, 0], sleeve);
-  rig.part('armR', [-0.21, 1.47, 0], (k) => {
-    sleeve(k);
+  rig.part('armR', [-0.21, 1.47, 0], sleeve);
+  rig.hold('R', (k) => {
     const tilt: [number, number, number] = [0.55, 0, 0];
     k.add(tube([[0, -1.62, -0.52], [0.015, -0.9, -0.12], [-0.01, -0.1, 0.36], [0, 0.42, 0.68]], 0.02, 14), '#2b1f16', { finish: 'smooth' });
     for (let i = 0; i < 4; i++) {
@@ -60,10 +60,10 @@ function mage(cloth: string): Rig {
 }
 
 function smith(cloth: string): Rig {
-  const rig = new Rig(2, { height: 1.55, scale: 1.55, rest: { armL: [-0.2, 0, 0.22], armR: [-0.4, 0, -0.2] } });
+  const rig = new Rig(2, { height: 1.55, scale: 1.55, arm: 0.58, close: true, carry: -0.55, march: -1.15, heavy: true, rest: { armL: [-0.2, 0, 0.22], armR: [-0.4, 0, -0.2] } });
   const beard = '#4a2415';
   rig.skins = { [beard]: 'fur', '#5d3019': 'fur', '#8f5f4b': 'skin' };
-  for (const s of [-1, 1]) rig.part(s > 0 ? 'legL' : 'legR', [s * 0.14, 0.53, 0], (k) => leg(k, 0.53, { upper: LEATHER, lower: DARK_IRON, hand: DARK_IRON, bulk: 1.35, cop: IRON }), 'root');
+  for (const s of [-1, 1]) rig.part(s > 0 ? 'legL' : 'legR', [s * 0.14, 0.53, 0], (k) => leg(k, 0.53, { upper: LEATHER, lower: DARK_IRON, hand: DARK_IRON, bulk: 1.35, cop: IRON }));
   rig.part('body', [0, 0, 0], (k) => {
     k.add(lathe([[0.02, 0.44], [0.25, 0.46], [0.27, 0.62], [0.3, 0.84], [0.29, 1.02], [0.17, 1.14], [0.02, 1.16]], 22), '#3a332e', { scale: [1.05, 1, 0.8], finish: 'smooth', shade: 0.6 });
     // Fartuch kowalski nabity ćwiekami.
@@ -99,8 +99,8 @@ function smith(cloth: string): Rig {
   });
   const limb = { upper: SKIN, lower: LEATHER, hand: SKIN, bulk: 1.55, cop: DARK_IRON };
   rig.part('armL', [0.33, 1.05, 0], (k) => arm(k, 0.58, limb));
-  rig.part('armR', [-0.33, 1.05, 0], (k) => {
-    arm(k, 0.58, limb);
+  rig.part('armR', [-0.33, 1.05, 0], (k) => arm(k, 0.58, limb));
+  rig.hold('R', (k) => {
     k.add(cyl(0.022, 0.026, 0.95, 8), '#2b1d14', { at: [0, -0.565, 0.3], rot: [Math.PI / 2, 0, 0] });
     k.add(box(0.15, 0.3, 0.16), IRON, { at: [0, -0.565, 0.74], finish: 'metal', shade: 0.4 });
     for (const y of [-0.155, 0.155]) k.add(box(0.18, 0.05, 0.19), DARK_IRON, { at: [0, -0.565 + y, 0.74], finish: 'metal' });
@@ -112,9 +112,9 @@ function smith(cloth: string): Rig {
 }
 
 function knight(cloth: string): Rig {
-  const rig = new Rig(3, { height: 2.08, scale: 1.52, rest: { armL: [-0.42, 0, 0.14], armR: [-0.3, 0, -0.14], cape: [0.07, 0, 0] } });
+  const rig = new Rig(3, { height: 2.08, scale: 1.52, carry: 0.3, march: -1.2, rest: { armL: [-0.42, 0, 0.14], armR: [-0.3, 0, -0.14] } });
   const steel = '#6d727d';
-  for (const s of [-1, 1]) rig.part(s > 0 ? 'legL' : 'legR', [s * 0.11, 0.98, 0], (k) => leg(k, 0.98, { upper: DARK_IRON, lower: steel, hand: DARK_IRON, finish: 'metal', bulk: 1.12, cop: steel }), 'root');
+  for (const s of [-1, 1]) rig.part(s > 0 ? 'legL' : 'legR', [s * 0.11, 0.98, 0], (k) => leg(k, 0.98, { upper: DARK_IRON, lower: steel, hand: DARK_IRON, finish: 'metal', bulk: 1.12, cop: steel }));
   rig.part('body', [0, 0, 0], (k) => {
     k.add(lathe([[0.02, 0.92], [0.18, 0.94], [0.155, 1.08], [0.2, 1.24], [0.225, 1.38], [0.19, 1.5], [0.08, 1.58], [0.02, 1.59]], 22), steel, { scale: [1.05, 1, 0.78], finish: 'metal', shade: 0.4 });
     k.add(plate([[-0.02, 0.24], [0.02, 0.24], [0.035, 0], [0, -0.1], [-0.035, 0]], 0.03), steel, { at: [0, 1.22, 0.165], finish: 'metal' });
@@ -143,12 +143,12 @@ function knight(cloth: string): Rig {
     }
   });
   const limb = { upper: DARK_IRON, lower: steel, hand: DARK_IRON, finish: 'metal' as const, bulk: 1.15, cop: steel };
-  rig.part('armR', [-0.25, 1.45, 0], (k) => {
-    arm(k, 0.7, limb);
+  rig.part('armR', [-0.25, 1.45, 0], (k) => arm(k, 0.7, limb));
+  rig.hold('R', (k) => {
     sword(k, -0.68, 1.2, '#a3aab6', TARNISH, 0.045);
   });
-  rig.part('armL', [0.25, 1.45, 0], (k) => {
-    arm(k, 0.7, limb);
+  rig.part('armL', [0.25, 1.45, 0], (k) => arm(k, 0.7, limb));
+  rig.hold('L', (k) => {
     const outline = (s: number): [number, number][] => [[-0.21, 0.3], [0, 0.35], [0.21, 0.3], [0.21, -0.06], [0.13, -0.32], [0, -0.48], [-0.13, -0.32], [-0.21, -0.06]].map(([x, y]) => [x! * s, y! * s]);
     const at: [number, number, number] = [0.07, -0.5, 0.1];
     const rot: [number, number, number] = [0.4, 0.62, 0];
@@ -162,7 +162,7 @@ function knight(cloth: string): Rig {
 }
 
 function minotaur(cloth: string): Rig {
-  const rig = new Rig(4, { height: 2.12, scale: 1.62, rest: { body: [0.14, 0, 0], armL: [-0.3, 0, 0.26], armR: [-0.5, 0, -0.24] } });
+  const rig = new Rig(4, { height: 2.12, scale: 1.62, arm: 0.86, carry: -0.35, march: -1, heavy: true, rest: { body: [0.14, 0, 0], armL: [-0.3, 0, 0.26], armR: [-0.5, 0, -0.24] } });
   const fur = '#35251c';
   const hide = '#4c3527';
   rig.skins = { [fur]: 'fur', [hide]: 'skin', '#2a1c16': 'skin', '#7a6d55': 'bone' };
@@ -173,7 +173,7 @@ function minotaur(cloth: string): Rig {
       k.add(cyl(0.058, 0.066, 0.26, 10), hide, { at: [0, -0.73, -0.06], rot: [-0.18, 0, 0], finish: 'smooth' });
       for (let i = 0; i < 6; i++) k.add(cone(0.035, 0.16, 5), fur, { at: [Math.cos(i) * 0.065, -0.76, -0.05 + Math.sin(i) * 0.065], rot: [Math.PI, 0, 0], finish: 'smooth' });
       for (const t of [-1, 1]) k.add(cone(0.055, 0.16, 5), '#111012', { at: [t * 0.034, -0.85, 0.0], rot: [0.35, 0, 0] });
-    }, 'root');
+    });
   }
   rig.part('body', [0, 0, 0], (k) => {
     k.add(lathe([[0.02, 0.8], [0.22, 0.84], [0.2, 1], [0.27, 1.2], [0.36, 1.42], [0.32, 1.6], [0.16, 1.72], [0.02, 1.74]], 22), hide, { scale: [1.12, 1, 0.76], finish: 'smooth', shade: 0.5 });
@@ -215,8 +215,8 @@ function minotaur(cloth: string): Rig {
   });
   const limb = { upper: hide, lower: fur, hand: hide, bulk: 2.05, cop: DARK_IRON };
   rig.part('armL', [0.44, 1.54, 0], (k) => arm(k, 0.86, limb));
-  rig.part('armR', [-0.44, 1.54, 0], (k) => {
-    arm(k, 0.86, limb);
+  rig.part('armR', [-0.44, 1.54, 0], (k) => arm(k, 0.86, limb));
+  rig.hold('R', (k) => {
     k.add(cyl(0.024, 0.03, 1.65, 8), '#21170f', { at: [0, -0.84, 0.3], rot: [Math.PI / 2, 0, 0] });
     for (const s of [-1, 1]) {
       // Wyszczerbione ostrza po obu stronach drzewca.
@@ -230,7 +230,7 @@ function minotaur(cloth: string): Rig {
 }
 
 function lich(cloth: string): Rig {
-  const rig = new Rig(5, { height: 2.22, scale: 1.52, hover: 0.12, rest: { body: [0.05, 0, 0], armL: [-0.6, 0, 0.2], armR: [-0.55, 0, -0.16] } });
+  const rig = new Rig(5, { height: 2.22, scale: 1.52, hover: 0.12, staff: true, arm: 0.72, rest: { body: [0.05, 0, 0], armL: [-0.6, 0, 0.2], armR: [-0.55, 0, -0.16] } });
   const robe = '#17191a';
   const soul = '#4fd08a';
   rig.skins = { '#5b5a55': 'fur' };
@@ -273,8 +273,8 @@ function lich(cloth: string): Rig {
     k.add(ball(0.05, 10), soul, { at: [0, -0.93, 0.13], finish: 'glow', power: 2 });
     for (let i = 0; i < 3; i++) k.add(horn([[0, -0.95, 0.13], [Math.cos(i * 2.1) * 0.05, -0.86, 0.13 + Math.sin(i * 2.1) * 0.05], [Math.cos(i * 2.1 + 1) * 0.03, -0.72, 0.13 + Math.sin(i * 2.1 + 1) * 0.03]], 0.018), soul, { finish: 'glow', power: 1.1 });
   });
-  rig.part('armR', [-0.2, 1.46, 0], (k) => {
-    sleeve(k);
+  rig.part('armR', [-0.2, 1.46, 0], sleeve);
+  rig.hold('R', (k) => {
     k.add(tube([[0, -1.65, -0.52], [0.02, -0.95, -0.12], [-0.015, -0.1, 0.36], [0, 0.4, 0.66]], 0.018, 14), '#1e1815', { finish: 'smooth' });
     // Kosa z karbowanym ostrzem.
     k.add(plate([[-0.05, 0.04], [0.2, 0.15], [0.52, 0.12], [0.82, -0.12], [0.98, -0.42], [0.74, -0.14], [0.6, -0.06], [0.55, -0.1], [0.42, -0.02], [0.36, -0.06], [0.2, 0], [-0.05, -0.05]], 0.016), '#8b9498', { at: [0, 0.36, 0.63], rot: [0.55, -Math.PI / 2, 0], finish: 'metal', shade: 0.3 });
@@ -287,7 +287,7 @@ function lich(cloth: string): Rig {
 /** Archanioł: złota maska, cztery przybrudzone skrzydła i płonący miecz. */
 function archangel(cloth: string): Rig {
   const rig = new Rig(6, {
-    height: 2.3, scale: 1.52, hover: 0.16, flap: [1.7, 0.09],
+    height: 2.3, scale: 1.52, hover: 0.16, flap: [1.9, 0.13], arm: 0.72, carry: 0.3, march: -0.2,
     rest: { armL: [-0.5, 0, 0.2], armR: [-0.35, 0, -0.18], wingL: [0, 0.42, 0], wingR: [0, -0.42, 0] },
   });
   const plateColor = '#a39a82';
@@ -330,8 +330,8 @@ function archangel(cloth: string): Rig {
   });
   const limb = { upper: linen, lower: plateColor, hand: gold, finish: 'metal' as const, bulk: 1.08, cop: gold };
   rig.part('armL', [0.24, 1.45, 0], (k) => arm(k, 0.72, limb));
-  rig.part('armR', [-0.24, 1.45, 0], (k) => {
-    arm(k, 0.72, limb);
+  rig.part('armR', [-0.24, 1.45, 0], (k) => arm(k, 0.72, limb));
+  rig.hold('R', (k) => {
     sword(k, -0.7, 1.45, '#b9b19b', gold, 0.052);
     k.add(plate([[-0.016, 0.05], [0.016, 0.05], [0.012, 1.2], [0, 1.36], [-0.012, 1.2]], 0.03), '#ff9a3a', { at: [0, -0.7, 0.09], rot: [Math.PI / 2, 0, 0], finish: 'glow', power: 1.9 });
     // Języki ognia liżące ostrze.
@@ -365,7 +365,7 @@ function lowerWing(kit: Kit, s: number, matrix: THREE.Matrix4): void {
 /** Demon: spękana, żarząca się skóra, baranie rogi i wielki tasak. */
 function demon(cloth: string): Rig {
   const rig = new Rig(7, {
-    height: 2.3, scale: 1.6, flap: [1.4, 0.07],
+    height: 2.3, scale: 1.6, flap: [1.5, 0.09], arm: 0.88, carry: -0.15, march: -1, heavy: true,
     rest: { body: [0.12, 0, 0], armL: [-0.45, 0, 0.3], armR: [-0.4, 0, -0.26], wingL: [0, 0.5, 0.12], wingR: [0, -0.5, -0.12] },
   });
   const hide = '#3d1712';
@@ -379,7 +379,7 @@ function demon(cloth: string): Rig {
       k.add(cyl(0.055, 0.062, 0.27, 10), dark, { at: [0, -0.75, -0.06], rot: [-0.18, 0, 0], finish: 'smooth' });
       k.add(horn([[0, -0.38, -0.02], [0, -0.42, -0.14], [0, -0.34, -0.24]], 0.03), '#0c0a0a', { finish: 'smooth' });
       for (const t of [-1, 1]) k.add(cone(0.055, 0.17, 5), '#0c0a0a', { at: [t * 0.034, -0.86, 0], rot: [0.35, 0, 0] });
-    }, 'root');
+    });
   }
   rig.part('body', [0, 0, 0], (k) => {
     k.add(lathe([[0.02, 0.82], [0.2, 0.86], [0.18, 1.02], [0.25, 1.22], [0.33, 1.44], [0.29, 1.62], [0.14, 1.74], [0.02, 1.76]], 22), hide, { scale: [1.12, 1, 0.76], finish: 'smooth', shade: 0.55 });
@@ -429,8 +429,8 @@ function demon(cloth: string): Rig {
     k.add(ball(0.075, 12), '#ff8a26', { at: [0, -1.06, 0.16], finish: 'glow', power: 2 });
     for (let i = 0; i < 6; i++) k.add(horn([[Math.cos(i * 1.05) * 0.05, -1.07, 0.16 + Math.sin(i * 1.05) * 0.05], [Math.cos(i * 1.05 + 0.5) * 0.1, -0.95, 0.18 + Math.sin(i * 1.05 + 0.5) * 0.09], [Math.cos(i * 1.05 + 1) * 0.04, -0.8 + (i % 2) * 0.05, 0.22 + Math.sin(i * 1.05 + 1) * 0.04]], 0.03), lava, { finish: 'glow', power: 1.4 });
   });
-  rig.part('armR', [-0.4, 1.56, 0], (k) => {
-    arm(k, 0.88, limb);
+  rig.part('armR', [-0.4, 1.56, 0], (k) => arm(k, 0.88, limb));
+  rig.hold('R', (k) => {
     k.add(cyl(0.026, 0.03, 0.46, 8), '#1d130e', { at: [0, -0.86, 0.08], rot: [Math.PI / 2, 0, 0] });
     k.add(cone(0.04, 0.12, 5), DARK_IRON, { at: [0, -0.86, -0.2], rot: [-Math.PI / 2, 0, 0], finish: 'metal' });
     // Tasak z hakiem i zębatym grzbietem; ostrze w płaszczyźnie zamachu.
@@ -440,7 +440,7 @@ function demon(cloth: string): Rig {
     for (let i = 0; i < 4; i++) k.add(box(0.034, 0.012, 0.13), lava, { at: [0, -0.92 + (i % 2) * 0.05, 0.52 + i * 0.2], rot: [i % 2 ? 0.6 : -0.6, 0, 0], finish: 'glow', power: 1.7 });
   });
   for (const s of [-1, 1]) rig.part(s > 0 ? 'wingL' : 'wingR', [s * 0.14, 1.5, -0.2], (k) => wing(k, s, 1.7, '#2a100d', '#1c100f'));
-  rig.part('tail', [0, 0.95, -0.16], (k) => {
+  rig.trailing([0, 0.95, -0.16], [[0, 0.02, 0.05], [0.03, -0.17, -0.18], [-0.02, -0.33, -0.4], [-0.12, -0.49, -0.63], [0.08, -0.42, -0.95]], (k) => {
     k.add(horn([[0, 0.02, 0.05], [0.04, -0.25, -0.3], [-0.14, -0.5, -0.62], [0.08, -0.42, -0.95]], 0.075), hide, { finish: 'smooth' });
     k.add(plate([[0, 0.2], [0.075, 0.02], [0.02, 0.04], [0, 0], [-0.02, 0.04], [-0.075, 0.02]], 0.016), '#0c0a0a', { at: [0.08, -0.42, -0.95], rot: [-0.9, 0, 0] });
   });

@@ -67,9 +67,15 @@ export function cloakGeometry(width: number, length: number, options: { flare?: 
   return geometry;
 }
 
+/** Peleryna z tkaniny: siatka 3 na 6 punktów, które ciągnie ruch, ciężar i wiatr. */
 export function cloak(rig: Rig, y: number, color: string, options: { width?: number; length?: number; z?: number; tatter?: number } = {}): void {
   const { width = 0.62, length = 1.4, z = -0.1, tatter = 0.24 } = options;
-  rig.part('cape', [0, y, z], (k) => {
+  const rows: THREE.Vector3[] = [];
+  for (let row = 0; row < 6; row++) for (const u of [-1, 0, 1]) {
+    const v = row / 5;
+    rows.push(new THREE.Vector3(u * (width / 2) * (1 + 0.5 * v), -v * length, -0.08 - v * 0.16 + (1 - Math.cos(u * 1.35)) * 0.3 * (1 - v * 0.35)));
+  }
+  rig.drape([0, y, z], 3, rows, (k) => {
     k.add(cloakGeometry(width, length, { tatter }), color, { finish: 'smooth', shade: 0.75, jitter: 0 });
     for (const s of [-1, 1]) k.add(cyl(0.04, 0.045, 0.025, 10), TARNISH, { at: [s * width * 0.36, -0.03, 0.14], rot: [Math.PI / 2, 0, 0], finish: 'metal' });
   });
@@ -172,11 +178,19 @@ export function sword(kit: Kit, handY: number, length: number, blade: string, hi
   kit.add(plate([[-width * 0.22, 0], [width * 0.22, 0], [0, length * 0.7]], 0.022), DARK_IRON, { at: [0, handY, 0.09], rot: [Math.PI / 2, 0, 0], finish: 'metal' });
 }
 
-/** Postrzępiony pas materiału, np. tabard lub przepaska. Górna krawędź w y=0. */
+/** Postrzępiony pas materiału, np. tabard lub przepaska. Górna krawędź w y=0. Gęsta siatka, bo ma się miękko układać na nogach. */
 export function rag(width: number, length: number, seed = 0): THREE.BufferGeometry {
-  const w = width / 2;
-  const j = (n: number) => (Math.sin(seed * 7 + n * 3.1) * 0.5 + 0.5) * length * 0.16;
-  return plate([[-w, 0], [w, 0], [w * 1.08, -length + j(1)], [w * 0.62, -length + j(5) + length * 0.1], [w * 0.3, -length - j(2) * 0.3], [0, -length + j(3) + length * 0.05], [-w * 0.4, -length + j(6) * 0.4], [-w * 0.7, -length + j(4) + length * 0.12], [-w * 1.08, -length]], 0.018);
+  const geometry = new THREE.PlaneGeometry(1, 1, 10, 9);
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const u = position.getX(i) * 2;
+    const v = 0.5 - position.getY(i);
+    const torn = Math.abs(Math.sin(u * 7 + seed * 7) * 0.6 + Math.sin(u * 17 + seed * 3.1) * 0.4) * 0.2;
+    const fold = (Math.sin(u * 5.2 + seed) * 0.65 + Math.sin(u * 9.1 + seed * 2) * 0.35) * width * 0.055 * (0.2 + v);
+    position.setXYZ(i, (u * width * (1 + v * 0.1)) / 2, -v * length * (1 - torn * v ** 3), fold);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** Nietoperze skrzydło: poszarpana błona na długich, kościstych palcach. */

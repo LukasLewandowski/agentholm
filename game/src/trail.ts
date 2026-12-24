@@ -5,8 +5,10 @@ import { FX_LAYER, SCENE_GLSL, frame, sceneUniforms } from '../../src/world/rend
 const GUARD = new THREE.Vector3(0, -0.68, 0.25);
 const TIP = new THREE.Vector3(0, -0.68, 1.3);
 /** Tyle żeber ma wstęga. Klinga między klatkami przelatuje ponad metr, więc łuk wygładza krzywa, a nie same pozycje z klatek. */
-const RIBS = 36;
+const RIBS = 48;
 const LIFE = 0.15;
+/** Najszerszy kąt, o jaki dłoń obraca się między żebrami. Przy wolnych klatkach bez tego łuk ma rogi. */
+const TURN = 0.22;
 
 const PARS = { transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide } as const;
 
@@ -19,6 +21,8 @@ export class Trail {
   private shine = { value: 0 };
   private positions = new Float32Array(RIBS * 2 * 3);
   private ages = new Float32Array(RIBS * 2).fill(1);
+  /** Dłoń w poprzedniej klatce tego cięcia. */
+  private last: { at: THREE.Vector3; turn: THREE.Quaternion; scale: THREE.Vector3 } | null = null;
   private spine: { guard: THREE.Vector3; tip: THREE.Vector3; age: number }[] = [];
 
   constructor() {
@@ -73,8 +77,18 @@ export class Trail {
     const hand = this.blade.parent;
     if (cutting && hand) {
       hand.updateWorldMatrix(true, false);
-      this.spine.unshift({ guard: GUARD.clone().applyMatrix4(hand.matrixWorld), tip: TIP.clone().applyMatrix4(hand.matrixWorld), age: 0 });
-    }
+      const now = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), scale: new THREE.Vector3() };
+      hand.matrixWorld.decompose(now.at, now.turn, now.scale);
+      const from = this.last ?? now;
+      const steps = THREE.MathUtils.clamp(Math.ceil(from.turn.angleTo(now.turn) / TURN), 1, 8);
+      const pose = new THREE.Matrix4();
+      for (let i = 1; i <= steps; i++) {
+        const k = i / steps;
+        pose.compose(from.at.clone().lerp(now.at, k), from.turn.clone().slerp(now.turn, k), now.scale);
+        this.spine.unshift({ guard: GUARD.clone().applyMatrix4(pose), tip: TIP.clone().applyMatrix4(pose), age: (1 - k) * dt / LIFE });
+      }
+      this.last = now;
+    } else this.last = null;
     this.mesh.visible = this.spine.length > 1;
     if (!this.mesh.visible) return;
     const [guards, tips] = [new THREE.CatmullRomCurve3(this.spine.map((rib) => rib.guard)), new THREE.CatmullRomCurve3(this.spine.map((rib) => rib.tip))];

@@ -6,5 +6,5 @@ import { UNIT_BUILDERS } from './units.ts';
 const BUILDERS = { ...HERO_BUILDERS, ...UNIT_BUILDERS };
 
 export function buildCreature(species: Species, color: number | string): CreatureView {
-  return BUILDERS[species](typeof color === 'string' ? color : BANNERS[color % BANNERS.length]!);
+  return BUILDERS[species](typeof color === 'string' ? color : BANNERS[color % BANNERS.length]!).finish();
 }

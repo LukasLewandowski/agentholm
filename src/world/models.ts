@@ -3,7 +3,11 @@ import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { LocationId, Species } from '../../shared/protocol.ts';
 import { buildCreature } from './creatures/index.ts';
+import { STRIKES } from './creatures/motion.ts';
 import type { Action, CreatureView } from './creatures/rig.ts';
+
+/** Ruch, który zastępuje brakujący w pliku. */
+const SIMILAR: Partial<Record<Action, Action>> = { backhand: 'slash', whirl: 'slash', dash: 'walk' };
 
 /**
  * Podmiana modeli bez zmian w kodzie: wrzuć .glb do public/models/ i wpisz go
@@ -104,14 +108,14 @@ class GlbCreature implements CreatureView {
   }
 
   animate(action: Action, _t: number, dt: number): boolean {
-    const next = this.actions.get(this.clips[action] ?? this.clips.idle ?? '');
+    const next = this.actions.get(this.clips[action] ?? this.clips[SIMILAR[action] ?? 'idle'] ?? this.clips.idle ?? '');
     if (next !== this.current) {
       this.current?.fadeOut(0.2);
       next?.reset().fadeIn(0.2).play();
       this.current = next;
     }
     this.mixer.update(dt);
-    if (action === 'idle' || action === 'walk') return false;
+    if (!STRIKES.has(action)) return false;
     this.sinceStrike += dt;
     if (this.sinceStrike < STRIKE_EVERY) return false;
     this.sinceStrike = 0;
