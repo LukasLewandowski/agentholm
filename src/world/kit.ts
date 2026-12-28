@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './noise.ts';
 import { SURFACES, type Surface, TILE } from './render/bake.ts';
-import { surfaceMaterial } from './render/surface.ts';
+import { glowMaterial, surfaceMaterial } from './render/surface.ts';
 
 /**
  * Zestaw do sklejania brył. Każda część dostaje malowany gradient (ciemniej u dołu)
@@ -31,7 +31,7 @@ export interface PartOptions {
 }
 
 const materials: Partial<Record<'place' | 'creature', THREE.MeshStandardMaterial>> = {};
-const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+const glows: Partial<Record<'place' | 'creature', THREE.MeshBasicMaterial>> = {};
 
 const SHADOW_TINT = new THREE.Color('#0d0d10');
 
@@ -120,7 +120,7 @@ export class Kit {
   static merge(all: Record<'solid' | 'glow', THREE.BufferGeometry[]>, kind: 'place' | 'creature', material?: THREE.Material): THREE.Mesh[] {
     return (['solid', 'glow'] as const).filter((name) => all[name].length).map((name) => {
       const solid = name === 'solid';
-      const mesh = new THREE.Mesh(mergeGeometries(all[name]), solid ? material ?? (materials[kind] ??= surfaceMaterial({ for: kind })) : glow);
+      const mesh = new THREE.Mesh(mergeGeometries(all[name]), solid ? material ?? (materials[kind] ??= surfaceMaterial({ for: kind })) : (glows[kind] ??= glowMaterial({ for: kind })));
       mesh.castShadow = mesh.receiveShadow = solid;
       all[name].forEach((part) => part.dispose());
       return mesh;

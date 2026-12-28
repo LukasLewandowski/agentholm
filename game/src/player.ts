@@ -66,7 +66,7 @@ export class Player {
   /** Rangi talentów, które zmieniają ruch. */
   stride = 0;
   whirl = 0;
-  /** Kierunek patrzenia w widoku z oczu: ciało trzyma się go, a chodzi też bokiem i tyłem. Null: patrzy tam, dokąd idzie. */
+  /** Kierunek patrzenia w bliskich widokach: ciało trzyma się go, a chodzi też bokiem i tyłem. Null: patrzy tam, dokąd idzie. */
   gaze: number | null = null;
   /** O ile strzałki już skręciły rycerza, a kamera jeszcze nie, w radianach, w prawo na plus. */
   veer = 0;
@@ -78,7 +78,7 @@ export class Player {
   private view!: CreatureView;
   private models: ModelLibrary;
   private held = new Set<string>();
-  private swing: { kind: Blow['kind']; step: number; time: number; hit: number; end: number; struck: number } | null = null;
+  private swing: { kind: Blow['kind']; step: number; time: number; hit: number; end: number; struck: number; aimed: boolean } | null = null;
   private queued = false;
   private rested = 0;
   private step = 0;
@@ -158,7 +158,7 @@ export class Player {
   spin(): boolean {
     if (this.fallen || !this.whirl || this.wait.whirl > 0 || this.swing?.kind === 'whirl') return false;
     this.wait.whirl = this.rechargeWhirl;
-    this.swing = { kind: 'whirl', step: 0, time: 0, hit: 0.1, end: WHIRL_TIME, struck: 0 };
+    this.swing = { kind: 'whirl', step: 0, time: 0, hit: 0.1, end: WHIRL_TIME, struck: 0, aimed: false };
     this.view.rush(0, 1);
     this.onSwing('whirl');
     return true;
@@ -182,7 +182,7 @@ export class Player {
     this.onDash();
   }
 
-  /** Kamera wchodzi do hełmu: 0 to widok z góry, 1 jest w środku. Ciało staje za okiem, więc widać z niego ręce, miecz i tarczę. */
+  /** Kamera wchodzi do hełmu: 0 jest na zewnątrz, 1 w środku. Ciało staje za okiem, więc widać z niego ręce, miecz i tarczę. */
   inhabit(k: number): void {
     this.back = SHELTER * k;
     // Pod koniec drogi kamera przelatuje przez hełm, a gdy rycerz pada i wstaje, przez całe ciało.
@@ -231,9 +231,12 @@ export class Player {
       else {
         const target = time < hit + 0.03 ? this.aim() : null;
         const [dx, dz] = target ? [target.x - position.x, target.z - position.z] : [0, 0];
-        aimed = target !== null && (this.gaze === null || Math.abs(angleDelta(this.gaze, Math.atan2(dx, dz))) < IN_SIGHT);
+        const helm = this.back > 0;
+        aimed = target !== null && (!helm || Math.abs(angleDelta(this.gaze ?? 0, Math.atan2(dx, dz))) < IN_SIGHT);
+        // Z zewnątrz widać, jak rycerz obraca się do wroga i z powrotem, więc wraca dopiero po ciosie.
+        this.swing.aimed ||= aimed && !helm;
         // Z oczu zamach w powietrze nie rzuca do przodu, bo razem z rycerzem skakałby cały widok.
-        const lunging = time < hit + 0.03 && (aimed || this.gaze === null);
+        const lunging = time < hit + 0.03 && (aimed || !helm);
         speed = lunging ? COMBO[step]!.lunge : speed * 0.25;
         along = lunging ? this.heading : along;
         if (aimed) {
@@ -255,7 +258,7 @@ export class Player {
       keepClear(position);
     }
     if (this.gaze !== null) {
-      if (!aimed) this.heading += angleDelta(this.heading, this.gaze) * (1 - Math.exp(-30 * dt));
+      if (!aimed && !this.swing?.aimed) this.heading += angleDelta(this.heading, this.gaze) * (1 - Math.exp(-30 * dt));
     } else if (facing !== null && !this.swing && this.dash.left <= 0) this.heading += angleDelta(this.heading, facing) * (1 - Math.exp(-14 * dt));
 
     const walking = speed > 0 && !this.swing;
@@ -285,7 +288,7 @@ export class Player {
     this.queued = false;
     const { phase, tempo, hit, end } = COMBO[this.step]!;
     const kind = this.step === COMBO.length - 1 ? 'heavy' : 'cut';
-    this.swing = { kind, step: this.step, time: 0, hit, end, struck: 0 };
+    this.swing = { kind, step: this.step, time: 0, hit, end, struck: 0, aimed: false };
     this.view.rush(phase, tempo);
     this.onSwing(kind);
   }

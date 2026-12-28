@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Figure } from '../../../src/world/figure.ts';
 import type { Actor } from '../../shared/protocol.ts';
+import type { ViewName } from '../prefs.ts';
 import { type State, bannerOf } from '../state.ts';
 import { el, write } from './dom.ts';
 
@@ -18,8 +19,8 @@ interface Tag {
 /** Imię pod postacią i dymek nad głową, rzutowane z 3D na ekran. */
 export class Labels {
   readonly root = el('div', 'labels');
-  /** Widok z oczu: nogi rozmówcy są poza kadrem, więc imię wisi nad głową, a znak E pod celownikiem. */
-  closeUp = false;
+  /** W bliskich widokach nogi rozmówcy są często poza kadrem, więc imię wisi nad głową. */
+  view: ViewName = 'above';
   private tags = new Map<string, Tag>();
   private sign = el('div', 'sign');
   private onPick: (id: string) => void;
@@ -42,8 +43,13 @@ export class Labels {
     this.sign.hidden = !spot;
     if (spot) {
       write(this.sign.lastElementChild!, spot.label);
-      if (this.closeUp) this.sign.style.transform = `translate(${(this.free.left + Math.min(this.free.right, innerWidth)) / 2}px, ${innerHeight * 0.62}px) translate(-50%, -50%)`;
-      else this.pin(this.sign, spot.at.x, spot.at.y, spot.at.z, camera, 'translate(-50%, -50%)');
+      const { view, free } = this;
+      const seen = view !== 'within' && this.pin(this.sign, spot.at.x, spot.at.y, spot.at.z, camera, 'translate(-50%, -50%)');
+      // W bliskich widokach to, co jest tuż obok, bywa poza kadrem. Znak wisi wtedy pod celownikiem albo nad głową rycerza.
+      if (!seen && view !== 'above') {
+        this.sign.hidden = false;
+        this.sign.style.transform = `translate(${(free.left + Math.min(free.right, innerWidth)) / 2}px, ${innerHeight * (view === 'within' ? 0.62 : 0.34)}px) translate(-50%, -50%)`;
+      }
     }
     for (const [id, tag] of this.tags) {
       if (figures.has(id)) continue;
@@ -52,6 +58,7 @@ export class Labels {
       this.tags.delete(id);
     }
     const now = performance.now();
+    const close = this.view !== 'above';
     for (const [id, figure] of figures) {
       const actor = state.actors.get(id);
       if (!actor) continue;
@@ -70,10 +77,10 @@ export class Labels {
       tag.name.classList.toggle('active', actor.quest === state.active);
       const { x, z } = figure.root.position;
       const { height } = figure.view;
-      if (this.closeUp) this.pin(tag.name, x, height + 0.15, z, camera, 'translate(-50%, -100%)');
+      if (close) this.pin(tag.name, x, height + 0.15, z, camera, 'translate(-50%, -100%)');
       else this.pin(tag.name, x, -0.35, z, camera, 'translate(-50%, 0)');
       if (!text || tired) tag.bubble.hidden = true;
-      else this.pin(tag.bubble, x, height + (actor.attention ? 2.2 : this.closeUp ? 0.25 : 0.5), z, camera, this.closeUp ? 'translate(-50%, calc(-100% - 34px))' : 'translate(-50%, -100%)');
+      else this.pin(tag.bubble, x, height + (actor.attention ? 2.2 : close ? 0.25 : 0.5), z, camera, close ? 'translate(-50%, calc(-100% - 34px))' : 'translate(-50%, -100%)');
     }
   }
 
@@ -89,16 +96,18 @@ export class Labels {
     return tag;
   }
 
-  private pin(node: HTMLElement, x: number, y: number, z: number, camera: THREE.Camera, anchor: string): void {
+  /** Zwraca false, gdy tego miejsca nie ma na ekranie. */
+  private pin(node: HTMLElement, x: number, y: number, z: number, camera: THREE.Camera, anchor: string): boolean {
     point.set(x, y, z).project(camera);
     const top = ((1 - point.y) / 2) * innerHeight;
     let left = ((point.x + 1) / 2) * innerWidth;
     const { free } = this;
     const from = top < free.below + 12 ? free.left : 0;
     node.hidden = point.z > 1 || left < from || left > free.right;
-    if (node.hidden) return;
+    if (node.hidden) return false;
     const half = node.offsetWidth / 2 + 6;
     left = Math.max(from + half, Math.min(left, free.right - half));
     node.style.transform = `translate(${left}px, ${top}px) ${anchor}`;
+    return top > 0 && top < innerHeight;
   }
 }

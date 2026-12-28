@@ -51,7 +51,7 @@ export class Trial {
   private bar = el('div', 'health', el('i', 'was'), el('i', 'now'), el('b'));
   private dash = el('span', 'knack', el('kbd', '', 'Shift'), 'Unik');
   private whirl = el('span', 'knack', el('kbd', '', 'F'), 'Wir');
-  /** Strzałki wokół celownika: z której strony idzie ktoś, kogo w widoku z oczu nie widać. */
+  /** Strzałki wokół środka: z której strony idzie ktoś, kogo w bliskim widoku nie widać. */
   private compass = el('div', 'compass');
   private numbers: HTMLElement[] = [];
 
@@ -188,7 +188,9 @@ export class Trial {
   }
 
   private warn(): void {
-    const { player: { gaze, position }, stage: { camera } } = this;
+    const { player: { gaze, position }, stage: { camera, closeUp } } = this;
+    const { x, z } = camera.getWorldDirection(drift);
+    this.compass.classList.toggle('wide', closeUp < 1);
     const unseen = gaze === null || !this.active ? [] : this.battle.foes.filter((foe) => {
       if (foe.raider || foe.state === 'dying') return false;
       point.copy(foe.at).setY(1.2).project(camera);
@@ -196,7 +198,7 @@ export class Trial {
     });
     keyed(this.compass, unseen, (foe) => String(foe.id), () => el('i'), (node, foe) => {
       node.classList.toggle('winding', foe.state === 'wind' || foe.state === 'strike');
-      node.style.rotate = `${-angleDelta(gaze!, Math.atan2(foe.at.x - position.x, foe.at.z - position.z))}rad`;
+      node.style.rotate = `${-angleDelta(Math.atan2(x, z), Math.atan2(foe.at.x - position.x, foe.at.z - position.z))}rad`;
     });
   }
 
@@ -317,7 +319,7 @@ export class Trial {
   /** Tu wyskakują liczby, które dotyczą rycerza: nad jego głową, a w widoku z oczu tuż pod celownikiem. */
   private overhead(): THREE.Vector3 {
     const { camera, closeUp } = this.stage;
-    if (!closeUp) return this.player.position.clone().setY(2.9);
+    if (closeUp < 1) return this.player.position.clone().setY(2.9);
     return new THREE.Vector3(0, -0.45, -3).applyMatrix4(camera.matrixWorld);
   }
 

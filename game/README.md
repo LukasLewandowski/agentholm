@@ -53,22 +53,30 @@ Each quest has its own model and permission mode, which you change above the con
 | `↑` `↓`, `←` `→` | walk forward or back, turn the knight and the view; `Shift` with a side arrow dodges to that side |
 | `E` or a click | talk to someone or use what is next to you |
 | Mouse | drag to turn the camera, wheel to zoom |
-| `V` | switch between the view from above and first person |
+| `V` | next view: from above, from behind the knight, first person |
 | `X`, `Space`, `F` | arena: start, sword, whirl |
 | `C`, `M`, `Esc` | character sheet, mute, close or open the menu |
 
 Walking is never required. Every place in the encampment has a key.
 
-### First person
+### Three views
 
-`V` moves the camera from above the encampment into the knight's helmet and back. The game remembers your choice, and you can also change it in the menu under "Sterowanie", next to the mouse sensitivity.
+`V` goes through them in turn. You can also pick one in the menu under "Sterowanie", next to the mouse sensitivity. The game remembers your choice.
+
+- **From above** you see most of the encampment, and a click on the ground walks there.
+- **From behind the knight** the camera follows his back, like in the Gothic games. It moves away and higher in a fight, and the wheel sets the distance. Walls, leaves and creatures that get between you and the knight turn see-through.
+- **First person** looks through his helmet.
+
+![A fight from behind the knight: his sword hits a skeleton while two gargoyles come from the sides](../docs/media/third-person.jpg)
 
 ![A fight in first person: a gargoyle in front of the knight and a skeleton falling apart under the sword](../docs/media/first-person.jpg)
 
-- **The mouse turns your head** and `WASD` walks where you look. A click strikes. Outside the arena it talks to whoever is under the crosshair.
-- **The keyboard alone is enough.** `←` and `→` turn you, `Space` strikes and `E` talks. Your eyes drop to a close enemy by themselves, because no key looks down.
-- **The cursor comes back by itself** when you write, read or decide about a request, and the mouse turns your head again afterwards. `Esc` frees it at any time, and a click on the scene takes it back.
-- **In the arena, arrows around the crosshair** show where unseen enemies are. An arrow turns red when that enemy is about to strike.
+The two close views share their controls:
+
+- **The mouse turns the knight** and `WASD` walks where he looks. A click strikes. Outside the arena it talks to whoever is in front of him.
+- **The keyboard alone is enough.** `←` and `→` turn him, `Space` strikes and `E` talks. In first person your eyes drop to a close enemy by themselves, because no key looks down.
+- **The cursor comes back by itself** when you write, read or decide about a request, and the mouse turns the knight again afterwards. `Esc` frees it at any time, and a click on the scene takes it back.
+- **In the arena, arrows around the middle of the screen** show where unseen enemies are. An arrow turns red when that enemy is about to strike.
 
 ## Levels, relics and the arena
 
@@ -124,7 +132,7 @@ server/app.ts        the page and the WebSocket
 shared/rpg.ts        experience, talents, relics, growth of the encampment
 src/battle.ts        arena rules, without graphics
 src/trial.ts         the arena on screen
-src/eyes.ts          the view through the knight's eyes
+src/view.ts          the camera behind the knight and in his helmet
 src/ui/              conversation, board, requests, character sheet, settings
 ```
 

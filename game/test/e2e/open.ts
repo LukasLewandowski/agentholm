@@ -42,5 +42,10 @@ export async function openGame(t: TestContext, hero: Partial<Hero> = {}) {
 
   const embark = (path: string, title: string, task = '') => guild.act({ act: 'embark', path, title, task, branch: null, from: null, resume: null });
   const state = () => guild.snapshot() as Extract<ServerMessage, { type: 'snapshot' }>;
-  return { page, state, embark, problems, base: `http://localhost:${(app.server.address() as AddressInfo).port}/`, token: app.token };
+  /** Czeka, aż rycerz stanie przy czymś, co otwiera klawisz E. Patrzy co klatkę, bo w biegu mija to w pół sekundy. */
+  const reach = (what: string) => page.waitForFunction((text) => {
+    const sign = document.querySelector<HTMLElement>('.sign');
+    return sign !== null && !sign.hidden && sign.textContent!.includes(text);
+  }, what);
+  return { page, state, embark, reach, problems, base: `http://localhost:${(app.server.address() as AddressInfo).port}/`, token: app.token };
 }

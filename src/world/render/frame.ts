@@ -28,8 +28,10 @@ export const frame = {
   lampAt: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -99, 0, 1)) },
   lampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
   walkers: { value: Array.from({ length: WALKERS }, () => new THREE.Vector3(0, -99, 0)) },
-  /** Bohater w układzie świata; w > 0 włącza prześwitywanie tego, co go zasłania. */
+  /** Bohater w układzie świata; w to promień, w którym prześwituje to, co go zasłania. Zero to wyłącza. */
   hero: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** Co stoi bliżej kamery niż tyle metrów, też prześwituje. x: postacie i liście, y: budowle. Zero to wyłącza. */
+  veil: { value: new THREE.Vector2(0, 0) },
   noise: { value: null as THREE.Texture | null },
   sceneColor: { value: null as THREE.Texture | null },
   sceneDepth: { value: null as THREE.Texture | null },

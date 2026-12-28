@@ -1,7 +1,7 @@
 import { QUALITIES, type Quality, type QualityName } from '../../../src/world/render/quality.ts';
 import type { SceneSettings, Stage } from '../../../src/world/stage.ts';
 import type { EngineKind, Engines } from '../../shared/protocol.ts';
-import { type Prefs, prefs, setPrefs } from '../prefs.ts';
+import { type Prefs, VIEWS, type ViewName, prefs, setPrefs } from '../prefs.ts';
 import { button, el, modal, select, write } from './dom.ts';
 
 const QUALITY_LABEL: Record<QualityName | 'auto' | 'custom', string> = { auto: 'Automatyczna', low: 'Niska', medium: 'Średnia', high: 'Wysoka', ultra: 'Ultra', custom: 'Własna' };
@@ -21,7 +21,7 @@ const KEYS: [string, string][] = [
   ['R', 'rozmowa albo najnowszy zwój'], ['G', 'zmiany w plikach'], ['T / N', 'pozwól / odmów'], ['P', 'przerwij pracę Claude'],
   ['W A S D', 'chodzenie, a Shift to unik'], ['↑ ↓', 'idź do przodu albo do tyłu'], ['← →', 'obróć rycerza razem z widokiem, a z Shiftem odskocz w bok'],
   ['E', 'porozmawiaj albo użyj tego, co obok'], ['Klik', 'idź tam, zagadaj albo uderz'], ['Mysz', 'przeciągnij, żeby obrócić kamerę, kółko przybliża'],
-  ['V', 'widok z góry albo z pierwszej osoby: mysz obraca wtedy głowę, klik zagaduje albo uderza, a Esc oddaje kursor'],
+  ['V', 'widok z góry, zza pleców albo z pierwszej osoby. W dwóch ostatnich mysz obraca rycerza, klik zagaduje albo uderza, a Esc oddaje kursor'],
   ['X', 'próba na arenie'], ['Spacja, F', 'cios mieczem i wir ostrzy'], ['C', 'karta postaci'], ['M', 'wycisz dźwięk'], ['Esc', 'zamknij, zakończ próbę albo otwórz to menu'],
 ];
 
@@ -138,7 +138,7 @@ export class Menu {
   private keys(): Node[] {
     return [
       el('h3', '', 'Kamera'),
-      row('Widok z pierwszej osoby', 'Klawisz V. Patrzysz oczami rycerza.', toggle('Widok z pierwszej osoby', prefs.eyes, (eyes) => setPrefs({ eyes }))),
+      row('Widok', 'Klawisz V przełącza je po kolei.', select('Widok', Object.entries(VIEWS) as [ViewName, string][], prefs.view, (view) => setPrefs({ view }))),
       slider('look', 'Czułość myszy', 0.2, 3),
       el('h3', '', 'Klawisze'), el('dl', 'keys', ...KEYS.flatMap(([key, text]) => [el('dt', '', el('kbd', '', key)), el('dd', '', text)])),
       el('p', 'note', 'Chodzenie jest dla przyjemności: do każdej rzeczy prowadzi też klawisz.'),

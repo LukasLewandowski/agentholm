@@ -38,8 +38,12 @@ export const CAMP = {
   pavilion: facingFire(polar(12.7, -54 * DEG), 0.1),
   wagon: facingFire(polar(12.6, 170 * DEG), Math.PI / 2 - 0.3),
 };
+interface Pillar { center: THREE.Vector3; radius: number }
+const inPlace = ([id, x, z, radius]: readonly [LocationId, number, number, number]): Pillar => ({ center: localTo(id, x, z), radius });
+/** Wieża, kuźnia, karczma i portal. Sięgają wyżej niż kamera, która idzie za plecami gracza. */
+const BUILDINGS = ([['library', 0, -1.1, 2.6], ['forge', 0, -3.2, 3.2], ['forge', 0, -0.6, 1.5], ['tavern', 0, -2.6, 4], ['portal', 0, -1.7, 2]] as const).map(inPlace);
 /** To, przez co się nie przechodzi: ognisko, domy i sprzęty. Drogi do miejsc pracy zostają wolne. */
-const OBSTACLES: { center: THREE.Vector3; radius: number }[] = [
+const OBSTACLES: Pillar[] = [
   { center: new THREE.Vector3(), radius: 1.5 },
   { center: SIGNPOST, radius: 0.15 },
   ...LAMP_POSTS.map((center) => ({ center, radius: 0.1 })),
@@ -49,13 +53,13 @@ const OBSTACLES: { center: THREE.Vector3; radius: number }[] = [
   { center: CAMP.pavilion.at, radius: 2.1 },
   ...[-1.9, -0.7, 0.7].map((x) => ({ center: CAMP.wagon.at.clone().add(new THREE.Vector3(Math.cos(CAMP.wagon.turn) * x, 0, -Math.sin(CAMP.wagon.turn) * x)), radius: 0.95 })),
   ...[-0.6, 0.6].map((x) => ({ center: BOARD.at.clone().add(new THREE.Vector3(Math.cos(BOARD.turn) * x, 0, -Math.sin(BOARD.turn) * x)), radius: 0.4 })),
+  ...BUILDINGS,
   ...([
-    ['library', 0, -1.1, 2.6], ['forge', 0, -3.2, 3.2], ['forge', 0, -0.6, 1.5], ['tavern', 0, -2.6, 4], ['portal', 0, -1.7, 2],
     ['library', 0, 2.6, 1.05], ['library', -3.4, 4.6, 0.15], ['library', 3.4, 4.6, 0.15],
     ['forge', -2.05, 2.3, 0.45], ['forge', 2.05, 2.3, 0.45], ['forge', -4.2, 0.9, 0.7], ['forge', 4.4, 1.2, 0.8],
     ['arena', -2.5, -1, 0.35], ['arena', 2.5, -1, 0.35], ['arena', 0, -2.5, 0.35], ['arena', -1.95, 4.65, 0.45], ['arena', 1.95, 4.65, 0.45],
     ['portal', -3.6, -0.4, 0.4], ['portal', 3.6, -0.4, 0.4],
-  ] as const).map(([id, x, z, radius]) => ({ center: localTo(id, x, z), radius })),
+  ] as const).map(inPlace),
 ];
 /** Coś, co staje dopiero przy budowie sceny albo rozwoju obozu i przez co też się nie przechodzi. */
 export const block = (center: THREE.Vector3, radius: number): void => void OBSTACLES.push({ center, radius });
@@ -122,6 +126,29 @@ export function isOpen(from: THREE.Vector3, to: THREE.Vector3, girth = 0.6): boo
     if (real.distanceTo(wanted) > 0.05) return false;
   }
   return true;
+}
+
+/** Tyle miejsca zostaje między kamerą a ścianą. Mniej niż od ściany do idącego, więc kamera zawsze mieści się między nimi. */
+const LENS = 0.45;
+/** Dom, który jest o tyle radianów od linii kamery, już ją przyciąga. Dzięki temu przy obrocie nie skacze, gdy znajdzie się za plecami. */
+const WARY = 0.35;
+/** Dalej rosną gęste drzewa. */
+const THICKET = 21.5;
+
+/** Jak daleko od `from`, patrząc w stronę `yaw`, może stanąć kamera, zanim wejdzie w dom albo w las. Najwyżej `far`. */
+export function roomFor(from: THREE.Vector3, yaw: number, far: number): number {
+  const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)];
+  const out = from.x * dx + from.z * dz;
+  let room = Math.min(far, Math.sqrt(Math.max(out ** 2 + THICKET ** 2 - from.x ** 2 - from.z ** 2, 0)) - out);
+  for (const { center, radius } of BUILDINGS) {
+    const [x, z] = [center.x - from.x, center.z - from.z];
+    const along = x * dx + z * dz;
+    if (along <= 0) continue;
+    const [aside, wall] = [Math.abs(x * dz - z * dx), radius + LENS];
+    if (aside < wall) room = Math.min(room, Math.max(along - Math.sqrt(wall ** 2 - aside ** 2), 0));
+    else if (along < far) room = Math.min(room, THREE.MathUtils.lerp(along, far, THREE.MathUtils.smoothstep((aside - wall) / (along * WARY), 0, 1)));
+  }
+  return room;
 }
 
 /** Zatrzymuje na palisadzie po tej stronie, z której ktoś idzie. */

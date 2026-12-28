@@ -48,7 +48,7 @@ export class Stage {
   private fov = 31;
   /** Nikt nic nie robi: wolno rysować rzadziej. */
   resting = false;
-  /** Widok z oczu postaci: 0 to kamera, która krąży nad obozem, 1 to kamera w hełmie. Powyżej zera ustawia ją gra. */
+  /** Jak blisko postaci jest kamera: 0 krąży nad obozem, 1 patrzy z hełmu, a pomiędzy trzyma się za plecami. Powyżej zera ustawia ją gra. */
   closeUp = 0;
   pipeline: Pipeline;
   /** To, co naprawdę działa, niezależnie od tego, czy wybrał to człowiek, czy gra. */
@@ -200,7 +200,7 @@ export class Stage {
     if (this.trauma > 0) {
       const k = this.trauma ** 2;
       const wave = (speed: number, phase: number) => Math.sin(t * speed + phase) * k;
-      // Z oczu ziemia jest kilka razy bliżej, więc ten sam wstrząs wyglądałby jak trzęsienie ziemi.
+      // Przy postaci ziemia jest kilka razy bliżej, więc ten sam wstrząs wyglądałby jak trzęsienie ziemi.
       const reach = 1 - this.closeUp * 0.75;
       this.camera.translateX(wave(47, 0) * 0.28 * reach);
       this.camera.translateY(wave(59, 2) * 0.22 * reach);
@@ -388,7 +388,7 @@ export class Stage {
 
   /** Mapa cieni obejmuje to, na co patrzy kamera, a jej środek skacze o całe teksele, więc cienie nie migoczą. */
   private aimShadows(): void {
-    // Z oczu widać obóz aż po las, więc cienie muszą sięgać wszędzie.
+    // Stojąc na ziemi, widać obóz aż po las, więc cienie muszą sięgać wszędzie.
     const half = this.closeUp ? 31 : THREE.MathUtils.clamp(this.camera.position.distanceTo(this.controls.target) * 0.85, 17, 31);
     const { shadow } = this.sun;
     if (Math.abs(shadow.camera.right - half) > 0.5) {

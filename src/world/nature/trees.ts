@@ -3,7 +3,7 @@ import { Kit, type Vec3, cyl, horn } from '../kit.ts';
 import { FLAT_RADIUS, LAKE, polar } from '../layout.ts';
 import { fbm, makeNoise, rng } from '../noise.ts';
 import { frame } from '../render/frame.ts';
-import { LAMP_PARS, LAMP_VERTEX, lampUniforms } from '../render/surface.ts';
+import { GHOST_PARS, GHOST_VERTEX, LAMP_PARS, LAMP_VERTEX, ghostUniforms, lampUniforms } from '../render/surface.ts';
 import { heightAt } from './terrain.ts';
 
 export interface Spot {
@@ -93,9 +93,10 @@ function foliageMaterial(map: THREE.Texture, size: number): THREE.MeshLambertMat
   const material = new THREE.MeshLambertMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42 });
   material.shadowSide = THREE.DoubleSide;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, lampUniforms(), { time: frame.time, wind: frame.wind, wet: frame.wet, sunDirection: frame.sunDirection });
+    Object.assign(shader.uniforms, lampUniforms(), ghostUniforms(), { time: frame.time, wind: frame.wind, wet: frame.wet, sunDirection: frame.sunDirection });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float time; uniform vec3 wind; varying vec3 vWorld, vLamps;\n${LAMP_PARS}\n${LAMP_VERTEX}`)
+      .replace('#include <common>', `#include <common>\nuniform float time; uniform vec3 wind; uniform vec4 hero; varying vec3 vWorld, vLamps; flat varying vec4 heroView;\n${LAMP_PARS}\n${LAMP_VERTEX}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${GHOST_VERTEX}`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec3 stem = instanceMatrix[3].xyz;
@@ -108,13 +109,14 @@ function foliageMaterial(map: THREE.Texture, size: number): THREE.MeshLambertMat
         vWorld = stem + transformed;
         vLamps = lampsAt(vWorld);`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float wet; uniform vec3 sunDirection; varying vec3 vWorld, vLamps;')
+      .replace('#include <common>', `#include <common>\nuniform float wet; uniform vec3 sunDirection; varying vec3 vWorld, vLamps;\n${GHOST_PARS}`)
       .replace('#include <map_fragment>', /* glsl */ `
         vec4 leaf = texture2D(map, vMapUv);
         // Mniejsze mipmapy rozmywają krycie, przez co dalekie drzewa łysieją. To je dosypuje.
         vec2 step2 = vec2(dot(dFdx(vMapUv), dFdx(vMapUv)), dot(dFdy(vMapUv), dFdy(vMapUv)));
         leaf.a *= 1.0 + max(0.0, 0.5 * log2(max(step2.x, step2.y) * ${(size * size).toFixed(1)})) * 0.3;
-        diffuseColor *= vec4(leaf.rgb * (1.7 - 0.5 * wet), leaf.a);`)
+        diffuseColor *= vec4(leaf.rgb * (1.7 - 0.5 * wet), leaf.a);
+        if (max(hole(vViewPosition), tooClose(vViewPosition, veil.x)) > dither()) discard;`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
         float through = pow(max(dot(normalize(vWorld - cameraPosition), sunDirection), 0.0), 3.0);

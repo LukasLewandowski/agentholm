@@ -51,18 +51,26 @@ export const TANGENT_GLSL = /* glsl */ `
     return k < 1e-14 ? n : normalize(n * sqrt(max(1.0 - dot(tilt, tilt), 0.04)) + (t * tilt.x + s * tilt.y) * inversesqrt(k));
   }`;
 
-/** Co zasłania bohatera, prześwituje w kropki, zamiast chować go za dachem. */
-const XRAY = /* glsl */ `
-  if (heroView.w > 0.0) {
-    vec3 at = -vViewPosition;
-    float depth = at.z / min(heroView.z, -0.1);
-    if (depth < 0.94) {
-      float away = length(at.xy - heroView.xy * depth) / depth;
-      float hole = (1.0 - smoothstep(1.5, 2.9, away)) * smoothstep(0.94, 0.86, depth) * heroView.w;
-      float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-      if (hole * 0.93 > dither) discard;
-    }
-  }`;
+/** Prześwitywanie w kropki: co zasłania bohatera i co stoi tuż przed kamerą. */
+export const GHOST_VERTEX = 'heroView = vec4((viewMatrix * vec4(hero.xyz, 1.0)).xyz, hero.w);';
+export const GHOST_PARS = /* glsl */ `
+  uniform vec2 veil;
+  flat varying vec4 heroView;
+  float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+  // Otwór wokół bohatera, zamiast chować go za dachem.
+  float hole(vec3 toEye) {
+    float depth = toEye.z / max(-heroView.z, 0.1);
+    if (heroView.w <= 0.0 || depth >= 0.94) return 0.0;
+    float away = length(toEye.xy + heroView.xy * depth) / depth;
+    return (1.0 - smoothstep(heroView.w * 0.52, heroView.w, away)) * (1.0 - smoothstep(0.86, 0.94, depth)) * 0.93;
+  }
+  float tooClose(vec3 toEye, float reach) { return reach > 0.0 ? 1.0 - smoothstep(reach * 0.6, reach, toEye.z) : 0.0; }`;
+export const ghostUniforms = () => ({ hero: frame.hero, veil: frame.veil });
+const GHOST = {
+  place: 'if (max(hole(vViewPosition), tooClose(vViewPosition, veil.y)) > dither()) discard;',
+  // Z postaci tuż przed kamerą zostaje duch, bo to może być wróg.
+  creature: 'if (tooClose(vViewPosition, veil.x) * 0.85 > dither()) discard;',
+};
 
 export interface SurfaceOptions {
   /** place: mech, błoto przy ziemi, prześwitywanie; creature: podświetlona krawędź sylwetki. */
@@ -84,16 +92,15 @@ export function surfaceMaterial(options: SurfaceOptions): THREE.MeshStandardMate
   const decay = { value: 0 };
   Object.assign(material.userData, { flash, soul, decay });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, lampUniforms(), {
+    Object.assign(shader.uniforms, lampUniforms(), ghostUniforms(), {
       surfaceColor: maps.surfaceColor, surfaceDetail: maps.surfaceDetail, noiseMap: frame.noise, time: frame.time, wind: frame.wind,
-      wet: frame.wet, hero: frame.hero, flash, soul, decay, skyGlow: frame.skyColor,
+      wet: frame.wet, flash, soul, decay, skyGlow: frame.skyColor,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
         attribute vec2 grain; attribute float layer, sway;
         uniform float time; uniform vec3 wind; uniform vec4 hero;
-        varying vec2 vGrain; varying vec3 vWorld; flat varying float vLayer;
-        ${place ? 'flat varying vec4 heroView;' : ''}`)
+        varying vec2 vGrain; varying vec3 vWorld; flat varying float vLayer; flat varying vec4 heroView;`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
         vGrain = grain;
         vLayer = layer;
@@ -103,8 +110,7 @@ export function surfaceMaterial(options: SurfaceOptions): THREE.MeshStandardMate
           float reach = sway * (0.55 + 0.45 * wind.y);
           transformed += vec3(gust * 0.32, 0.0, 0.55 + gust * 0.5) * reach;
         }`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n${WORLD_VERTEX}
-        ${place ? 'heroView = vec4((viewMatrix * vec4(hero.xyz, 1.0)).xyz, hero.w);' : ''}`);
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${WORLD_VERTEX}\n${GHOST_VERTEX}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', /* glsl */ `#include <common>
         precision mediump sampler2DArray;
@@ -112,11 +118,11 @@ export function surfaceMaterial(options: SurfaceOptions): THREE.MeshStandardMate
         uniform sampler2D noiseMap;
         uniform float wet, decay; uniform vec4 flash; uniform vec3 skyGlow, soul;
         varying vec2 vGrain; varying vec3 vWorld; flat varying float vLayer;
-        ${place ? 'flat varying vec4 heroView;' : ''}
+        ${GHOST_PARS}
         ${LAMP_PARS}
         ${TANGENT_GLSL}`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-        ${place ? XRAY : ''}
+        ${GHOST[options.for]}
         vec3 upWorld = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
         vec4 sColor = texture(surfaceColor, vec3(vGrain, vLayer));
         vec4 sDetail = texture(surfaceDetail, vec3(vGrain, vLayer));
@@ -161,5 +167,21 @@ export function surfaceMaterial(options: SurfaceOptions): THREE.MeshStandardMate
         #include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => `surface-${options.for}`;
+  return material;
+}
+
+/** Okna, runy i oczy: świecą same, ale znikają razem z tym, na czym siedzą. */
+export function glowMaterial(options: SurfaceOptions): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, ghostUniforms());
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec4 hero; varying vec3 vViewPosition; flat varying vec4 heroView;')
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvViewPosition = -mvPosition.xyz;\n${GHOST_VERTEX}`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vViewPosition;\n${GHOST_PARS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${GHOST[options.for]}`);
+  };
+  material.customProgramCacheKey = () => `glow-${options.for}`;
   return material;
 }
