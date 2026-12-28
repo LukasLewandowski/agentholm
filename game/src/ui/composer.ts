@@ -2,6 +2,7 @@ import type { Ask } from '../../server/acts.ts';
 import { type Lore, MAX_IMAGES, MAX_IMAGE_BYTES, type Quest } from '../../shared/protocol.ts';
 import { bannerOf } from '../state.ts';
 import { button, el, write } from './dom.ts';
+import { effortTag, showEffort } from './effort.ts';
 
 type Images = NonNullable<Extract<Ask, { act: 'prompt' }>['images']>;
 export interface ComposerActions {
@@ -32,6 +33,8 @@ export class Composer {
   readonly root = el('div', 'composer');
   private bar = button('', 'Enter', () => this.open());
   private invitation = el('span');
+  /** Effort widać i na zwiniętym pasku, bo po wysłaniu komendy /effort tylko on zostaje na ekranie. */
+  private efforts = [effortTag(), effortTag()] as const;
   private box = el('div', 'box');
   private where = el('span', 'where');
   private chip = el('button', 'chip');
@@ -54,7 +57,7 @@ export class Composer {
   constructor(actions: ComposerActions) {
     this.actions = actions;
     this.bar.className = 'bar';
-    this.bar.prepend(this.invitation);
+    this.bar.prepend(this.invitation, this.efforts[0]);
     this.box.hidden = this.hints.hidden = true;
     this.hints.id = 'hints';
     this.hints.setAttribute('role', 'listbox');
@@ -79,7 +82,7 @@ export class Composer {
       e.preventDefault();
       this.attach([...(e.dataTransfer?.files ?? [])]);
     };
-    this.box.append(this.hints, el('div', 'line', this.chip, this.where, el('small', '', '@ plik lub pomocnik, / komenda, Tab adresat')), this.input, this.shelf);
+    this.box.append(this.hints, el('div', 'line', this.chip, this.where, this.efforts[1], el('small', '', '@ plik lub pomocnik, / komenda, Tab adresat')), this.input, this.shelf);
     this.root.append(this.bar, this.box);
   }
 
@@ -107,6 +110,7 @@ export class Composer {
     this.root.style.setProperty('--banner', bannerOf(quest));
     write(this.where, quest.title);
     write(this.invitation, `Napisz: ${quest.title}`);
+    for (const tag of this.efforts) showEffort(tag, quest);
     this.address(this.to);
   }
 

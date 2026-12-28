@@ -155,7 +155,7 @@ export class World {
   halt(): void {
     for (const run of [...this.runs.values()]) this.finish(run, false, 'Praca przerwana, zanim powstał raport.');
     this.endTurn(null);
-    this.update({ state: 'asleep' });
+    this.update({ state: 'asleep', effort: null });
   }
 
   petition(petition: Omit<Petition, 'actorId' | 'who' | 'quest'>, agentId: string | undefined): void {

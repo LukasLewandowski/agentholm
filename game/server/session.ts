@@ -18,6 +18,8 @@ export interface AgentStream extends AsyncIterable<SDKMessage> {
   setModel(model?: string): Promise<void>;
   setPermissionMode(mode: Mode): Promise<unknown>;
   getContextUsage(options?: { detail?: 'summary' | 'full' }): Promise<{ totalTokens: number; maxTokens: number }>;
+  /** SDK ma tę metodę, ale nie opisuje jej w typach. Gdyby zniknęła, gra po prostu nie pokaże poziomu effort. */
+  getSettings?(): Promise<{ applied?: { effort?: string | null } }>;
   close(): void;
 }
 export type RunAgent = (params: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) => AgentStream;
@@ -100,6 +102,7 @@ export class Session {
         models: models.map((m) => ({ value: m.value, id: m.resolvedModel ?? m.value, name: m.value === 'default' ? 'Domyślny' : m.displayName, description: m.description })),
       };
       if (quest.state === 'waking') this.world.update({ state: 'ready' });
+      void this.gauge(stream);
     } catch (error) {
       failure = error;
       stream.close();
@@ -144,6 +147,8 @@ export class Session {
       await this.start();
       if (model) await this.stream.setModel(model);
       if (mode) await this.stream.setPermissionMode(mode);
+      // Każdy model ma własny poziom effort.
+      if (model) void this.gauge(this.stream);
     }
     this.world.update({ ...(model && { model }), ...(mode && { mode }) });
   }
@@ -195,7 +200,9 @@ export class Session {
         // Wynik przed końcem startu to tylko powód porażki. O niej opowie wake().
         if (message.type === 'result' && this.starting) continue;
         this.world.handle(message);
-        if (message.type === 'result') void this.measure(stream);
+        if (message.type !== 'result') continue;
+        void this.measure(stream);
+        void this.gauge(stream);
       }
     } catch (error) {
       reason = `Claude Code przerwało: ${reasonOf(error)}`;
@@ -217,6 +224,12 @@ export class Session {
   private async measure(stream: AgentStream): Promise<void> {
     const usage = await stream.getContextUsage({ detail: 'summary' }).catch(() => null);
     if (usage && this.stream === stream) this.world.update({ context: { used: usage.totalTokens, max: usage.maxTokens } });
+  }
+
+  /** Pytamy samo Claude Code, zamiast czytać komendę /effort: tylko ono wie, co naprawdę obowiązuje. */
+  private async gauge(stream: AgentStream): Promise<void> {
+    const settings = await stream.getSettings?.().catch(() => null);
+    if (settings && this.stream === stream) this.world.update({ effort: settings.applied?.effort ?? null });
   }
 
   private ask: CanUseTool = async (tool, input, { signal, suggestions = [], suppressAlwaysAllowRule, defaultToNo, decisionReason, requestId, agentID }) => {

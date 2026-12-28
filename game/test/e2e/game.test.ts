@@ -27,6 +27,15 @@ test('od promptu przez zwój i zgodę do nagrody', { timeout: 100_000 }, async (
     field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }));
   });
   assert.equal(await prompt.inputValue(), '@src/tabela.tsx ');
+  // Po komendzie zostaje sam pasek, więc nowy poziom musi być widać właśnie na nim.
+  await page.locator('.box .effort', { hasText: 'effort: high' }).waitFor();
+  await prompt.fill('/effort xhigh');
+  await page.keyboard.press('Enter');
+  await page.locator('.bar .effort', { hasText: 'effort: xhigh' }).waitFor();
+  await page.keyboard.press('r');
+  await page.locator('.knobs .effort', { hasText: 'effort: xhigh' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
   await prompt.fill('Suma w koszyku to NaN, napraw');
   // Zrzut ekranu cięższy niż limit i Enter tuż po wklejeniu: gra go zmniejsza i wysyła razem z tekstem.
   const weight = await prompt.evaluate(async (field: HTMLTextAreaElement) => {

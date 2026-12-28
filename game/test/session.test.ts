@@ -6,7 +6,7 @@ import { type TestContext, test } from 'node:test';
 import type { CanUseTool, Options, PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { type AgentStream, Session, agentNames, cleanEnv } from '../server/session.ts';
 import { World } from '../server/world.ts';
-import { questOf } from './helpers.ts';
+import { questOf, until } from './helpers.ts';
 
 const tick = () => new Promise((done) => setImmediate(done));
 
@@ -15,6 +15,7 @@ async function setup(t: TestContext, engine?: string) {
   t.after(() => rm(cwd, { recursive: true, force: true }));
   const world = new World(questOf({ state: 'asleep' }), cwd, { emit: () => {} });
   const tuned: unknown[] = [];
+  const applied: { effort: string | null } = { effort: 'high' };
   const runs: { options: Options; prompts: string[]; say: (m: object) => void; crash: (e: Error) => void }[] = [];
   const session = new Session({
     world, cwd, engine: () => engine,
@@ -46,11 +47,12 @@ async function setup(t: TestContext, engine?: string) {
         interrupt: async () => {}, stopTask: async () => {}, close: () => put(new Error('zamknięte')),
         setModel: async (model) => { tuned.push(model); }, setPermissionMode: async (mode) => { tuned.push(mode); },
         getContextUsage: async () => ({ totalTokens: 50, maxTokens: 200 }),
+        getSettings: async () => ({ applied: { ...applied } }),
       };
       return stream;
     },
   });
-  return { cwd, world, session, runs, tuned };
+  return { cwd, world, session, runs, tuned, applied };
 }
 const context = (extra: object = {}) => ({ signal: new AbortController().signal, toolUseID: 't', requestId: 'r1', ...extra }) as Parameters<CanUseTool>[2];
 
@@ -202,6 +204,24 @@ test('po turze widać, ile pamięci zajmuje rozmowa', async (t) => {
   runs[0]!.say({ type: 'result', subtype: 'success', is_error: false, result: 'ok', total_cost_usd: 0.5 });
   while (!world.quest.context) await tick();
   assert.deepEqual([world.quest.context, world.quest.cost], [{ used: 50, max: 200 }, 0.5]);
+});
+
+test('effort pochodzi od Claude Code: po starcie, po komendzie i po zmianie modelu, a we śnie znika', async (t) => {
+  const { world, session, runs, applied } = await setup(t);
+  await session.start();
+  await until(() => world.quest.effort === 'high');
+  applied.effort = 'xhigh';
+  await session.prompt('/effort xhigh', null);
+  runs[0]!.say({ type: 'result', subtype: 'success', is_error: false, result: 'Set effort level to xhigh' });
+  await until(() => world.quest.effort === 'xhigh');
+  applied.effort = null;
+  await session.tune({ model: 'haiku' });
+  await until(() => world.quest.effort === null);
+  applied.effort = 'low';
+  await session.tune({ model: 'opus' });
+  await until(() => world.quest.effort === 'low');
+  session.close();
+  assert.equal(world.quest.effort, null, 'po pobudce poziom może być inny');
 });
 
 test('gra nie dziedziczy tożsamości sesji, z której ją uruchomiono', () => {
