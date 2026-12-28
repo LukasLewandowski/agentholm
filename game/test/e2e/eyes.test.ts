@@ -22,6 +22,7 @@ test('widok z oczu: mysz obraca głowę, a okna dostają kursor z powrotem', { t
   await page.keyboard.press('e');
   await page.locator('dialog.board').waitFor();
   await cursorBack();
+  assert.equal(await page.getByText('Kliknij, żeby rozglądać się myszą').isVisible(), false, 'przy tablicy ta podpowiedź tylko by myliła');
   await page.keyboard.press('Escape');
   await aiming.waitFor({ state: 'attached' });
 

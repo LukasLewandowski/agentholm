@@ -63,8 +63,10 @@ Walking is never required. Every place in the encampment has a key.
 
 `V` moves the camera from above the encampment into the knight's helmet and back. The game remembers your choice, and you can also change it in the menu under "Sterowanie", next to the mouse sensitivity.
 
+![A fight in first person: a gargoyle in front of the knight and a skeleton falling apart under the sword](../docs/media/first-person.jpg)
+
 - **The mouse turns your head** and `WASD` walks where you look. A click strikes. Outside the arena it talks to whoever is under the crosshair.
-- **The keyboard alone is enough.** `←` and `→` turn you, `Space` strikes and `E` talks.
+- **The keyboard alone is enough.** `←` and `→` turn you, `Space` strikes and `E` talks. Your eyes drop to a close enemy by themselves, because no key looks down.
 - **The cursor comes back by itself** when you write, read or decide about a request, and the mouse turns your head again afterwards. `Esc` frees it at any time, and a click on the scene takes it back.
 - **In the arena, arrows around the crosshair** show where unseen enemies are. An arrow turns red when that enemy is about to strike.
 

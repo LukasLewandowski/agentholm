@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { along, turn } from '../src/eyes.ts';
+import * as THREE from 'three';
+import { along, stoop, turn } from '../src/eyes.ts';
 
 /** Patrzy w stronę -Z, jak rycerz na początku gry, więc prawa strona to +X. */
 const ahead = { yaw: Math.PI, pitch: 0 };
@@ -21,4 +22,12 @@ test('widok z oczu: wzrok nie przewraca się przez głowę ani nie zagląda do h
   assert.ok(turn(ahead, 0, 99, 100).pitch < top, 'szerszy kadr zatrzymuje się niżej');
   const bottom = turn(ahead, 0, -99, 60).pitch;
   assert.ok(bottom < -1 && bottom > -Math.PI / 2);
+});
+
+test('widok z oczu: przy strzałkach wzrok opada na bliskiego wroga z przodu, ale horyzont zostaje w kadrze', () => {
+  const near = stoop(ahead.yaw, new THREE.Vector3(0, 0, -2));
+  const far = stoop(ahead.yaw, new THREE.Vector3(0, 0, -4));
+  assert.ok(near < far && far < 0, 'im bliżej, tym niżej');
+  assert.ok(near > -Math.PI / 6, 'horyzont mieści się w kadrze o wysokości 60 stopni');
+  assert.equal(stoop(ahead.yaw, new THREE.Vector3(0, 0, 2)), 0, 'za tym, kto stoi z tyłu, wzrok nie idzie');
 });

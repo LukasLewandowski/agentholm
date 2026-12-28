@@ -9,6 +9,7 @@ for (const eyes of [false, true]) {
     await embark('/demo/sklep', 'Suma w koszyku to NaN');
     await page.goto(`${base}#${token}`);
     await page.locator('.quests li').waitFor();
+    assert.equal(await page.locator('.sight i').isVisible(), eyes, 'celownik nie czeka na mysz');
 
     // Tablica stoi po lewej, ćwierć obrotu od rycerza. Idąc bokiem, byłby już przy niej.
     const board = page.locator('.sign', { hasText: 'Nowa wyprawa' });
