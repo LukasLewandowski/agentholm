@@ -19,7 +19,9 @@ const DAYTIMES: [SceneSettings['daytime'], string][] = [['auto', 'jak za oknem']
 const KEYS: [string, string][] = [
   ['Enter', 'napisz do wybranej wyprawy'], ['1–9', 'przejdź do wyprawy'], ['Q', 'następna wyprawa, która czeka na Ciebie'], ['B', 'tablica: nowa wyprawa'],
   ['R', 'rozmowa albo najnowszy zwój'], ['G', 'zmiany w plikach'], ['T / N', 'pozwól / odmów'], ['P', 'przerwij pracę Claude'],
-  ['W A S D', 'chodzenie, a Shift to unik'], ['E', 'porozmawiaj albo użyj tego, co obok'], ['Klik', 'idź tam, zagadaj albo uderz'], ['Mysz', 'przeciągnij, żeby obrócić kamerę, kółko przybliża'],
+  ['W A S D', 'chodzenie, a Shift to unik'], ['↑ ↓', 'idź do przodu albo do tyłu'], ['← →', 'obróć rycerza razem z widokiem, a z Shiftem odskocz w bok'],
+  ['E', 'porozmawiaj albo użyj tego, co obok'], ['Klik', 'idź tam, zagadaj albo uderz'], ['Mysz', 'przeciągnij, żeby obrócić kamerę, kółko przybliża'],
+  ['V', 'widok z góry albo z pierwszej osoby: mysz obraca wtedy głowę, klik zagaduje albo uderza, a Esc oddaje kursor'],
   ['X', 'próba na arenie'], ['Spacja, F', 'cios mieczem i wir ostrzy'], ['C', 'karta postaci'], ['M', 'wycisz dźwięk'], ['Esc', 'zamknij, zakończ próbę albo otwórz to menu'],
 ];
 
@@ -100,13 +102,6 @@ export class Menu {
   }
 
   private sound(): Node[] {
-    const slider = (key: 'master' | 'music' | 'effects' | 'ambience', label: string) => {
-      const input = el('input');
-      Object.assign(input, { type: 'range', min: '0', max: '1', step: '0.05', value: String(prefs[key]) });
-      input.setAttribute('aria-label', label);
-      input.oninput = () => setPrefs({ [key]: Number(input.value) } as Partial<Prefs>);
-      return row(label, '', input);
-    };
     return [
       el('h3', '', 'Dźwięk'), row('Wycisz wszystko', 'Klawisz M.', toggle('Wycisz wszystko', prefs.muted, (muted) => setPrefs({ muted }))),
       slider('master', 'Głośność'), slider('music', 'Muzyka'), slider('effects', 'Efekty'), slider('ambience', 'Otoczenie'),
@@ -141,13 +136,26 @@ export class Menu {
   }
 
   private keys(): Node[] {
-    return [el('h3', '', 'Klawisze'), el('dl', 'keys', ...KEYS.flatMap(([key, text]) => [el('dt', '', el('kbd', '', key)), el('dd', '', text)])),
-      el('p', 'note', 'Chodzenie jest dla przyjemności: do każdej rzeczy prowadzi też klawisz.')];
+    return [
+      el('h3', '', 'Kamera'),
+      row('Widok z pierwszej osoby', 'Klawisz V. Patrzysz oczami rycerza.', toggle('Widok z pierwszej osoby', prefs.eyes, (eyes) => setPrefs({ eyes }))),
+      slider('look', 'Czułość myszy', 0.2, 3),
+      el('h3', '', 'Klawisze'), el('dl', 'keys', ...KEYS.flatMap(([key, text]) => [el('dt', '', el('kbd', '', key)), el('dd', '', text)])),
+      el('p', 'note', 'Chodzenie jest dla przyjemności: do każdej rzeczy prowadzi też klawisz.'),
+    ];
   }
 }
 
 function row(label: string, note: string, control: HTMLElement): HTMLElement {
   return el('div', 'row', el('span', '', label, ...(note ? [el('small', 'block', note)] : [])), control);
+}
+
+function slider(key: 'master' | 'music' | 'effects' | 'ambience' | 'look', label: string, min = 0, max = 1): HTMLElement {
+  const input = el('input');
+  Object.assign(input, { type: 'range', min: String(min), max: String(max), step: '0.05', value: String(prefs[key]) });
+  input.setAttribute('aria-label', label);
+  input.oninput = () => setPrefs({ [key]: Number(input.value) } as Partial<Prefs>);
+  return row(label, '', input);
 }
 
 function toggle(label: string, on: boolean, onChange: (on: boolean) => void): HTMLInputElement {

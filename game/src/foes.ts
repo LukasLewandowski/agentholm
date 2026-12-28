@@ -176,6 +176,8 @@ export class Foes {
     bar.visible = foe.health < foe.max && foe.health > 0;
     if (bar.visible) {
       bar.quaternion.copy(camera.quaternion);
+      // Bliżej niż 9 m pasek przestaje rosnąć, bo z oczu rycerza zasłoniłby pół ekranu.
+      bar.scale.setScalar(Math.min(1, camera.position.distanceTo(root.position.clone().setY(bar.position.y)) / 9));
       const uniforms = bar.material.uniforms;
       uniforms.now!.value = foe.health / foe.max;
       uniforms.was!.value = Math.max(uniforms.now!.value as number, THREE.MathUtils.damp(uniforms.was!.value as number, uniforms.now!.value as number, 4, dt));

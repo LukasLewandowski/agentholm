@@ -10,10 +10,14 @@ export interface Prefs {
   /** Powiększenie tekstu w rozmowie i zwojach. */
   text: number;
   showFps: boolean;
+  /** Widok z pierwszej osoby, oczami rycerza, zamiast widoku z góry. */
+  eyes: boolean;
+  /** Czułość myszy w widoku z oczu. */
+  look: number;
 }
 
 const SAVED = 'agentholm-gra';
-const DEFAULTS: Prefs = { master: 0.7, music: 0.45, effects: 0.8, ambience: 0.6, muted: false, notify: false, text: 1, showFps: false };
+const DEFAULTS: Prefs = { master: 0.7, music: 0.45, effects: 0.8, ambience: 0.6, muted: false, notify: false, text: 1, showFps: false, eyes: false, look: 1 };
 
 /** Zepsuty zapis ustawień nie może zatrzymać gry. */
 function recall(): Partial<Prefs> {

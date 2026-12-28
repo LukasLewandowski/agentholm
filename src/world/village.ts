@@ -34,6 +34,8 @@ export class Village implements Booking {
   private rain = createRain();
   private motes = 0;
   private leaves = 0;
+  /** Gdzie rycerz stał klatkę wcześniej. */
+  private trod = vec(0, 0, 0);
   /** Praca wre: postać przy tym miejscu właśnie uderzyła. */
   onStrike: (place: LocationId, at: THREE.Vector3) => void = () => {};
 
@@ -149,13 +151,18 @@ export class Village implements Booking {
   }
 
   /** Kto idzie za rycerzem, zwykle staje między nim a kamerą. Niech stanie obok. */
-  private clearView(player: THREE.Vector3): void {
-    const view = player.clone().sub(this.stage.camera.position).setY(0).normalize();
+  private clearView(player: THREE.Vector3, dt: number): void {
+    // Z oczu rycerza zasłania ten, kto stoi z przodu. Ustępuje dopiero, gdy rycerz na niego idzie, bo inaczej uciekałby przed samym spojrzeniem.
+    const within = this.stage.closeUp > 0;
+    const view = (within ? this.stage.camera.getWorldDirection(vec(0, 0, 0)) : player.clone().sub(this.stage.camera.position)).setY(0).normalize();
+    const onward = player.clone().sub(this.trod).dot(view) > dt * 1.5;
+    this.trod.copy(player);
     for (const figure of this.figures.values()) {
       const [dx, dz] = [figure.root.position.x - player.x, figure.root.position.z - player.z];
       const along = dx * view.x + dz * view.z;
       const aside = dz * view.x - dx * view.z;
-      const hides = figure.escorting && along < 0.3 && along > -5 && Math.abs(aside) < (figure.sidestep ? 2 : 1.5);
+      const between = within ? along > -0.3 && along < 4.5 && (onward || figure.sidestep !== null) : along < 0.3 && along > -5;
+      const hides = figure.escorting && between && Math.abs(aside) < (figure.sidestep ? 2 : 1.5);
       const side = aside < 0 ? -2.3 : 2.3;
       figure.sidestep = hides ? vec(player.x - view.z * side + view.x * 0.4, 0, player.z + view.x * side + view.z * 0.4) : null;
     }
@@ -163,7 +170,7 @@ export class Village implements Booking {
 
   /** `player`: bohater, którym kieruje człowiek. Zwykły podgląd go nie ma. */
   update(dt: number, t: number, player: THREE.Vector3 | null = null): void {
-    if (player) this.clearView(player);
+    if (player) this.clearView(player, dt);
     const busy: Record<LocationId, number> = { library: 0, forge: 0, arena: 0, tavern: 0, portal: 0 };
     for (const figure of [...this.figures.values(), ...this.leaving]) {
       const struck = figure.update(dt, t, player);

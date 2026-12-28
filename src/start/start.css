@@ -36,6 +36,9 @@ h2 { font: 600 28px/1.1 'Grenze Gotisch Variable', Grenze, serif; color: var(--g
 #gates button:is(:hover, :focus-visible) { border-color: var(--gilt); background: linear-gradient(#4a2413e8, #1c1210f5); translate: 0 -5px; }
 #gates strong { display: block; margin-bottom: 8px; font: 600 42px/1 'Grenze Gotisch Variable', Grenze, serif; color: var(--gilt); }
 #gates span { display: block; text-wrap: pretty; }
+/* Pod bramami jest już sama scena, więc napis ma własne tło. */
+#gates p { grid-column: 1 / -1; justify-self: center; padding: 4px 14px 6px; font-size: 16px; text-align: center; text-wrap: balance; background: #111012d9; border: 1px solid var(--brass-dim); }
+kbd { padding: 0 5px 1px; font: 600 13px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; background: #0008; border: 1px solid var(--brass-dim); border-radius: 3px; }
 
 form, section { width: min(600px, 100%); padding: 24px 26px 26px; display: grid; gap: 12px; background: linear-gradient(#1d1c1ef2, #111012fa); border: 2px solid var(--brass); box-shadow: inset 0 0 0 4px var(--iron-deep), inset 0 0 0 5px var(--brass-dim), 0 14px 40px #000c; }
 input, pre { width: 100%; padding: 10px 13px; font: 400 16px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; background: #0b0a0c; border: 1px solid var(--brass-dim); }
