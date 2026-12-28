@@ -1,4 +1,5 @@
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { tr } from '../../shared/lang.ts';
 import { UNITS, UNIT_FOR_TYPE, leastUsed } from '../../shared/looks.ts';
 import { clip, describeInput, locationForTool, toolLabel } from '../../shared/tools.ts';
 import { type Actor, type Entry, type Limit, MAX_ENTRIES, type Objective, type Petition, type Preview, type Quest, type ServerMessage } from '../shared/protocol.ts';
@@ -153,7 +154,7 @@ export class World {
 
   /** Proces Claude Code się skończył: nic już nie pracuje i nikt nie czeka na odpowiedź. */
   halt(): void {
-    for (const run of [...this.runs.values()]) this.finish(run, false, 'Praca przerwana, zanim powstał raport.');
+    for (const run of [...this.runs.values()]) this.finish(run, false, tr('Praca przerwana, zanim powstał raport.', 'The work was interrupted before there was a report.'));
     this.endTurn(null);
     this.update({ state: 'asleep', effort: null });
   }
@@ -162,7 +163,7 @@ export class World {
     const actor = this.actorOf(agentId);
     this.petitions.set(petition.id, { ...petition, preview: this.nearby(petition.preview), quest: this.quest.id, actorId: actor.id, who: actor.role === 'hero' ? 'Claude' : actor.name });
     this.hooks.emit({ type: 'petition', petition: this.petitions.get(petition.id)! });
-    this.change(actor, { attention: true, status: 'waiting', bubble: petition.preview.kind === 'questions' ? 'Mam pytanie' : 'Proszę o zgodę' });
+    this.change(actor, { attention: true, status: 'waiting', bubble: petition.preview.kind === 'questions' ? tr('Mam pytanie', 'I have a question') : tr('Proszę o zgodę', 'I need your approval') });
   }
 
   settlePetition(id: string): void {
@@ -212,14 +213,14 @@ export class World {
       }
       case 'task_notification': {
         const run = this.runs.get(message.task_id);
-        if (run) this.finish(run, message.status === 'completed', run.lastText || message.summary || 'Bez raportu.');
+        if (run) this.finish(run, message.status === 'completed', run.lastText || message.summary || tr('Bez raportu.', 'No report.'));
         break;
       }
       case 'compact_boundary':
-        this.notice('Kontekst rozmowy został skrócony.');
+        this.notice(tr('Kontekst rozmowy został skrócony.', 'The conversation context was shortened.'));
         break;
       case 'api_retry':
-        this.change(this.hero, { bubble: `Serwer Claude nie odpowiada, próba ${message.attempt}` });
+        this.change(this.hero, { bubble: tr(`Serwer Claude nie odpowiada, próba ${message.attempt}`, `Claude’s server is not responding, attempt ${message.attempt}`) });
         break;
       case 'status':
         if (isMode(message.permissionMode)) this.update({ mode: message.permissionMode });
@@ -300,13 +301,13 @@ export class World {
 
   private result(message: Extract<SDKMessage, { type: 'result' }>): void {
     if (message.subtype === 'success') {
-      if (message.is_error) this.notice(message.result || 'Claude Code zgłosił błąd.', true);
+      if (message.is_error) this.notice(message.result || tr('Claude Code zgłosił błąd.', 'Claude Code reported an error.'), true);
       // Komendy lokalne (np. /context) odpowiadają tylko tutaj, bez wypowiedzi agenta.
       else if (!this.lastSay && message.result.trim()) this.say(message.result);
     } else if (this.interrupted) {
-      this.notice('Praca przerwana.');
+      this.notice(tr('Praca przerwana.', 'Work interrupted.'));
     } else {
-      this.notice(message.errors.join('\n') || 'Praca skończyła się błędem.', true);
+      this.notice(message.errors.join('\n') || tr('Praca skończyła się błędem.', 'The work ended with an error.'), true);
     }
     this.interrupted = false;
     this.endTurn(this.lastSay?.text ?? null);
@@ -475,5 +476,5 @@ export function headline(markdown: string): string {
 function plain(content: unknown, limit = MAX_RESULT): string {
   const text = typeof content === 'string' ? content
     : Array.isArray(content) ? content.map((b: { type?: string; text?: string }) => (b.type === 'text' ? b.text : `[${b.type}]`)).join('\n') : '';
-  return text.length > limit ? `${text.slice(0, limit)}\n… (skrócono, całość widzi agent)` : text;
+  return text.length > limit ? `${text.slice(0, limit)}\n… (${tr('skrócono, całość widzi agent', 'shortened, the agent sees all of it')})` : text;
 }

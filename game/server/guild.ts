@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { sep } from 'node:path';
+import { tr } from '../../shared/lang.ts';
 import { BANNERS } from '../../shared/protocol.ts';
 import { HEROES, leastUsed } from '../../shared/looks.ts';
 import { clip } from '../../shared/tools.ts';
@@ -18,7 +19,9 @@ const SLEEP_AFTER_MS = 15 * 60_000;
 const FILES_FRESH_MS = 8000;
 const MAX_QUESTS = 24;
 const MAX_CHRONICLE = 300;
-const UNTITLED = 'Nowa wyprawa';
+const untitled = () => tr('Nowa wyprawa', 'New quest');
+/** Zapisana wyprawa mogła dostać to imię w drugim języku. */
+const UNNAMED = ['Nowa wyprawa', 'New quest'];
 /** Rycerzem jest gracz. */
 const LEADERS = HEROES.filter((species) => species !== 'knight');
 
@@ -109,13 +112,13 @@ export class Guild {
       case 'changes': return lands.changes(this.band(message.quest).cwd);
 
       case 'learn':
-        if (!canLearn(hero, message.talent)) throw new Error('Tego talentu jeszcze nie możesz rozwinąć.');
+        if (!canLearn(hero, message.talent)) throw new Error(tr('Tego talentu jeszcze nie możesz rozwinąć.', 'You cannot improve this talent yet.'));
         hero.talents[message.talent] = (hero.talents[message.talent] ?? 0) + 1;
         return this.shareHero();
       case 'wear':
         if (message.relic === null) delete hero.worn[message.slot];
         else if (hero.relics.includes(message.relic) && RELICS[message.relic]?.slot === message.slot) hero.worn[message.slot] = message.relic;
-        else throw new Error('Nie masz takiego reliktu.');
+        else throw new Error(tr('Nie masz takiego reliktu.', 'You do not have this relic.'));
         return this.shareHero();
       case 'trial':
         hero.wave = Math.max(hero.wave, message.wave);
@@ -139,7 +142,7 @@ export class Guild {
 
   private band(id: string): Band {
     const band = this.bands.get(id);
-    if (!band) throw new Error('Tej wyprawy już nie ma.');
+    if (!band) throw new Error(tr('Tej wyprawy już nie ma.', 'This quest is gone.'));
     return band;
   }
 
@@ -165,15 +168,15 @@ export class Guild {
 
   private async embark({ path, title, branch, from, resume, task }: ActOf<'embark'>): Promise<string> {
     const { lands, demo, emit } = this.options;
-    if (this.bands.size >= MAX_QUESTS) throw new Error(`W obozie mieści się ${MAX_QUESTS} wypraw. Zakończ którąś.`);
+    if (this.bands.size >= MAX_QUESTS) throw new Error(tr(`W obozie mieści się ${MAX_QUESTS} wypraw. Zakończ którąś.`, `The encampment holds ${MAX_QUESTS} quests. Finish one of them.`));
     const twin = resume && this.quests.find((q) => q.sessionId === resume);
-    if (twin) throw new Error(`Tę rozmowę prowadzi już wyprawa „${twin.title}”.`);
+    if (twin) throw new Error(tr(`Tę rozmowę prowadzi już wyprawa „${twin.title}”.`, `The quest “${twin.title}” already runs this conversation.`));
     const folder = demo ? path : await checkFolder(path);
     const cwd = branch ? await lands.fork(folder, branch, from) : folder;
     const place = await lands.locate(cwd);
     const talk = resume ? (await lands.survey(cwd)).talks.find((t) => t.id === resume) : null;
     const { quest, world } = this.enlist({
-      id: randomBytes(6).toString('base64url').replace(/^-/, '_'), title: title || titleOf(task) || (talk && clip(talk.title, 60)) || UNTITLED,
+      id: randomBytes(6).toString('base64url').replace(/^-/, '_'), title: title || titleOf(task) || (talk && clip(talk.title, 60)) || untitled(),
       project: place.name, path: shorten(cwd), branch: place.branch, worktree: place.worktree,
       species: leastUsed(LEADERS, this.quests.map((q) => q.species), cwd), color: leastUsed(BANNERS.map((_, i) => i), this.quests.map((q) => q.color), cwd),
       state: 'asleep', model: null, mode: 'default', effort: null, sessionId: resume, context: null, cost: 0, objectives: [], unread: [], tests: null, xp: 0, touchedAt: Date.now(),
@@ -191,7 +194,7 @@ export class Guild {
   private async prompt({ quest: id, text, to, images }: ActOf<'prompt'>): Promise<void> {
     const { quest, world, session } = this.band(id);
     await this.read(this.band(id));
-    if (quest.title === UNTITLED && !text.startsWith('/')) world.update({ title: titleOf(text) || UNTITLED });
+    if (UNNAMED.includes(quest.title) && !text.startsWith('/')) world.update({ title: titleOf(text) || untitled() });
     await session.prompt(text, to, images);
   }
 
@@ -208,7 +211,7 @@ export class Guild {
   private async read(band: Band): Promise<Gives['read']> {
     const { quest, world, cwd } = band;
     band.recalled ??= quest.sessionId && !world.snapshot().entries.length
-      ? this.options.lands.history(quest.sessionId, cwd).then((messages) => world.recall(messages), () => world.notice('Nie udało się wczytać wcześniejszej rozmowy.'))
+      ? this.options.lands.history(quest.sessionId, cwd).then((messages) => world.recall(messages), () => world.notice(tr('Nie udało się wczytać wcześniejszej rozmowy.', 'Could not load the earlier conversation.')))
       : Promise.resolve();
     await band.recalled;
     return world.snapshot().entries;
@@ -224,7 +227,7 @@ export class Guild {
     const { quest, session, cwd, world } = this.band(id);
     const { store, lands, emit } = this.options;
     const guest = removeWorktree && [...this.bands.values()].find((band) => band.quest !== quest && (band.cwd + sep).startsWith(cwd + sep));
-    if (guest) throw new Error(`W tym worktree jest też wyprawa „${guest.quest.title}”. Najpierw zakończ ją albo zostaw folder.`);
+    if (guest) throw new Error(tr(`W tym worktree jest też wyprawa „${guest.quest.title}”. Najpierw zakończ ją albo zostaw folder.`, `The quest “${guest.quest.title}” is in this worktree too. Finish it first or keep the folder.`));
     session.close();
     if (removeWorktree) await lands.unfork(cwd);
     const { hero } = store.data;

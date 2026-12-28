@@ -3,6 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { followBrowser, tr } from '../shared/lang.ts';
 import type { Missing, PlayRequest, StartInfo } from '../shared/start.ts';
 import { json, serveStatic } from './app.ts';
 import { hardenHeaders, ownHost, sameToken } from './guard.ts';
@@ -27,38 +28,39 @@ export function createLauncher({ staticDir, viewer, missing, folder, play }: Lau
 
   const server = createServer((req, res) => {
     route(req, res).catch((error: unknown) => {
-      console.error('Błąd ekranu startowego:', error);
+      console.error(tr('Błąd ekranu startowego:', 'Start screen error:'), error);
       if (res.headersSent) res.destroy();
-      else json(res, 500, { error: 'błąd serwera' });
+      else json(res, 500, { error: tr('błąd serwera', 'server error') });
     });
   });
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!ownHost(req)) return json(res, 403, { error: 'dozwolone tylko z localhost' });
+    if (!ownHost(req)) return json(res, 403, { error: tr('dozwolone tylko z localhost', 'allowed only from localhost') });
     hardenHeaders(res);
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (!url.pathname.startsWith('/api/')) {
-      if (req.method !== 'GET') return json(res, 405, { error: 'tylko GET' });
+      if (req.method !== 'GET') return json(res, 405, { error: tr('tylko GET', 'GET only') });
       return serveStatic(staticDir, url.pathname === '/' ? '/start.html' : url.pathname, res);
     }
 
     const { origin, host } = req.headers;
-    if (origin !== undefined && origin !== `http://${host}`) return json(res, 403, { error: 'obca strona' });
-    if (!sameToken(String(req.headers['x-agentholm-token'] ?? ''), token)) return json(res, 401, { error: 'zły token' });
+    if (origin !== undefined && origin !== `http://${host}`) return json(res, 403, { error: tr('obca strona', 'foreign page') });
+    if (!sameToken(String(req.headers['x-agentholm-token'] ?? ''), token)) return json(res, 401, { error: tr('zły token', 'wrong token') });
 
+    followBrowser(req.headers);
     switch (`${req.method} ${url.pathname}`) {
       case 'GET /api/start': return json(res, 200, { viewer: viewer(), missing: missing(), folder: folder && shorten(folder) } satisfies StartInfo);
       case 'GET /api/folders': return json(res, 200, await suggest(url.searchParams.get('path') ?? ''));
       case 'POST /api/play': return start(await readRequest(req), res);
-      default: return json(res, 404, { error: 'nie znaleziono' });
+      default: return json(res, 404, { error: tr('nie znaleziono', 'not found') });
     }
   }
 
   async function start(request: PlayRequest | null, res: ServerResponse): Promise<void> {
-    if (!request) return json(res, 400, { error: 'Nie rozumiem tego polecenia.' });
+    if (!request) return json(res, 400, { error: tr('Nie rozumiem tego polecenia.', 'This request makes no sense to me.') });
     const path = request.folder === null ? null : expand(request.folder);
-    if (path !== null && !isAbsolute(path)) return json(res, 400, { error: 'Podaj pełną ścieżkę, na przykład ~/moj-projekt.' });
-    if (path !== null && !(await stat(path).catch(() => null))?.isDirectory()) return json(res, 400, { error: `Nie ma takiego folderu: ${path}` });
+    if (path !== null && !isAbsolute(path)) return json(res, 400, { error: tr('Podaj pełną ścieżkę, na przykład ~/moj-projekt.', 'Give the full path, for example ~/my-project.') });
+    if (path !== null && !(await stat(path).catch(() => null))?.isDirectory()) return json(res, 400, { error: tr(`Nie ma takiego folderu: ${path}`, `No such folder: ${path}`) });
     try {
       json(res, 200, { url: await play({ folder: path, demo: request.demo }) });
     } catch (error) {

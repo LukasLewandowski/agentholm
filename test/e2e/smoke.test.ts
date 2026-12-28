@@ -17,7 +17,7 @@ test('od kliknięcia „Symuluj ruch” do wykrzyknika i zamknięcia sesji', { t
 
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'pl-PL' });
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
@@ -46,6 +46,15 @@ test('od kliknięcia „Symuluj ruch” do wykrzyknika i zamknięcia sesji', { t
   // Po odświeżeniu strona odtwarza stan z serwera.
   await page.reload();
   await page.locator('.roster strong', { hasText: 'Kowal' }).waitFor();
+
+  // Przycisk przestawia panel i serwer na angielski, a wybór przetrwa odświeżenie.
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.locator('.roster strong', { hasText: 'Smith' }).or(page.getByText('Chronicle')).first().waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'Simulate activity' }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+  await event({ session_id: 'obcy', hook_event_name: 'PermissionRequest', tool_name: 'Bash', demo_species: 'demon', demo_name: 'Demon' });
+  await page.locator('.log li', { hasText: 'Asks for approval' }).first().waitFor();
 
   await page.setViewportSize({ width: 390, height: 800 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

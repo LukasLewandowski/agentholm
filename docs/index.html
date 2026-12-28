@@ -136,19 +136,22 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 <main>
 <section class="band film" id="film">
   <div class="in">
-    <video id="demo" controls playsinline muted preload="metadata" poster="media/poster.jpg" width="1280" height="720"><source src="media/demo.mp4" type="video/mp4"></video>
+    <video id="demo" controls playsinline muted preload="metadata" poster="media/en/poster.jpg" width="1280" height="720"><source src="media/en/demo.mp4" type="video/mp4"></video>
     <div class="marks" id="marks" role="group" aria-label="Scenes in the video">
-      <button data-t="6.3"><time>0:06</time>A new task</button>
-      <button data-t="10.1"><time>0:10</time>A request to edit a file</button>
-      <button data-t="12.3"><time>0:12</time>Tests pass, level up</button>
-      <button data-t="15.1"><time>0:15</time>A fight in the arena</button>
-      <button data-t="21.7"><time>0:21</time>A quest in a new worktree</button>
-      <button data-t="27.9"><time>0:27</time>Watch mode: the Mage searches the code</button>
-      <button data-t="30.5"><time>0:30</time>The Smith edits a file</button>
-      <button data-t="33.3"><time>0:33</time>The Knight runs a command</button>
-      <button data-t="35.7"><time>0:35</time>The Mage at the summoning portal</button>
+      <button data-t="2.5"><time>0:02</time>A new task</button>
+      <button data-t="7.0"><time>0:07</time>A request to edit a file</button>
+      <button data-t="10.7"><time>0:10</time>Tests pass, level up</button>
+      <button data-t="14.1"><time>0:14</time>A fight in the arena</button>
+      <button data-t="19.0"><time>0:19</time>From behind the knight</button>
+      <button data-t="23.3"><time>0:23</time>First person</button>
+      <button data-t="28.0"><time>0:28</time>A quest in a new worktree</button>
+      <button data-t="34.2"><time>0:34</time>Watch mode: the Mage searches the code</button>
+      <button data-t="37.1"><time>0:37</time>The Smith edits a file</button>
+      <button data-t="39.8"><time>0:39</time>The Knight asks for approval</button>
+      <button data-t="43.5"><time>0:43</time>The Mage summons the Eye of the Abyss</button>
+      <button data-t="46.6"><time>0:46</time>The whole encampment</button>
     </div>
-    <p class="lead">The real app with its built-in demo sessions: first the game, then Watch mode. A script moves the camera and presses the keys, and the clips show the player at different levels. The video has no sound, and the in-app interface is in Polish for now.</p>
+    <p class="lead">The real app with its built-in demo sessions: first the game, then Watch mode. A script moves the camera and presses the keys, and the clips show the player at different levels. The video has no sound. The interface comes in English and Polish.</p>
   </div>
 </section>
 
@@ -157,15 +160,18 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
     <div>
       <h2>The game</h2>
       <p>You are the knight. Every task is a quest with its own hero, who does real work in your repository and comes back with a scroll. When an agent needs approval, it runs to you with the diff.</p>
+      <p>Every quest shows its model, effort level and permission mode, and you change them right in the conversation. You can go back to the start screen at any time, and your quests keep running.</p>
       <p>Prefer to stay in the terminal? <b>Watch mode</b> shows the sessions you run there as creatures in the same encampment, and it never starts an agent.</p>
       <p><a href="https://github.com/LukasLewandowski/agentholm/blob/main/game/README.md">How to play</a> · <a href="https://github.com/LukasLewandowski/agentholm/blob/main/docs/direction.md">Where the project is going, and why not Tauri or Bevy yet</a></p>
     </div>
-    <img loading="lazy" src="media/game.jpg" width="1440" height="900" alt="The game: a code review report open as a scroll, and next to it Claude asking for approval to edit a file">
+    <img loading="lazy" src="media/en/game.jpg" width="1440" height="900" alt="The game: a code review report open as a scroll, and next to it Claude asking for approval to edit a file">
     <div class="places">
-      <article><img loading="lazy" src="media/board.jpg" width="1440" height="900" alt="The quest board: a chosen project, a task and a new worktree for it"><h3>Several tasks at once</h3><p>Each quest is a separate Claude Code session in its own repository or git worktree. The game can create the worktree and remove it when you finish.</p></article>
-      <article><img loading="lazy" src="media/fight.jpg" width="1440" height="900" alt="The knight strikes a skeleton with lightning while a gargoyle and a cerberus close in"><h3>An arena for the wait</h3><p>Fight waves of creatures while your agents work. The fight pauses when one of them needs an answer.</p></article>
-      <article><img loading="lazy" src="media/sheet.jpg" width="1440" height="900" alt="The character sheet with levels, talents and relics"><h3>Rewards for finished work</h3><p>Passing tests, commits, pull requests and finished quests give experience, talents and relics, and the encampment grows. Prompts and tokens give nothing.</p></article>
-      <article><img loading="lazy" src="media/settings.jpg" width="1440" height="900" alt="The settings menu with four quality levels and separate graphics options"><h3>Graphics that fit your computer</h3><p>Four quality levels, separate options for resolution, shadows, fog and grass, and a frame limit. Automatic quality goes down a level when the computer cannot keep up.</p></article>
+      <article><img loading="lazy" src="media/en/board.jpg" width="1440" height="900" alt="The quest board: a chosen project, a task and a new worktree for it"><h3>Several tasks at once</h3><p>Each quest is a separate Claude Code session in its own repository or git worktree. The game can create the worktree and remove it when you finish.</p></article>
+      <article><img loading="lazy" src="media/en/fight.jpg" width="1440" height="900" alt="The knight's sword and lightning hit two creatures at once in front of the campfire"><h3>An arena for the wait</h3><p>Fight waves of creatures while your agents work. The fight pauses when one of them needs an answer.</p></article>
+      <article><img loading="lazy" src="media/en/third-person.jpg" width="1440" height="900" alt="A fight from behind the knight: he strikes a gargoyle while a wraith, a cerberus and a skeleton close in"><h3>From behind the knight</h3><p>Besides the view from above, the camera can follow the knight, like in the Gothic games. <code>V</code> switches between the three views, and you can play with the mouse or with the keyboard alone.</p></article>
+      <article><img loading="lazy" src="media/en/first-person.jpg" width="1440" height="900" alt="First person: a three-headed cerberus right in front of the knight"><h3>Through his helmet</h3><p>First person puts you right in the crowd. Arrows around the middle of the screen show enemies you cannot see and turn red before they strike.</p></article>
+      <article><img loading="lazy" src="media/en/sheet.jpg" width="1440" height="900" alt="The character sheet with levels, talents and relics"><h3>Rewards for finished work</h3><p>Passing tests, commits, pull requests and finished quests give experience, talents and relics, and the encampment grows. Prompts and tokens give nothing.</p></article>
+      <article><img loading="lazy" src="media/en/settings.jpg" width="1440" height="900" alt="The settings menu with four quality levels and separate graphics options"><h3>Graphics that fit your computer</h3><p>Four quality levels, separate options for resolution, shadows, fog and grass, and a frame limit. Automatic quality goes down a level when the computer cannot keep up.</p></article>
     </div>
   </div>
 </section>
@@ -192,7 +198,7 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
       <p>It appears on a permission request, a question, or a notification that waits for your answer. In the game the agent also runs to you with the request.</p>
       <p>In Watch mode the panel highlights the agent together with the request, here <code>git push --force</code>. It also shows every agent's state, its last tool and a short event log.</p>
     </div>
-    <img loading="lazy" src="media/panel.jpg" width="1600" height="900" alt="The whole encampment with the panel: the Knight is waiting for approval under a burning exclamation mark">
+    <img loading="lazy" src="media/en/panel.jpg" width="1600" height="900" alt="The whole encampment with the panel: the Knight is waiting for approval under a burning exclamation mark">
   </div>
 </section>
 
@@ -240,12 +246,12 @@ cd agentholm
 npm install &amp;&amp; npm run build
 npm install --prefix game &amp;&amp; npm run build --prefix game
 npm start</pre></div>
-        <p>The start screen opens by itself on macOS. Elsewhere open the printed link. Choose “Graj” (play), then “Najpierw demo” (demo first) or a project of your own.</p>
-        <p>The game runs the Claude Code installed on your computer, or the bundled one, which takes about 325 of the 400 MB. To leave it out, add <code>--omit=optional</code> to the second <code>npm install</code>. Only want to watch? Skip the fourth line and choose “Oglądaj” (watch).</p>
+        <p>The start screen opens by itself on macOS. Elsewhere open the printed link. Choose “Play”, then “Demo first” or a project of your own. The interface follows the language of your browser, and you can switch it there or in the game's menu.</p>
+        <p>The game runs the Claude Code installed on your computer, or the bundled one, which takes about 325 of the 400 MB. To leave it out, add <code>--omit=optional</code> to the second <code>npm install</code>. Only want to watch? Skip the fourth line and choose “Watch”.</p>
       </div>
       <div>
         <h3>Demo without Claude Code</h3>
-        <p>The demo of the game has scripted agents. It runs nothing and uses no tokens. Real quests use your Claude Code login. In Watch mode click “Symuluj ruch” in the panel or send a request: three heroes and two summoned creatures work for about a minute.</p>
+        <p>The demo of the game has scripted agents. It runs nothing and uses no tokens. Real quests use your Claude Code login. In Watch mode click “Simulate activity” in the panel or send a request: three heroes and two summoned creatures work for about a minute.</p>
         <div class="code"><pre><i># the game, without the start screen</i>
 npm run demo --prefix game
 

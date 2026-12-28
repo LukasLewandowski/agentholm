@@ -1,9 +1,10 @@
-// Kontrakt między serwerem a przeglądarką. Tylko typy i stałe, bez logiki.
+// Kontrakt między serwerem a przeglądarką: typy, stałe i nazwy.
 
+import { tr } from '../../shared/lang.ts';
 import type { LocationId, Species } from '../../shared/protocol.ts';
 import type { DeedKind, Hero } from './rpg.ts';
 
-export { BANNERS, LOCATION_LABEL, SPECIES_LABEL } from '../../shared/protocol.ts';
+export { BANNERS, placeName } from '../../shared/protocol.ts';
 export type { LocationId, Species };
 
 /** Tyle wpisów rozmowy pamiętają serwer i karta, więc cały dzień pracy ich nie zapcha. */
@@ -15,7 +16,7 @@ export const MAX_IMAGE_BYTES = 5_000_000;
 /** Kiedy Claude pyta o zgodę. Trybu bez żadnych pytań gra celowo nie podaje. */
 export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
 export const MODE_LABEL: Record<Mode, string> = {
-  default: 'pyta o zgodę', acceptEdits: 'edytuje bez pytania', plan: 'najpierw plan', auto: 'sam ocenia ryzyko',
+  default: tr('pyta o zgodę', 'asks for approval'), acceptEdits: tr('edytuje bez pytania', 'edits without asking'), plan: tr('najpierw plan', 'plan first'), auto: tr('sam ocenia ryzyko', 'judges the risk itself'),
 };
 
 export interface Objective {

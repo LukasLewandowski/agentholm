@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { tr } from '../../shared/lang.ts';
 import type { EngineKind, Quest } from '../shared/protocol.ts';
 import { type Hero, newHero } from '../shared/rpg.ts';
 
@@ -36,7 +37,7 @@ export class Store {
     }
     try {
       const saved = JSON.parse(raw) as Partial<Saved>;
-      if (saved.version !== 1) throw new Error(`nieznana wersja zapisu: ${saved.version}`);
+      if (saved.version !== 1) throw new Error(tr(`nieznana wersja zapisu: ${saved.version}`, `unknown save version: ${saved.version}`));
       const hero = { ...newHero(), ...saved.hero };
       hero.tally = { ...newHero().tally, ...hero.tally };
       this.data = { ...this.data, ...saved, hero };
@@ -44,7 +45,7 @@ export class Store {
       // Uszkodzonego zapisu nie nadpisujemy: może da się go odratować.
       const aside = `${file}.uszkodzony-${Date.now()}`;
       renameSync(file, aside);
-      this.trouble = `Zapis gry był nieczytelny (${error instanceof Error ? error.message : String(error)}). Leży teraz w ${aside}, a gra zaczyna od nowa.`;
+      this.trouble = tr(`Zapis gry był nieczytelny (${error instanceof Error ? error.message : String(error)}). Leży teraz w ${aside}, a gra zaczyna od nowa.`, `The saved game was unreadable (${error instanceof Error ? error.message : String(error)}). It is now in ${aside}, and the game starts over.`);
     }
   }
 

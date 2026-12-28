@@ -29,11 +29,11 @@ Od jednego pytania: czy po tygodniu nadal otwierasz ją do prawdziwej pracy? Wyn
 
 ## Następne kroki
 
-Kilka projektów w jednym obozie, podpowiedzi `@pliki`, wklejanie obrazów, lista komend, ustawienia grafiki i rzadsze rysowanie w spoczynku już działają.
+Kilka projektów w jednym obozie, podpowiedzi `@pliki`, wklejanie obrazów, lista komend, ustawienia grafiki, rzadsze rysowanie w spoczynku i angielski interfejs już działają.
 
 1. Przez tydzień używać gry w prawdziwych projektach i zapisywać każdy powrót do terminala.
 2. Jeśli gra jest używana na co dzień, spróbować aplikacji na komputer w Tauri.
-3. Później: sesje z terminali jako goście w grze, żeby oba tryby spotkały się w jednym obozie, oraz angielski interfejs.
+3. Później: sesje z terminali jako goście w grze, żeby oba tryby spotkały się w jednym obozie.
 
 ## Przeglądarka, Tauri czy Bevy?
 

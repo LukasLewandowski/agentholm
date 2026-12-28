@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -9,46 +9,56 @@
   <body>
     <canvas id="world" aria-hidden="true"></canvas>
     <main>
+      <button type="button" id="language"></button>
       <header>
         <h1>Agentholm</h1>
-        <p>Obóz, w którym pracują Twoi agenci Claude Code.</p>
+        <p><span lang="pl">Obóz, w którym pracują Twoi agenci Claude Code.</span><span lang="en">The encampment where your Claude Code agents work.</span></p>
       </header>
 
       <p id="trouble" role="alert" hidden></p>
 
       <div id="gates">
         <button type="button" id="watch">
-          <strong>Oglądaj</strong>
-          <span>Sesje z terminala jako stwory w obozie. Widzisz, kto pracuje, a kto czeka na Ciebie. Niczego nie uruchamia.</span>
+          <strong><span lang="pl">Oglądaj</span><span lang="en">Watch</span></strong>
+          <span class="about">
+            <span lang="pl">Sesje z terminala jako stwory w obozie. Widzisz, kto pracuje, a kto czeka na Ciebie. Niczego nie uruchamia.</span>
+            <span lang="en">Your terminal sessions as creatures in the encampment. See who is working and who is waiting for you. It never starts anything.</span>
+          </span>
         </button>
         <button type="button" id="play">
-          <strong>Graj</strong>
-          <span>Wejdź do obozu i pracuj stąd: zlecaj zadania, czytaj raporty i odpowiadaj na prośby o zgodę.</span>
+          <strong><span lang="pl">Graj</span><span lang="en">Play</span></strong>
+          <span class="about">
+            <span lang="pl">Wejdź do obozu i pracuj stąd: zlecaj zadania, czytaj raporty i odpowiadaj na prośby o zgodę.</span>
+            <span lang="en">Enter the encampment and work from here: give out tasks, read the reports and answer requests for approval.</span>
+          </span>
         </button>
-        <p>Gra ma trzy widoki: z góry, zza pleców i z pierwszej osoby. Przełączysz je klawiszem <kbd>V</kbd> albo w menu.</p>
+        <p>
+          <span lang="pl">Gra ma trzy widoki: z góry, zza pleców i z pierwszej osoby. Przełączysz je klawiszem <kbd>V</kbd> albo w menu.</span>
+          <span lang="en">The game has three views: from above, from behind the knight and first person. Switch them with <kbd>V</kbd> or in the menu.</span>
+        </p>
       </div>
 
       <form id="journey" hidden>
-        <h2>Dokąd ruszamy?</h2>
-        <label for="folder">Folder projektu (puste: wróć do zapisanych wypraw)</label>
-        <input id="folder" list="folders" placeholder="~/moj-projekt" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <h2><span lang="pl">Dokąd ruszamy?</span><span lang="en">Where are we heading?</span></h2>
+        <label for="folder"><span lang="pl">Folder projektu (puste: wróć do zapisanych wypraw)</span><span lang="en">Project folder (empty: back to your saved quests)</span></label>
+        <input id="folder" list="folders" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <datalist id="folders"></datalist>
         <div id="recent" class="recent"></div>
-        <p class="note">Claude Code będzie tam czytał pliki, a o zmiany i komendy zapyta zgodnie z Twoimi ustawieniami.</p>
+        <p class="note"><span lang="pl">Claude Code będzie tam czytał pliki, a o zmiany i komendy zapyta zgodnie z Twoimi ustawieniami.</span><span lang="en">Claude Code will read files there, and it will ask about changes and commands as your settings say.</span></p>
         <div class="actions">
-          <button type="submit" class="go">Wejdź do obozu</button>
-          <button type="button" id="demo">Najpierw demo</button>
-          <button type="button" class="back">Wróć</button>
+          <button type="submit" class="go"><span lang="pl">Wejdź do obozu</span><span lang="en">Enter the encampment</span></button>
+          <button type="button" id="demo"><span lang="pl">Najpierw demo</span><span lang="en">Demo first</span></button>
+          <button type="button" class="back"><span lang="pl">Wróć</span><span lang="en">Back</span></button>
         </div>
       </form>
 
       <section id="supplies" hidden>
-        <h2>Gra potrzebuje zapasów</h2>
+        <h2><span lang="pl">Gra potrzebuje zapasów</span><span lang="en">The game needs supplies</span></h2>
         <p id="why"></p>
         <pre id="command"></pre>
         <div class="actions">
-          <button type="button" id="again" class="go">Już gotowe</button>
-          <button type="button" class="back">Wróć</button>
+          <button type="button" id="again" class="go"><span lang="pl">Już gotowe</span><span lang="en">All set</span></button>
+          <button type="button" class="back"><span lang="pl">Wróć</span><span lang="en">Back</span></button>
         </div>
       </section>
     </main>

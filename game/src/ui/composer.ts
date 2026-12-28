@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/lang.ts';
 import type { Ask } from '../../server/acts.ts';
 import { type Lore, MAX_IMAGES, MAX_IMAGE_BYTES, type Quest } from '../../shared/protocol.ts';
 import { bannerOf } from '../state.ts';
@@ -62,7 +63,7 @@ export class Composer {
     this.hints.id = 'hints';
     this.hints.setAttribute('role', 'listbox');
     this.chip.type = 'button';
-    this.chip.title = 'Zmień adresata (Tab)';
+    this.chip.title = tr('Zmień adresata (Tab)', 'Change the addressee (Tab)');
     this.chip.onclick = () => {
       this.turn(1);
       this.input.focus();
@@ -82,7 +83,7 @@ export class Composer {
       e.preventDefault();
       this.attach([...(e.dataTransfer?.files ?? [])]);
     };
-    this.box.append(this.hints, el('div', 'line', this.chip, this.where, this.efforts[1], el('small', '', '@ plik lub pomocnik, / komenda, Tab adresat')), this.input, this.shelf);
+    this.box.append(this.hints, el('div', 'line', this.chip, this.where, this.efforts[1], el('small', '', tr('@ plik lub pomocnik, / komenda, Tab adresat', '@ file or helper, / command, Tab addressee'))), this.input, this.shelf);
     this.root.append(this.bar, this.box);
   }
 
@@ -109,7 +110,7 @@ export class Composer {
     if (!quest) return this.close();
     this.root.style.setProperty('--banner', bannerOf(quest));
     write(this.where, quest.title);
-    write(this.invitation, `Napisz: ${quest.title}`);
+    write(this.invitation, tr(`Napisz: ${quest.title}`, `Write to: ${quest.title}`));
     for (const tag of this.efforts) showEffort(tag, quest);
     this.address(this.to);
   }
@@ -137,7 +138,7 @@ export class Composer {
     this.to = to;
     write(this.chip, to ?? 'Claude');
     const agent = this.lore?.agents.find((a) => a.name === to);
-    this.input.placeholder = agent ? `Zleć zadanie: ${agent.description}` : 'Co robimy?';
+    this.input.placeholder = agent ? tr(`Zleć zadanie: ${agent.description}`, `Give a task: ${agent.description}`) : tr('Co robimy?', 'What are we doing?');
   }
 
   private turn(step: number): void {
@@ -230,7 +231,7 @@ export class Composer {
       this.drawHints();
       const files = await this.actions.files(this.quest.id, mention!).catch(() => []);
       if (mine !== this.asked) return; // W międzyczasie wpisano więcej.
-      this.found = [...agents.map((a) => ({ label: a.name, detail: `pomocnik: ${a.description}`, agent: a.name })), ...files.slice(0, 9 - agents.length).map((f) => ({ label: f, detail: '', insert: `@${f} ` }))];
+      this.found = [...agents.map((a) => ({ label: a.name, detail: tr(`pomocnik: ${a.description}`, `helper: ${a.description}`), agent: a.name })), ...files.slice(0, 9 - agents.length).map((f) => ({ label: f, detail: '', insert: `@${f} ` }))];
     }
     this.picked = 0;
     this.drawHints();
@@ -279,7 +280,7 @@ export class Composer {
     await earlier;
     for (const file of files) {
       try {
-        if (images.length >= MAX_IMAGES) throw new Error(`Do promptu mieści się ${MAX_IMAGES} obrazków.`);
+        if (images.length >= MAX_IMAGES) throw new Error(tr(`Do promptu mieści się ${MAX_IMAGES} obrazków.`, `A prompt can hold ${MAX_IMAGES} images.`));
         images.push(await pack(file));
       } catch (error) {
         this.actions.trouble((error as Error).message);
@@ -292,13 +293,13 @@ export class Composer {
     this.shelf.replaceChildren(...this.images.map((image, i) => {
       const picture = el('img');
       picture.src = `data:${image.type};base64,${image.data}`;
-      picture.alt = `Obrazek ${i + 1}`;
+      picture.alt = tr(`Obrazek ${i + 1}`, `Image ${i + 1}`);
       const remove = button('', null, () => {
         this.images = this.images.filter((other) => other !== image);
         this.drawShelf();
         this.input.focus();
       });
-      remove.title = remove.ariaLabel = `Usuń obrazek ${i + 1}`;
+      remove.title = remove.ariaLabel = tr(`Usuń obrazek ${i + 1}`, `Remove image ${i + 1}`);
       remove.append(picture);
       return remove;
     }));
@@ -307,20 +308,20 @@ export class Composer {
 
 /** Obrazek gotowy do wysłania. Zrzut z ekranu Retina bywa cięższy niż limit, więc zamiast go odrzucać, zmniejszamy. */
 async function pack(file: File): Promise<Images[number]> {
-  if (!IMAGE_TYPES.some((type) => type === file.type)) throw new Error('Wkleić można obrazki PNG, JPEG, GIF i WebP. Zwykły plik wskaż przez @.');
+  if (!IMAGE_TYPES.some((type) => type === file.type)) throw new Error(tr('Wkleić można obrazki PNG, JPEG, GIF i WebP. Zwykły plik wskaż przez @.', 'You can paste PNG, JPEG, GIF and WebP images. Point to other files with @.'));
   const picture = file.size > MAX_IMAGE_BYTES ? await shrink(file) : file;
-  if (picture.size > MAX_IMAGE_BYTES) throw new Error('Ten obrazek jest za duży. Zmniejsz go albo wytnij fragment.');
+  if (picture.size > MAX_IMAGE_BYTES) throw new Error(tr('Ten obrazek jest za duży. Zmniejsz go albo wytnij fragment.', 'This image is too large. Make it smaller or cut out a part.'));
   const url = await new Promise<string>((done, fail) => {
     const reader = new FileReader();
     reader.onload = () => done(String(reader.result));
-    reader.onerror = () => fail(new Error('Nie udało się odczytać tego obrazka.'));
+    reader.onerror = () => fail(new Error(tr('Nie udało się odczytać tego obrazka.', 'Could not read this image.')));
     reader.readAsDataURL(picture);
   });
   return { type: picture.type as Images[number]['type'], data: url.slice(url.indexOf(',') + 1) };
 }
 
 async function shrink(file: File): Promise<Blob> {
-  const picture = await createImageBitmap(file).catch(() => { throw new Error('Nie udało się odczytać tego obrazka.'); });
+  const picture = await createImageBitmap(file).catch(() => { throw new Error(tr('Nie udało się odczytać tego obrazka.', 'Could not read this image.')); });
   const scale = Math.min(1, MAX_SIDE / Math.max(picture.width, picture.height));
   const canvas = new OffscreenCanvas(Math.round(picture.width * scale), Math.round(picture.height * scale));
   const context = canvas.getContext('2d')!;

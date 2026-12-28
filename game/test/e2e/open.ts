@@ -11,7 +11,7 @@ import type { ServerMessage } from '../../shared/protocol.ts';
 import type { Hero } from '../../shared/rpg.ts';
 
 /** Zbudowana gra z udawanymi agentami w prawdziwym Chrome. `problems` zbiera błędy z konsoli. */
-export async function openGame(t: TestContext, hero: Partial<Hero> = {}) {
+export async function openGame(t: TestContext, hero: Partial<Hero> = {}, locale = 'pl-PL') {
   const store = new Store(null);
   Object.assign(store.data.hero, hero);
   // Przy długiej historii lista projektów wczytuje się chwilę, a szybkie palce nie czekają.
@@ -29,7 +29,7 @@ export async function openGame(t: TestContext, hero: Partial<Hero> = {}) {
 
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale });
   page.setDefaultTimeout(15_000);
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));

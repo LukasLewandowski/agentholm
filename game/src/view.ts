@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../../shared/lang.ts';
 import { angleDelta, roomFor } from '../../src/world/layout.ts';
 import { frame } from '../../src/world/render/frame.ts';
 import type { Stage } from '../../src/world/stage.ts';
@@ -61,7 +62,7 @@ export function stoop(yaw: number, away: THREE.Vector3): number {
 
 /** Bliskie widoki: zza pleców rycerza i z jego oczu. Mysz i strzałki obracają wtedy rycerza razem z kamerą, a klik działa na to, co jest przed nim. */
 export class View {
-  readonly root = el('div', 'sight', el('i'), el('p', '', 'Kliknij, żeby rozglądać się myszą, albo obracaj się strzałkami. ', el('kbd', '', 'V'), ' zmienia widok.'));
+  readonly root = el('div', 'sight', el('i'), el('p', '', tr('Kliknij, żeby rozglądać się myszą, albo obracaj się strzałkami. ', 'Click to look around with the mouse, or turn with the arrow keys. '), el('kbd', '', 'V'), tr(' zmienia widok.', ' changes the view.')));
   private stage: Stage;
   private player: Player;
   private canvas: HTMLCanvasElement;

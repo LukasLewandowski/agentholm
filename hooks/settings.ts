@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { followSystem, tr } from '../shared/lang.ts';
 
 const ROOT = join(import.meta.dirname, '..');
 const PLACEHOLDER = '/path/to/agentholm/hooks/send-event.sh';
@@ -15,11 +16,18 @@ export function hookSettings(variant: 'basic' | 'full', root = ROOT): string {
 if (import.meta.main) {
   const file = join(ROOT, 'claude-settings.local.json');
   writeFileSync(file, hookSettings(process.argv.includes('--basic') ? 'basic' : 'full'));
-  console.log(`Zapisano ${file}
+  followSystem();
+  console.log(tr(`Zapisano ${file}
 
 Jedna sesja, bez zmian w ustawieniach:
   claude --settings '${file}'
 
 Na stałe: przenieś klucz "hooks" z tego pliku do ~/.claude/settings.json
-(albo do $CLAUDE_CONFIG_DIR/settings.json, jeśli używasz tej zmiennej).`);
+(albo do $CLAUDE_CONFIG_DIR/settings.json, jeśli używasz tej zmiennej).`, `Saved ${file}
+
+One session, without touching your settings:
+  claude --settings '${file}'
+
+To keep it: move the "hooks" key from this file to ~/.claude/settings.json
+(or to $CLAUDE_CONFIG_DIR/settings.json, if you use that variable).`));
 }

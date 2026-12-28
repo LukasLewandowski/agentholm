@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../../shared/lang.ts';
 import { PLACE_ANGLE, PLACE_RADIUS, angleDelta, isOpen, keepClear, polar, wayTo } from '../../src/world/layout.ts';
 import type { TalentId } from '../shared/rpg.ts';
 import type { Blow } from './player.ts';
@@ -27,12 +28,12 @@ export interface Breed {
 }
 
 export const BREEDS: Record<FoeKind, Breed> = {
-  imp: { name: 'Literówka', hint: 'Mała, ale jest jej dużo.', health: 26, speed: 5.2, reach: 2, damage: 7, windup: 0.45, rest: 0.9, girth: 0.5, cost: 1, from: 1, attack: 'swipe', heavy: false },
-  skeleton: { name: 'Martwy kod', hint: 'Nikt go nie woła, a i tak przychodzi.', health: 46, speed: 3.6, reach: 2.3, damage: 12, windup: 0.6, rest: 1.1, girth: 0.6, cost: 2, from: 1, attack: 'swipe', heavy: false },
-  hound: { name: 'Wyścig wątków', hint: 'Szarżuje po prostej. Zejdź z czerwonego pasa.', health: 42, speed: 5.8, reach: 6.5, damage: 14, windup: 0.75, rest: 1.5, girth: 0.8, cost: 3, from: 2, attack: 'charge', heavy: false },
-  wraith: { name: 'Wyciek pamięci', hint: 'Strzela z daleka. Pocisk rozbijesz ciosem.', health: 38, speed: 3.2, reach: 9, damage: 11, windup: 0.8, rest: 1.9, girth: 0.6, cost: 3, from: 3, attack: 'orb', heavy: false },
-  golem: { name: 'Dług techniczny', hint: 'Wolny i ciężki. Gdy podnosi ręce, uciekaj z kręgu.', health: 170, speed: 2.3, reach: 3.2, damage: 24, windup: 1.1, rest: 1.5, girth: 1.1, cost: 6, from: 4, attack: 'slam', heavy: true },
-  dragon: { name: 'Regresja', hint: 'Wraca co pięć fal. Unik między pociskami.', health: 420, speed: 3.4, reach: 8, damage: 18, windup: 0.95, rest: 1.2, girth: 1.4, cost: 14, from: 5, attack: 'orb', heavy: true },
+  imp: { name: tr('Literówka', 'Typo'), hint: tr('Mała, ale jest jej dużo.', 'Small, but there are lots of them.'), health: 26, speed: 5.2, reach: 2, damage: 7, windup: 0.45, rest: 0.9, girth: 0.5, cost: 1, from: 1, attack: 'swipe', heavy: false },
+  skeleton: { name: tr('Martwy kod', 'Dead code'), hint: tr('Nikt go nie woła, a i tak przychodzi.', 'Nobody calls it, yet it comes anyway.'), health: 46, speed: 3.6, reach: 2.3, damage: 12, windup: 0.6, rest: 1.1, girth: 0.6, cost: 2, from: 1, attack: 'swipe', heavy: false },
+  hound: { name: tr('Wyścig wątków', 'Race condition'), hint: tr('Szarżuje po prostej. Zejdź z czerwonego pasa.', 'Charges in a straight line. Step off the red strip.'), health: 42, speed: 5.8, reach: 6.5, damage: 14, windup: 0.75, rest: 1.5, girth: 0.8, cost: 3, from: 2, attack: 'charge', heavy: false },
+  wraith: { name: tr('Wyciek pamięci', 'Memory leak'), hint: tr('Strzela z daleka. Pocisk rozbijesz ciosem.', 'Shoots from afar. A blow breaks the bolt.'), health: 38, speed: 3.2, reach: 9, damage: 11, windup: 0.8, rest: 1.9, girth: 0.6, cost: 3, from: 3, attack: 'orb', heavy: false },
+  golem: { name: tr('Dług techniczny', 'Technical debt'), hint: tr('Wolny i ciężki. Gdy podnosi ręce, uciekaj z kręgu.', 'Slow and heavy. When it raises its arms, get out of the circle.'), health: 170, speed: 2.3, reach: 3.2, damage: 24, windup: 1.1, rest: 1.5, girth: 1.1, cost: 6, from: 4, attack: 'slam', heavy: true },
+  dragon: { name: tr('Regresja', 'Regression'), hint: tr('Wraca co pięć fal. Unik między pociskami.', 'Comes back every five waves. Dodge between the bolts.'), health: 420, speed: 3.4, reach: 8, damage: 18, windup: 0.95, rest: 1.2, girth: 1.4, cost: 14, from: 5, attack: 'orb', heavy: true },
 };
 
 export interface Foe {

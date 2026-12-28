@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { tr } from '../../shared/lang.ts';
 import type { LocationId, Species } from '../../shared/protocol.ts';
 import { buildCreature } from './creatures/index.ts';
 import { STRIKES } from './creatures/motion.ts';
@@ -41,7 +42,7 @@ export class ModelLibrary {
     try {
       manifest = (await response.json()) as Manifest;
     } catch (error) {
-      console.warn('Błąd składni w manifest.json, zostają modele proceduralne.', error);
+      console.warn(tr('Błąd składni w manifest.json, zostają modele proceduralne.', 'Syntax error in manifest.json, keeping the procedural models.'), error);
       return library;
     }
     const loader = new GLTFLoader();
@@ -49,7 +50,7 @@ export class ModelLibrary {
       try {
         use(await loader.loadAsync(base + entry.file));
       } catch (error) {
-        console.warn(`Nie udało się wczytać ${entry.file}, zostaje wersja proceduralna.`, error);
+        console.warn(tr(`Nie udało się wczytać ${entry.file}, zostaje wersja proceduralna.`, `Could not load ${entry.file}, keeping the procedural version.`), error);
       }
     };
     await Promise.all([

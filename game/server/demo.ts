@@ -1,11 +1,26 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { tr } from '../../shared/lang.ts';
 import type { Survey } from '../shared/protocol.ts';
 import type { Guild } from './guild.ts';
 import { type Lands, parsePatch } from './lands.ts';
 import type { AgentStream, RunAgent } from './session.ts';
 
-const REVIEW = `## Werdykt: do poprawy
+/** Historia, którą opowiada demo. Folder i pliki też są jej częścią, więc każdy język ma własne repozytoria. */
+interface Tale {
+  shop: string; docs: string; branch: string; exportPath: string; guidePath: string;
+  cart: string; cartFile: string; loop: (sign: string) => string; look: string; reviewTask: string; reviewStep: string; search: string; review: string; kept: string; answer: string;
+  exporter: string; exportTask: string; split: string; goals: string[]; order: string; exportFile: string; exportCode: string; tableFile: string; tableCode: [string, string]; failing: string; broken: string; fix: [string, string]; commit: string; exported: string;
+  guide: string; guideTask: string; ask: string; question: string; header: string; readers: { label: string; description: string }[]; guideCode: string; pull: string; guided: string;
+  runTests: string; save: string; openPull: string; encore: string; pastTalk: string; files: string[];
+}
+
+const PL: Tale = {
+  shop: 'sklep', docs: 'dokumentacja', branch: 'feat/eksport-csv', exportPath: 'feat-eksport-csv', guidePath: 'docs/pierwsze-kroki.md',
+  cart: 'Suma w koszyku to NaN', cartFile: 'src/koszyk.ts',
+  loop: (sign) => `  let suma = 0;\n  for (let i = 0; i ${sign} ceny.length; i++) {\n    suma += ceny[i];\n  }\n  return suma;`,
+  look: 'Najpierw obejrzę koszyk, a potem poproszę o przegląd.', reviewTask: 'Przejrzyj koszyk', reviewStep: 'Sprawdzam granice pętli w koszyku', search: 'ceny',
+  review: `## Werdykt: do poprawy
 
 W \`src/koszyk.ts\` jest **jeden błąd**, przez który suma zawsze wychodzi \`NaN\`.
 
@@ -24,22 +39,83 @@ Ostatni obrót czyta \`ceny[ceny.length]\`, czyli \`undefined\`.
 | \`[]\` | 0 | NaN |
 | \`[10, 5]\` | 15 | NaN |
 
-Poza tym kod jest czytelny i nie mam więcej uwag.`;
-
-const ANSWER = `Poprawiłem sumowanie w koszyku. Recenzent miał rację: pętla czytała o jeden element za dużo.
+Poza tym kod jest czytelny i nie mam więcej uwag.`,
+  kept: 'Dobrze, zostawiam plik bez zmian.',
+  answer: `Poprawiłem sumowanie w koszyku. Recenzent miał rację: pętla czytała o jeden element za dużo.
 
 - zmieniłem warunek na \`i < ceny.length\`
 - testy przechodzą: **12 z 12**
 
-Czy mam dopisać test dla pustego koszyka?`;
-
-const EXPORT_DONE = `Eksport do CSV działa i jest zapisany w commicie na gałęzi \`feat/eksport-csv\`.
+Czy mam dopisać test dla pustego koszyka?`,
+  exporter: 'Eksport zamówień do CSV', exportTask: 'Dodaj eksport zamówień do CSV, z testami', split: 'Rozbiję to na trzy kroki i zacznę od samego zapisu.',
+  goals: ['Zapis zamówień do CSV', 'Przycisk w tabeli', 'Testy dat i polskich znaków'], order: 'Zamowienie', exportFile: 'src/eksport.ts',
+  exportCode: 'export function doCsv(wiersze: string[][]): string {\n  return wiersze.map((w) => w.join(\';\')).join(\'\\n\');\n}\n',
+  tableFile: 'src/tabela.tsx', tableCode: ['<Tabela />', '<Tabela />\n<Eksportuj />'], failing: '✖ data w strefie UTC\n✖ polskie znaki',
+  broken: 'Dwa testy nie przechodzą. Data zmienia dzień o północy, szukam, gdzie gubimy strefę.', fix: ['data.toISOString()', "data.toLocaleDateString('pl-PL')"], commit: 'Dodaj eksport zamówień do CSV',
+  exported: `Eksport do CSV działa i jest zapisany w commicie na gałęzi \`feat/eksport-csv\`.
 
 - przycisk **Eksportuj** w tabeli zamówień
 - plik ma polskie znaki i średniki, więc Excel otwiera go bez pytania
-- po drodze wywróciły się dwa testy dat. Winna była strefa czasowa, już poprawiona`;
+- po drodze wywróciły się dwa testy dat. Winna była strefa czasowa, już poprawiona`,
+  guide: 'Krótszy przewodnik', guideTask: 'Skróć przewodnik na start, nikt go nie czyta do końca', ask: 'Przewodnik ma dwanaście ekranów. Zanim zacznę ciąć, muszę wiedzieć, dla kogo jest.',
+  question: 'Dla kogo ma być przewodnik?', header: 'Czytelnik', readers: [{ label: 'Nowa osoba w zespole', description: 'Od zera do działającego projektu.' }, { label: 'Klient', description: 'Bez kodu, za to ze zrzutami ekranu.' }],
+  guideCode: '# Pierwsze kroki\n\n```bash\nnpm create sklep\n```\n', pull: 'https://github.com/przyklad/sklep-docs/pull/27',
+  guided: 'Przewodnik jest gotowy: **trzy ekrany zamiast dwunastu**. Zaczyna się od jednej komendy, a reszta jest pod rozwijanymi nagłówkami.',
+  runTests: 'Uruchom testy', save: 'Zapisz zmiany', openPull: 'Otwórz pull request', pastTalk: 'Dodaj kody rabatowe',
+  encore: 'To jest demo, więc niczego naprawdę nie uruchamiam. W prawdziwej wyprawie pracowałbym teraz w Twoim repozytorium.',
+  files: ['README.md', 'package.json', 'src/koszyk.ts', 'src/koszyk.test.ts', 'src/eksport.ts', 'src/tabela.tsx', 'docs/pierwsze-kroki.md'],
+};
 
-const GUIDE_DONE = `Przewodnik jest gotowy: **trzy ekrany zamiast dwunastu**. Zaczyna się od jednej komendy, a reszta jest pod rozwijanymi nagłówkami.`;
+const EN: Tale = {
+  shop: 'shop', docs: 'docs', branch: 'feat/csv-export', exportPath: 'feat-csv-export', guidePath: 'docs/first-steps.md',
+  cart: 'Cart total is NaN', cartFile: 'src/cart.ts',
+  loop: (sign) => `  let total = 0;\n  for (let i = 0; i ${sign} prices.length; i++) {\n    total += prices[i];\n  }\n  return total;`,
+  look: 'I will look at the cart first and then ask for a review.', reviewTask: 'Review the cart', reviewStep: 'Checking the loop bounds in the cart', search: 'prices',
+  review: `## Verdict: needs a fix
+
+\`src/cart.ts\` has **one bug** that always turns the total into \`NaN\`.
+
+### 1. The loop goes one step too far
+
+\`\`\`ts
+for (let i = 0; i <= prices.length; i++) {
+  total += prices[i];
+}
+\`\`\`
+
+The last pass reads \`prices[prices.length]\`, which is \`undefined\`.
+
+| Input | Expected | Actual |
+|---|---|---|
+| \`[]\` | 0 | NaN |
+| \`[10, 5]\` | 15 | NaN |
+
+Apart from that the code is easy to read and I have no other remarks.`,
+  kept: 'All right, I am leaving the file as it is.',
+  answer: `I fixed the cart total. The reviewer was right: the loop read one element too many.
+
+- changed the condition to \`i < prices.length\`
+- tests pass: **12 of 12**
+
+Should I add a test for an empty cart?`,
+  exporter: 'Export orders to CSV', exportTask: 'Add a CSV export of orders, with tests', split: 'I will split this into three steps and start with writing the file.',
+  goals: ['Write orders to CSV', 'Button in the table', 'Tests for dates and accents'], order: 'Order', exportFile: 'src/export.ts',
+  exportCode: 'export function toCsv(rows: string[][]): string {\n  return rows.map((r) => r.join(\';\')).join(\'\\n\');\n}\n',
+  tableFile: 'src/table.tsx', tableCode: ['<Table />', '<Table />\n<Export />'], failing: '✖ date in the UTC zone\n✖ accented letters',
+  broken: 'Two tests fail. The date changes at midnight, so I am looking for the place where we lose the time zone.', fix: ['date.toISOString()', "date.toLocaleDateString('en-GB')"], commit: 'Add CSV export of orders',
+  exported: `The CSV export works and is committed on the \`feat/csv-export\` branch.
+
+- an **Export** button in the orders table
+- accented letters and semicolons, so Excel opens the file without questions
+- two date tests failed along the way. The time zone was to blame, and it is fixed now`,
+  guide: 'Shorter guide', guideTask: 'Shorten the getting started guide, nobody reads it to the end', ask: 'The guide is twelve screens long. Before I start cutting, I need to know who it is for.',
+  question: 'Who is the guide for?', header: 'Reader', readers: [{ label: 'A new team member', description: 'From zero to a running project.' }, { label: 'A customer', description: 'No code, but with screenshots.' }],
+  guideCode: '# First steps\n\n```bash\nnpm create shop\n```\n', pull: 'https://github.com/example/shop-docs/pull/27',
+  guided: 'The guide is ready: **three screens instead of twelve**. It starts with one command, and the rest sits under expandable headings.',
+  runTests: 'Run the tests', save: 'Save the changes', openPull: 'Open a pull request', pastTalk: 'Add discount codes',
+  encore: 'This is a demo, so I am not really running anything. In a real quest I would be working in your repository now.',
+  files: ['README.md', 'package.json', 'src/cart.ts', 'src/cart.test.ts', 'src/export.ts', 'src/table.tsx', 'docs/first-steps.md'],
+};
 
 const tests = (pass: number, fail: number) => `ℹ tests ${pass + fail}\nℹ pass ${pass}\nℹ fail ${fail}\n`;
 
@@ -51,110 +127,105 @@ interface Props {
   /** Prośba o zgodę; false, gdy człowiek odmówił. */
   ask(name: string, input: object, suggestions?: PermissionUpdate[]): Promise<boolean>;
   goals(list: string[], done: number): Promise<void>;
-  summon(kind: string, title: string, search: string, report: string): Promise<void>;
+  summon(kind: string, title: string, search: string, progress: string, report: string): Promise<void>;
 }
 type Script = (stage: Props) => Promise<void>;
 
-const cart: Script = async ({ wait, speak, use, ask, summon }) => {
-  await speak('Najpierw obejrzę koszyk, a potem poproszę o przegląd.');
-  await use('Read', { file_path: 'src/koszyk.ts' }, 4);
-  await summon('code-reviewer', 'Przejrzyj koszyk', 'ceny', REVIEW);
+const cart = (tale: Tale): Script => async ({ wait, speak, use, ask, summon }) => {
+  await speak(tale.look);
+  await use('Read', { file_path: tale.cartFile }, 4);
+  await summon('code-reviewer', tale.reviewTask, tale.search, tale.reviewStep, tale.review);
   await wait(2);
-  const edit = {
-    file_path: 'src/koszyk.ts',
-    old_string: '  let suma = 0;\n  for (let i = 0; i <= ceny.length; i++) {\n    suma += ceny[i];\n  }\n  return suma;',
-    new_string: '  let suma = 0;\n  for (let i = 0; i < ceny.length; i++) {\n    suma += ceny[i];\n  }\n  return suma;',
-  };
-  if (!(await ask('Edit', edit, [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }]))) return speak('Dobrze, zostawiam plik bez zmian.');
+  const edit = { file_path: tale.cartFile, old_string: tale.loop('<='), new_string: tale.loop('<') };
+  if (!(await ask('Edit', edit, [{ type: 'setMode', mode: 'acceptEdits', destination: 'session' }]))) return speak(tale.kept);
   await wait(1);
-  await use('Bash', { command: 'npm test', description: 'Uruchom testy' }, 4, tests(12, 0));
-  await speak(ANSWER);
+  await use('Bash', { command: 'npm test', description: tale.runTests }, 4, tests(12, 0));
+  await speak(tale.answer);
 };
 
-const GOALS = ['Zapis zamówień do CSV', 'Przycisk w tabeli', 'Testy dat i polskich znaków'];
-const exporter: Script = async ({ wait, speak, use, goals }) => {
-  await speak('Rozbiję to na trzy kroki i zacznę od samego zapisu.');
-  await goals(GOALS, 0);
-  await use('Grep', { pattern: 'Zamowienie' }, 5);
-  await use('Write', { file_path: 'src/eksport.ts', content: 'export function doCsv(wiersze: string[][]): string {\n  return wiersze.map((w) => w.join(\';\')).join(\'\\n\');\n}\n' }, 6);
-  await goals(GOALS, 1);
-  await use('Edit', { file_path: 'src/tabela.tsx', old_string: '<Tabela />', new_string: '<Tabela />\n<Eksportuj />' }, 6);
-  await goals(GOALS, 2);
-  await use('Bash', { command: 'npm test', description: 'Uruchom testy' }, 6, `✖ data w strefie UTC\n✖ polskie znaki\n${tests(39, 2)}`, true);
-  await speak('Dwa testy nie przechodzą. Data zmienia dzień o północy, szukam, gdzie gubimy strefę.');
+const exporter = (tale: Tale): Script => async ({ wait, speak, use, goals }) => {
+  const runTests = { command: 'npm test', description: tale.runTests };
+  await speak(tale.split);
+  await goals(tale.goals, 0);
+  await use('Grep', { pattern: tale.order }, 5);
+  await use('Write', { file_path: tale.exportFile, content: tale.exportCode }, 6);
+  await goals(tale.goals, 1);
+  await use('Edit', { file_path: tale.tableFile, old_string: tale.tableCode[0], new_string: tale.tableCode[1] }, 6);
+  await goals(tale.goals, 2);
+  await use('Bash', runTests, 6, `${tale.failing}\n${tests(39, 2)}`, true);
+  await speak(tale.broken);
   await wait(6);
-  await use('Edit', { file_path: 'src/eksport.ts', old_string: 'data.toISOString()', new_string: "data.toLocaleDateString('pl-PL')" }, 9);
-  await use('Bash', { command: 'npm test', description: 'Uruchom testy' }, 6, tests(41, 0));
-  await goals(GOALS, 3);
-  await use('Bash', { command: 'git commit -am "Dodaj eksport zamówień do CSV"', description: 'Zapisz zmiany' }, 3, '[feat/eksport-csv 4f1c9d2] Dodaj eksport zamówień do CSV\n 3 files changed, 58 insertions(+), 4 deletions(-)\n');
-  await speak(EXPORT_DONE);
+  await use('Edit', { file_path: tale.exportFile, old_string: tale.fix[0], new_string: tale.fix[1] }, 9);
+  await use('Bash', runTests, 6, tests(41, 0));
+  await goals(tale.goals, 3);
+  await use('Bash', { command: `git commit -am "${tale.commit}"`, description: tale.save }, 3, `[${tale.branch} 4f1c9d2] ${tale.commit}\n 3 files changed, 58 insertions(+), 4 deletions(-)\n`);
+  await speak(tale.exported);
 };
 
-const guide: Script = async ({ speak, use, ask }) => {
+const guide = (tale: Tale): Script => async ({ speak, use, ask }) => {
   await use('Glob', { pattern: 'docs/**/*.md' }, 5);
-  await use('Read', { file_path: 'docs/pierwsze-kroki.md' }, 6);
-  await speak('Przewodnik ma dwanaście ekranów. Zanim zacznę ciąć, muszę wiedzieć, dla kogo jest.');
-  await ask('AskUserQuestion', { questions: [{
-    question: 'Dla kogo ma być przewodnik?', header: 'Czytelnik', multiSelect: false,
-    options: [{ label: 'Nowa osoba w zespole', description: 'Od zera do działającego projektu.' }, { label: 'Klient', description: 'Bez kodu, za to ze zrzutami ekranu.' }],
-  }] });
-  await use('Write', { file_path: 'docs/pierwsze-kroki.md', content: '# Pierwsze kroki\n\n```bash\nnpm create sklep\n```\n' }, 6);
-  await use('Bash', { command: 'gh pr create --fill', description: 'Otwórz pull request' }, 4, 'https://github.com/przyklad/sklep-docs/pull/27\n');
-  await speak(GUIDE_DONE);
+  await use('Read', { file_path: tale.guidePath }, 6);
+  await speak(tale.ask);
+  await ask('AskUserQuestion', { questions: [{ question: tale.question, header: tale.header, multiSelect: false, options: tale.readers }] });
+  await use('Write', { file_path: tale.guidePath, content: tale.guideCode }, 6);
+  await use('Bash', { command: 'gh pr create --fill', description: tale.openPull }, 4, `${tale.pull}\n`);
+  await speak(tale.guided);
 };
 
-const encore: Script = async ({ speak, use }) => {
+const encore = (tale: Tale): Script => async ({ speak, use }) => {
   await use('Read', { file_path: 'README.md' }, 3);
-  await speak('To jest demo, więc niczego naprawdę nie uruchamiam. W prawdziwej wyprawie pracowałbym teraz w Twoim repozytorium.');
+  await speak(tale.encore);
 };
 
-const LANDS: Record<string, { script: Script; survey: Survey; branch: string }> = {
-  '/demo/sklep': {
-    script: cart, branch: 'main',
-    survey: {
-      name: 'sklep', path: '/demo/sklep', talks: [{ id: 'dawna', title: 'Dodaj kody rabatowe', branch: 'main', at: Date.now() - 86_400_000 }],
-      worktrees: [{ path: '/demo/sklep', branch: 'main', main: true }, { path: '/demo/sklep/.claude/worktrees/feat-eksport-csv', branch: 'feat/eksport-csv', main: false }], bases: ['main'],
+interface Land { tale: Tale; script: Script; survey: Survey; branch: string }
+const WORKTREES = '/.claude/worktrees/';
+function landsOf(tale: Tale): Record<string, Land> {
+  const [shop, docs] = [`/demo/${tale.shop}`, `/demo/${tale.docs}`];
+  const side = `${shop}${WORKTREES}${tale.exportPath}`;
+  const survey = (name: string, path: string, rest: Partial<Survey> = {}): Survey => ({ name, path, talks: [], worktrees: [{ path, branch: 'main', main: true }], bases: ['main'], ...rest });
+  return {
+    [shop]: {
+      tale, script: cart(tale), branch: 'main',
+      survey: survey(tale.shop, shop, {
+        talks: [{ id: 'dawna', title: tale.pastTalk, branch: 'main', at: Date.now() - 86_400_000 }],
+        worktrees: [{ path: shop, branch: 'main', main: true }, { path: side, branch: tale.branch, main: false }],
+      }),
     },
-  },
-  '/demo/sklep/.claude/worktrees/feat-eksport-csv': { script: exporter, branch: 'feat/eksport-csv', survey: { name: 'sklep', path: '/demo/sklep', talks: [], worktrees: [], bases: ['main'] } },
-  '/demo/dokumentacja': {
-    script: guide, branch: 'main', survey: { name: 'dokumentacja', path: '/demo/dokumentacja', talks: [], worktrees: [{ path: '/demo/dokumentacja', branch: 'main', main: true }], bases: ['main'] },
-  },
-};
-const landAt = (path: string) => LANDS[path] ?? LANDS['/demo/sklep']!;
+    [side]: { tale, script: exporter(tale), branch: tale.branch, survey: survey(tale.shop, shop, { worktrees: [] }) },
+    [docs]: { tale, script: guide(tale), branch: 'main', survey: survey(tale.docs, docs) },
+  };
+}
+const LANDS: Record<string, Land> = { ...landsOf(PL), ...landsOf(EN) };
+const told = () => tr(PL, EN);
+/** Nowy worktree dziedziczy historię po swoim repozytorium. */
+const landAt = (path: string): Land => LANDS[path] ?? LANDS[path.split(WORKTREES)[0]!] ?? LANDS[`/demo/${told().shop}`]!;
 
-const PATCH = `diff --git a/src/koszyk.ts b/src/koszyk.ts
---- a/src/koszyk.ts
-+++ b/src/koszyk.ts
-@@ -3,7 +3,7 @@ export function suma(ceny: number[]): number {
-   let suma = 0;
--  for (let i = 0; i <= ceny.length; i++) {
-+  for (let i = 0; i < ceny.length; i++) {
-     suma += ceny[i];
-   }
-   return suma;
-`;
+const patchOf = ({ cartFile, loop }: Tale) => {
+  const [before, after] = [loop('<=').split('\n'), loop('<').split('\n')];
+  return [`diff --git a/${cartFile} b/${cartFile}`, `--- a/${cartFile}`, `+++ b/${cartFile}`, '@@ -4,5 +4,5 @@', ` ${before[0]}`, `-${before[1]}`, `+${after[1]}`, ...before.slice(2).map((line) => ` ${line}`), ''].join('\n');
+};
 
 /** Zmyślone repozytoria, żeby demo nie dotykało dysku. */
 export const demoLands: Lands = {
-  locate: async (path) => ({ path, root: path, name: landAt(path).survey.name, branch: LANDS[path]?.branch ?? path.split('/').pop()!, worktree: path.includes('/worktrees/') }),
-  projects: async () => Object.entries(LANDS).filter(([path]) => !path.includes('/worktrees/')).map(([path, { survey, branch }], i) => ({ name: survey.name, path, branch, at: Date.now() - i * 3_600_000 })),
-  folders: async (typed) => Object.keys(LANDS).filter((path) => path.startsWith(typed)),
+  locate: async (path) => ({ path, root: path, name: landAt(path).survey.name, branch: LANDS[path]?.branch ?? path.split('/').pop()!, worktree: path.includes(WORKTREES) }),
+  projects: async () => Object.entries(LANDS).filter(([path, { tale }]) => tale === told() && !path.includes(WORKTREES)).map(([path, { survey, branch }], i) => ({ name: survey.name, path, branch, at: Date.now() - i * 3_600_000 })),
+  folders: async (typed) => Object.keys(LANDS).filter((path) => LANDS[path]!.tale === told() && path.startsWith(typed)),
   survey: async (path) => landAt(path).survey,
-  fork: async (path, branch) => `${path}/.claude/worktrees/${branch.replaceAll('/', '-')}`,
+  fork: async (path, branch) => `${path}${WORKTREES}${branch.replaceAll('/', '-')}`,
   unfork: async () => {},
   tip: async () => ({ hash: '', subject: '', at: 0 }),
-  files: async () => ['README.md', 'package.json', 'src/koszyk.ts', 'src/koszyk.test.ts', 'src/eksport.ts', 'src/tabela.tsx', 'docs/pierwsze-kroki.md'],
-  changes: async (cwd) => ({ branch: landAt(cwd).branch, base: 'od ostatniego commita', commits: [], files: parsePatch(PATCH), hidden: 0 }),
+  files: async (cwd) => landAt(cwd).tale.files,
+  changes: async (cwd) => ({ branch: landAt(cwd).branch, base: tr('od ostatniego commita', 'since the last commit'), commits: [], files: parsePatch(patchOf(landAt(cwd).tale)), hidden: 0 }),
   history: async () => [],
 };
 
 /** Trzy wyprawy na start: jedna czeka na Twój prompt, dwie już pracują. */
 export async function openDemo(guild: Guild): Promise<void> {
+  const tale = told();
   const embark = (path: string, title: string, task = '') => guild.act({ act: 'embark', path, title, task, branch: null, from: null, resume: null });
-  guild.invite = (await embark('/demo/sklep', 'Suma w koszyku to NaN')) as string;
-  await embark('/demo/sklep/.claude/worktrees/feat-eksport-csv', 'Eksport zamówień do CSV', 'Dodaj eksport zamówień do CSV, z testami');
-  await embark('/demo/dokumentacja', 'Krótszy przewodnik', 'Skróć przewodnik na start, nikt go nie czyta do końca');
+  guild.invite = (await embark(`/demo/${tale.shop}`, tale.cart)) as string;
+  await embark(`/demo/${tale.shop}${WORKTREES}${tale.exportPath}`, tale.exporter, tale.exportTask);
+  await embark(`/demo/${tale.docs}`, tale.guide, tale.guideTask);
 }
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -214,7 +285,7 @@ export function demoAgent(pace = 1): RunAgent {
         began(id, 'TodoWrite', { todos: list.map((content, i) => ({ content, activeForm: content, status: i < done ? 'completed' : i === done ? 'in_progress' : 'pending' })) });
         ended(id, 'ok');
       },
-      async summon(kind, title, search, report) {
+      async summon(kind, title, search, progress, report) {
         const [id, task] = [`narzedzie-${++calls}`, `zadanie-${calls}`];
         began(id, 'Agent', { description: title, subagent_type: kind });
         await wait(1.5);
@@ -222,11 +293,11 @@ export function demoAgent(pace = 1): RunAgent {
         send({ type: 'system', subtype: 'task_started', task_id: task, tool_use_id: id, subagent_type: kind, task_type: 'local_agent', description: title });
         began(`${id}-szuka`, 'Grep', { pattern: search }, task);
         await wait(3);
-        send({ type: 'system', subtype: 'task_progress', task_id: task, description: 'Sprawdzam granice pętli w koszyku' });
+        send({ type: 'system', subtype: 'task_progress', task_id: task, description: progress });
         await wait(3);
         ended(`${id}-szuka`, '…', task);
         send({ type: 'assistant', parent_tool_use_id: 'wezwanie', agent_id: task, message: { content: [{ type: 'text', text: report }] } });
-        finish(task, 'completed', 'Gotowe');
+        finish(task, 'completed', tr('Gotowe', 'Done'));
         ended(id, '…');
       },
     };
@@ -241,12 +312,13 @@ export function demoAgent(pace = 1): RunAgent {
           send({ type: 'result', subtype: 'success', result: known ? `Set effort level to ${wanted}` : `Unknown option: ${wanted}. Options: ${EFFORTS.join(', ')}`, is_error: false });
           continue;
         }
-        const script = turn++ ? encore : landAt(options.cwd ?? '').script;
+        const land = landAt(options.cwd ?? '');
+        const script = turn++ ? encore(land.tale) : land.script;
         await script(stage).then(
           () => send({ type: 'result', subtype: 'success', result: '', is_error: false, total_cost_usd: 0.12 * turn }),
           (error: unknown) => {
             if (!stop.signal.aborted) throw error;
-            for (const task of tasks) finish(task, 'stopped', 'Przerwano');
+            for (const task of tasks) finish(task, 'stopped', tr('Przerwano', 'Interrupted'));
             send({ type: 'result', subtype: 'error_during_execution', errors: [] });
           },
         );
@@ -258,20 +330,20 @@ export function demoAgent(pace = 1): RunAgent {
       [Symbol.asyncIterator]: () => out[Symbol.asyncIterator](),
       initializationResult: async () => ({
         agents: [
-          { name: 'code-reviewer', description: 'Czyta zmiany i szuka błędów, zanim znajdzie je ktoś inny.' },
-          { name: 'Explore', description: 'Przeszukuje kod i odpowiada, gdzie co jest.' },
-          { name: 'Plan', description: 'Układa plan większej zmiany.' },
+          { name: 'code-reviewer', description: tr('Czyta zmiany i szuka błędów, zanim znajdzie je ktoś inny.', 'Reads the changes and finds bugs before someone else does.') },
+          { name: 'Explore', description: tr('Przeszukuje kod i odpowiada, gdzie co jest.', 'Searches the code and tells you where things are.') },
+          { name: 'Plan', description: tr('Układa plan większej zmiany.', 'Plans a bigger change.') },
         ],
         commands: [
-          { name: 'compact', description: 'Skróć pamięć rozmowy', argumentHint: '[na czym się skupić]' },
-          { name: 'effort', description: 'Ustaw poziom effort', argumentHint: `<${EFFORTS.join('|')}>` },
-          { name: 'review', description: 'Przejrzyj zmiany', argumentHint: '' },
-          { name: 'init', description: 'Opisz projekt w CLAUDE.md', argumentHint: '' },
+          { name: 'compact', description: tr('Skróć pamięć rozmowy', 'Shorten the conversation memory'), argumentHint: tr('[na czym się skupić]', '[what to focus on]') },
+          { name: 'effort', description: tr('Ustaw poziom effort', 'Set the effort level'), argumentHint: `<${EFFORTS.join('|')}>` },
+          { name: 'review', description: tr('Przejrzyj zmiany', 'Review the changes'), argumentHint: '' },
+          { name: 'init', description: tr('Opisz projekt w CLAUDE.md', 'Describe the project in CLAUDE.md'), argumentHint: '' },
         ],
-        models: [{ value: 'demo', displayName: 'Demo', description: 'Udawany agent, nie zużywa limitu' }],
+        models: [{ value: 'demo', displayName: 'Demo', description: tr('Udawany agent, nie zużywa limitu', 'A scripted agent, uses no plan limit') }],
       }),
       interrupt: async () => stop.abort(),
-      stopTask: async (id) => finish(id, 'stopped', 'Odesłany'),
+      stopTask: async (id) => finish(id, 'stopped', tr('Odesłany', 'Sent away')),
       setModel: async () => {},
       setPermissionMode: async () => {},
       getContextUsage: async () => ({ totalTokens: 24_000 + turn * 18_000, maxTokens: 200_000 }),

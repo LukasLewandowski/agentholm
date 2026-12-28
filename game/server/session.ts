@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import type {
   AgentInfo, CanUseTool, ModelInfo, Options, PermissionResult, PermissionUpdate, SDKMessage, SDKUserMessage, SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk';
+import { tr } from '../../shared/lang.ts';
 import type { Lore, Mode, Preview, Question } from '../shared/protocol.ts';
 import type { ActOf, Verdict } from './acts.ts';
 import { World, previewOf } from './world.ts';
@@ -99,7 +100,7 @@ export class Session {
       this.knowledge = {
         commands: commands.map((c) => ({ name: c.name, description: c.description, hint: c.argumentHint })),
         agents: agents.map(({ name, description }) => ({ name, description, own: own.has(name) })).toSorted((a, b) => Number(b.own) - Number(a.own)),
-        models: models.map((m) => ({ value: m.value, id: m.resolvedModel ?? m.value, name: m.value === 'default' ? 'Domyślny' : m.displayName, description: m.description })),
+        models: models.map((m) => ({ value: m.value, id: m.resolvedModel ?? m.value, name: m.value === 'default' ? tr('Domyślny', 'Default') : m.displayName, description: m.description })),
       };
       if (quest.state === 'waking') this.world.update({ state: 'ready' });
       void this.gauge(stream);
@@ -109,20 +110,20 @@ export class Session {
       await ended;
       if (!(await stat(cwd).catch(() => null))) {
         this.world.halt();
-        this.world.notice(`Nie ma już folderu tej wyprawy: ${cwd}`, true);
+        this.world.notice(tr(`Nie ma już folderu tej wyprawy: ${cwd}`, `The folder of this quest is gone: ${cwd}`), true);
         throw error;
       }
       if (quest.sessionId && TALK_GONE.test(reasonOf(error)) && !this.closing) {
         this.world.update({ sessionId: null, context: null });
-        this.world.notice('Nie ma już zapisu tej rozmowy: Claude Code domyślnie kasuje je po 30 dniach bez użycia. Zaczynam nową w tym samym folderze.');
+        this.world.notice(tr('Nie ma już zapisu tej rozmowy: Claude Code domyślnie kasuje je po 30 dniach bez użycia. Zaczynam nową w tym samym folderze.', 'This conversation is no longer saved: by default Claude Code deletes them after 30 days without use. Starting a new one in the same folder.'));
         return this.wake(engine);
       }
       if (engine && !this.closing) {
-        this.world.notice(`Zainstalowane Claude Code nie ruszyło (${reasonOf(error)}). Próbuję z wbudowanym.`, true);
+        this.world.notice(tr(`Zainstalowane Claude Code nie ruszyło (${reasonOf(error)}). Próbuję z wbudowanym.`, `The installed Claude Code did not start (${reasonOf(error)}). Trying the bundled one.`), true);
         return this.wake(undefined);
       }
       this.world.halt();
-      this.world.notice(`Claude Code nie ruszyło: ${reasonOf(error)}`, true);
+      this.world.notice(tr(`Claude Code nie ruszyło: ${reasonOf(error)}`, `Claude Code did not start: ${reasonOf(error)}`), true);
       throw error;
     }
   }
@@ -134,7 +135,7 @@ export class Session {
     } catch {
       return; // Powód jest już w rozmowie.
     }
-    const words = to ? `Użyj subagenta "${to}" do tego zadania i przekaż mu je w całości:\n\n${text}` : text;
+    const words = to ? tr(`Użyj subagenta "${to}" do tego zadania i przekaż mu je w całości:\n\n${text}`, `Use the "${to}" subagent for this task and pass it on in full:\n\n${text}`) : text;
     const content = images.length
       ? [...images.map(({ type, data }) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: type, data } })), ...(words.trim() ? [{ type: 'text' as const, text: words }] : [])]
       : words;
@@ -167,7 +168,7 @@ export class Session {
       case 'allow': return request.settle({ behavior: 'allow', updatedInput: input });
       case 'always': return request.settle({ behavior: 'allow', updatedInput: input, updatedPermissions: suggestions });
       case 'answer': return request.settle({ behavior: 'allow', updatedInput: { ...input, answers: verdict.answers } });
-      case 'deny': return request.settle({ behavior: 'deny', message: verdict.message.trim() || 'Użytkownik odmówił. Nie próbuj obejść tej decyzji, zapytaj, co dalej.' });
+      case 'deny': return request.settle({ behavior: 'deny', message: verdict.message.trim() || tr('Użytkownik odmówił. Nie próbuj obejść tej decyzji, zapytaj, co dalej.', 'The user said no. Do not try to work around this decision, ask what to do next.') });
     }
   }
 
@@ -193,7 +194,7 @@ export class Session {
   }
 
   private async pump(stream: AgentStream, stillborn: () => boolean): Promise<void> {
-    let reason = 'Claude Code zakończyło pracę. Następny prompt wznowi rozmowę.';
+    let reason = tr('Claude Code zakończyło pracę. Następny prompt wznowi rozmowę.', 'Claude Code has exited. The next prompt will resume the conversation.');
     try {
       for await (const message of stream) {
         if (this.stream !== stream) return;
@@ -205,7 +206,7 @@ export class Session {
         void this.gauge(stream);
       }
     } catch (error) {
-      reason = `Claude Code przerwało: ${reasonOf(error)}`;
+      reason = tr(`Claude Code przerwało: ${reasonOf(error)}`, `Claude Code stopped: ${reasonOf(error)}`);
     }
     if (this.stream !== stream) return;
     // Czekamy, aż wake() dowie się o porażce: o nieudanym starcie opowie po swojemu.
@@ -218,7 +219,7 @@ export class Session {
   }
 
   private withdraw(): void {
-    for (const request of [...this.pending.values()]) request.settle({ behavior: 'deny', message: 'Sesja się skończyła.' });
+    for (const request of [...this.pending.values()]) request.settle({ behavior: 'deny', message: tr('Sesja się skończyła.', 'The session is over.') });
   }
 
   private async measure(stream: AgentStream): Promise<void> {
@@ -235,7 +236,7 @@ export class Session {
   private ask: CanUseTool = async (tool, input, { signal, suggestions = [], suppressAlwaysAllowRule, defaultToNo, decisionReason, requestId, agentID }) => {
     const preview = await this.preview(tool, input);
     const id = `${this.world.quest.id}:${requestId}`;
-    if (signal.aborted) return { behavior: 'deny', message: 'Prośba wycofana.' };
+    if (signal.aborted) return { behavior: 'deny', message: tr('Prośba wycofana.', 'Request withdrawn.') };
     return new Promise((done) => {
       const settle = (result: PermissionResult) => {
         if (!this.pending.delete(id)) return;
@@ -243,7 +244,7 @@ export class Session {
         this.world.settlePetition(id);
         done(result);
       };
-      const withdraw = () => settle({ behavior: 'deny', message: 'Prośba wycofana.' });
+      const withdraw = () => settle({ behavior: 'deny', message: tr('Prośba wycofana.', 'Request withdrawn.') });
       signal.addEventListener('abort', withdraw);
       this.pending.set(id, { input, suggestions, settle });
       this.world.petition({
@@ -306,16 +307,16 @@ export function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string | undefi
   return Object.fromEntries(Object.entries(env).filter(([key]) => !inherited.test(key)));
 }
 
-const SCOPE: Record<PermissionUpdate['destination'], string> = {
-  session: 'w tej sesji', localSettings: 'na stałe w tym repo (tylko u Ciebie)', projectSettings: 'na stałe w tym repo (dla wszystkich)',
-  userSettings: 'na stałe we wszystkich projektach', cliArg: 'w tej sesji',
-};
+const scopes = (): Record<PermissionUpdate['destination'], string> => ({
+  session: tr('w tej sesji', 'in this session'), localSettings: tr('na stałe w tym repo (tylko u Ciebie)', 'permanently in this repo (only for you)'), projectSettings: tr('na stałe w tym repo (dla wszystkich)', 'permanently in this repo (for everyone)'),
+  userSettings: tr('na stałe we wszystkich projektach', 'permanently in all projects'), cliArg: tr('w tej sesji', 'in this session'),
+});
 
 function describeUpdate(update: PermissionUpdate): string {
-  const scope = SCOPE[update.destination];
+  const scope = scopes()[update.destination];
   switch (update.type) {
-    case 'setMode': return update.mode === 'acceptEdits' ? `wszystkie edycje plików ${scope}` : `tryb ${update.mode} ${scope}`;
-    case 'addDirectories': return `dostęp do ${update.directories.join(', ')} ${scope}`;
+    case 'setMode': return update.mode === 'acceptEdits' ? tr(`wszystkie edycje plików ${scope}`, `all file edits ${scope}`) : tr(`tryb ${update.mode} ${scope}`, `${update.mode} mode ${scope}`);
+    case 'addDirectories': return tr(`dostęp do ${update.directories.join(', ')} ${scope}`, `access to ${update.directories.join(', ')} ${scope}`);
     case 'addRules': return `${update.rules.map((r) => (r.ruleContent ? `${r.toolName}(${r.ruleContent})` : r.toolName)).join(', ')} ${scope}`;
     default: return `${update.type} ${scope}`;
   }

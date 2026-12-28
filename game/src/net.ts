@@ -1,3 +1,4 @@
+import { tr } from '../../shared/lang.ts';
 import { takeToken } from '../../src/token.ts';
 import type { Ask } from '../server/acts.ts';
 import type { Gives, ServerMessage } from '../shared/protocol.ts';
@@ -34,7 +35,7 @@ export class Server {
       this.onMessage(message);
     };
     socket.onclose = ({ code }) => {
-      for (const id of [...this.waiting.keys()]) this.settle(id, undefined, 'Połączenie z grą się urwało.');
+      for (const id of [...this.waiting.keys()]) this.settle(id, undefined, tr('Połączenie z grą się urwało.', 'The connection to the game was lost.'));
       // Zły token nie naprawi się sam: gra ruszyła od nowa i ma nowy link.
       if (code === 4401) return this.onLink('stranger');
       this.onLink('offline');
@@ -45,7 +46,7 @@ export class Server {
 
   /** Wysyła polecenie i czeka na odpowiedź. Odmowa serwera to wyjątek z powodem dla człowieka. */
   ask<A extends Ask>(act: A): Promise<Answer<A>> {
-    if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error('Brak połączenia z grą.'));
+    if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error(tr('Brak połączenia z grą.', 'No connection to the game.')));
     const id = this.nextId++;
     this.socket.send(JSON.stringify({ type: 'ask', id, act }));
     return new Promise((done, fail) => this.waiting.set(id, { done, fail }));

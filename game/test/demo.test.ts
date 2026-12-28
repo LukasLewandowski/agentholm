@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { type TestContext, test } from 'node:test';
+import { setLang } from '../../shared/lang.ts';
 import { demoAgent, demoLands, openDemo } from '../server/demo.ts';
 import { Guild } from '../server/guild.ts';
 import { Store } from '../server/store.ts';
@@ -43,4 +44,18 @@ test('demo: trzy wyprawy naraz pokazują burzę po testach, commit i nagrody', {
   await guild.act({ act: 'verdict', id: petition.id, verdict: { decision: 'answer', answers: { 'Dla kogo ma być przewodnik?': 'Klient' } } });
   await until(() => now().quests.every((q) => q.state === 'ready'));
   assert.deepEqual([quest('Eksport zamówień do CSV').tests, now().hero.tally], ['green', { tests: 0, mended: 1, commit: 1, pr: 1, objective: 3, quest: 0 }]);
+});
+
+test('demo po angielsku: cała historia, od tablicy po zmiany w plikach', { timeout: 10_000 }, async (t) => {
+  setLang('en');
+  t.after(() => setLang('pl'));
+  const { guild, now } = setup(t, 0.004);
+  await openDemo(guild);
+  assert.deepEqual(now().quests.map((q) => q.title), ['Cart total is NaN', 'Export orders to CSV', 'Shorter guide']);
+  assert.deepEqual((await demoLands.projects([])).map((p) => p.name), ['shop', 'docs']);
+  assert.equal((await demoLands.changes('/demo/shop')).files[0]!.path, 'src/cart.ts');
+  const petition = await until(() => now().petitions.find((p) => p.preview.kind === 'questions'));
+  await guild.act({ act: 'verdict', id: petition.id, verdict: { decision: 'answer', answers: { 'Who is the guide for?': 'A customer' } } });
+  await until(() => now().quests.slice(1).every((q) => q.state === 'ready'));
+  assert.doesNotMatch(JSON.stringify(now()), /[ąćęłńóśźż]/i);
 });

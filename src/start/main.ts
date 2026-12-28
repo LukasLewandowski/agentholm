@@ -2,6 +2,7 @@ import '@fontsource/grenze/400.css';
 import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
 import './start.css';
+import { LANGS, switchLang, tr } from '../../shared/lang.ts';
 import type { PlayRequest, StartInfo } from '../../shared/start.ts';
 import { takeToken, withReturn } from '../token.ts';
 import { type View, createBackdrop } from './backdrop.ts';
@@ -16,13 +17,20 @@ const [go, demo] = [journey.querySelector<HTMLButtonElement>('.go')!, $<HTMLButt
 const token = takeToken();
 let look: (view: View) => void = () => {};
 
+const other = tr('en', 'pl');
+const language = $<HTMLButtonElement>('language');
+language.textContent = LANGS[other];
+language.lang = other;
+language.addEventListener('click', () => switchLang(other));
+folder.placeholder = tr('~/moj-projekt', '~/my-project');
+
 async function api<T>(path: string, body?: PlayRequest): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'x-agentholm-token': token },
-  }).catch(() => { throw new Error('Brak połączenia. Uruchom „npm start” ponownie w terminalu.'); });
-  if (response.status === 401) throw new Error('Ta karta ma stary klucz. Otwórz link, który „npm start” wypisał w terminalu.');
+  }).catch(() => { throw new Error(tr('Brak połączenia. Uruchom „npm start” ponownie w terminalu.', 'No connection. Run “npm start” again in the terminal.')); });
+  if (response.status === 401) throw new Error(tr('Ta karta ma stary klucz. Otwórz link, który „npm start” wypisał w terminalu.', 'This tab has an old key. Open the link that “npm start” printed in the terminal.'));
   const data = (await response.json()) as T & { error?: string };
-  if (!response.ok) throw new Error(data.error ?? 'Coś poszło nie tak.');
+  if (!response.ok) throw new Error(data.error ?? tr('Coś poszło nie tak.', 'Something went wrong.'));
   return data;
 }
 
@@ -53,7 +61,7 @@ const recent = (): string[] => {
 watch.addEventListener('click', async () => {
   try {
     const { viewer } = await api<StartInfo>('start');
-    if (!viewer) throw new Error('Podgląd nie ruszył, bo jego port zajmuje inny program. Powód jest w terminalu.');
+    if (!viewer) throw new Error(tr('Podgląd nie ruszył, bo jego port zajmuje inny program. Powód jest w terminalu.', 'Watch mode did not start, because another program uses its port. The terminal says why.'));
     localStorage.setItem(MODE, 'watch');
     location.href = withReturn(viewer);
   } catch (error) {
@@ -66,8 +74,8 @@ async function prepare(): Promise<void> {
     const info = await api<StartInfo>('start');
     if (info.missing) {
       $('why').textContent = info.missing === 'install'
-        ? 'Tryb gry ma osobne zależności (ok. 400 MB), żeby samo oglądanie zostało lekkie. Masz już Claude Code? Dopisz do instalacji --omit=optional, wtedy wystarczy ok. 80 MB. Uruchom to raz w folderze Agentholm:'
-        : 'Zależności już są. Została jeszcze budowa, uruchom ją w folderze Agentholm:';
+        ? tr('Tryb gry ma osobne zależności (ok. 400 MB), żeby samo oglądanie zostało lekkie. Masz już Claude Code? Dopisz do instalacji --omit=optional, wtedy wystarczy ok. 80 MB. Uruchom to raz w folderze Agentholm:', 'The game has its own dependencies (about 400 MB), so that watching alone stays light. Already have Claude Code? Add --omit=optional to the install and about 80 MB is enough. Run this once in the Agentholm folder:')
+        : tr('Zależności już są. Została jeszcze budowa, uruchom ją w folderze Agentholm:', 'The dependencies are ready. Only the build is left, run it in the Agentholm folder:');
       $('command').textContent = `${info.missing === 'install' ? 'npm install --prefix game\n' : ''}npm run build --prefix game`;
       show(supplies);
       $('again').focus();
@@ -96,10 +104,10 @@ play.addEventListener('click', prepare);
 $('again').addEventListener('click', prepare);
 
 async function enter(path: string, button: HTMLButtonElement): Promise<void> {
-  const label = button.textContent;
+  const label = [...button.childNodes];
   trouble.hidden = true;
   go.disabled = demo.disabled = true;
-  button.textContent = 'Otwieram bramę…';
+  button.textContent = tr('Otwieram bramę…', 'Opening the gate…');
   try {
     const { url } = await api<{ url: string }>('play', { folder: path || null, demo: button === demo });
     localStorage.setItem(MODE, 'play');
@@ -108,7 +116,7 @@ async function enter(path: string, button: HTMLButtonElement): Promise<void> {
   } catch (error) {
     complain(error);
     go.disabled = demo.disabled = false;
-    button.textContent = label;
+    button.replaceChildren(...label);
   }
 }
 journey.addEventListener('submit', (e) => {
@@ -146,4 +154,4 @@ api<StartInfo>('start').catch(complain);
 createBackdrop($<HTMLCanvasElement>('world')).then((backdrop) => {
   look = backdrop;
   look(document.activeElement === play || gates.hidden ? 'play' : 'watch');
-}, (error: unknown) => console.warn('Ekran startowy bez sceny 3D:', error));
+}, (error: unknown) => console.warn(tr('Ekran startowy bez sceny 3D:', 'Start screen without the 3D scene:'), error));

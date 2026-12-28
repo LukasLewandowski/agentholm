@@ -25,6 +25,7 @@ Fragmenty wbudowanego demo. [Cały film](https://lukaslewandowski.github.io/agen
 - **Czytanie i decyzje w jednym miejscu.** Raporty otwierają się jako zwoje, zmiany jako kolorowe diffy, a prośby o zgodę pokazują dokładnie, co się stanie. Prompt przyjmuje `@pliki`, `/komendy` i wklejone obrazy.
 - **RPG, które nagradza skończoną pracę.** Przechodzące testy, commity, pull requesty i ukończone wyprawy dają doświadczenie, poziomy, talenty i relikty, a obóz rośnie razem z nimi. Prompty i tokeny nie dają nic. Gdy testy nie przechodzą, nad obozem zbiera się burza, dopóki ich nie naprawisz.
 - **Arena na czas czekania.** Walcz z falami stworów, gdy agenci pracują. Walka sama staje, gdy któryś potrzebuje odpowiedzi.
+- **Trzy widoki.** Z góry, zza pleców rycerza jak w grach z serii Gothic albo jego oczami. Przełącza je klawisz `V`, a do gry wystarczy sama klawiatura.
 - **Twoje Claude Code albo wbudowane.** Domyślnie gra używa Claude Code zainstalowanego na komputerze, więc aktualizacje przychodzą same. Zmienisz to w ustawieniach.
 - **Grafika na miarę komputera.** Jakość dopasowuje się sama albo wybierasz jeden z czterech poziomów i osobno ustawiasz rozdzielczość, cienie, mgłę, trawę i limit klatek.
 
@@ -56,6 +57,8 @@ npm start
 ```
 
 Na macOS ekran startowy otworzy się sam. Na innych systemach otwórz link z terminala. Wybierz **Graj**, a potem **Najpierw demo** albo swój projekt. W demo grają udawani agenci: niczego nie uruchamiają i nie zużywają tokenów. Prawdziwe wyprawy korzystają z Twojego logowania do Claude Code albo z `ANTHROPIC_API_KEY`.
+
+Interfejs jest po polsku i po angielsku. Domyślnie wybiera go język przeglądarki, a zmienisz go na ekranie startowym, w menu gry w zakładce „Dźwięk i tekst” albo w panelu podglądu.
 
 ![Ekran startowy: nocny obóz i dwie bramy, Oglądaj i Graj](docs/media/start.jpg)
 

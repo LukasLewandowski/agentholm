@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../../../shared/lang.ts';
 import type { Figure } from '../../../src/world/figure.ts';
 import type { Actor } from '../../shared/protocol.ts';
 import type { ViewName } from '../prefs.ts';
@@ -65,7 +66,7 @@ export class Labels {
       const courier = actor.role === 'hero' && (state.quests.get(actor.quest)?.unread.length ?? 0) > 0;
       const tag = this.tags.get(id) ?? this.create(id, actor);
       write(tag.name, actor.name);
-      const text = courier && !actor.attention && actor.status === 'idle' ? 'Mam zwój dla Ciebie' : actor.bubble;
+      const text = courier && !actor.attention && actor.status === 'idle' ? tr('Mam zwój dla Ciebie', 'I have a scroll for you') : actor.bubble;
       if (text !== tag.text) {
         tag.text = text;
         tag.since = now;

@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/lang.ts';
 import { type Entry, MAX_ENTRIES } from '../../shared/protocol.ts';
 import { DEEDS } from '../../shared/rpg.ts';
 import { button, el } from './dom.ts';
@@ -86,7 +87,7 @@ export class Talk {
   private draw(entry: Entry): HTMLElement {
     switch (entry.type) {
       case 'prompt': {
-        const who = `${entry.to ? `Ty → ${entry.to}` : 'Ty'}${entry.images ? `, obrazków: ${entry.images}` : ''}`;
+        const who = `${entry.to ? tr(`Ty → ${entry.to}`, `You → ${entry.to}`) : tr('Ty', 'You')}${entry.images ? tr(`, obrazków: ${entry.images}`, `, images: ${entry.images}`) : ''}`;
         return el('div', 'prompt', el('small', '', who), el('p', '', entry.text));
       }
       case 'say': return el('div', 'say prose', markdown(entry.text));
@@ -94,7 +95,7 @@ export class Talk {
       case 'deed': return el('p', 'deed', el('b', '', `+${entry.xp}`), ` ${DEEDS[entry.kind].label}`, el('small', '', entry.kind === 'quest' ? '' : entry.text));
       case 'report': {
         const card = button('', null, () => this.onOpen(entry.id), 'report');
-        card.replaceChildren(el('strong', '', entry.title), el('small', '', `${entry.who} ${entry.ok ? 'przynosi zwój' : 'wraca bez wyniku'}. Otwórz`));
+        card.replaceChildren(el('strong', '', entry.title), el('small', '', `${entry.who} ${entry.ok ? tr('przynosi zwój', 'brings a scroll') : tr('wraca bez wyniku', 'returns empty-handed')}. ${tr('Otwórz', 'Open')}`));
         return card;
       }
       case 'tool': {
