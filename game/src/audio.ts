@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../../shared/lang.ts';
 import type { LocationId } from '../shared/protocol.ts';
 import { Music } from './music.ts';
 import { onPrefs, prefs } from './prefs.ts';
@@ -99,7 +100,7 @@ export class Sound {
   private start(): void {
     // Otwarcie głośników potrafi zatrzymać grę na pół sekundy. Chrome umie zacząć bez nich i podłączyć je w tle, a inne przeglądarki pominą tę opcję.
     const context = new AudioContext({ latencyHint: 'interactive', sinkId: { type: 'none' } } as AudioContextOptions) as AudioContext & { setSinkId?: (id: string) => Promise<void> };
-    context.setSinkId?.('').catch((error: unknown) => console.warn('Nie udało się podłączyć głośników', error));
+    context.setSinkId?.('').catch((error: unknown) => console.warn(tr('Nie udało się podłączyć głośników', 'Could not connect the speakers'), error));
     this.synth = new Synth(context);
     this.music = new Music(this.synth);
     this.balance();

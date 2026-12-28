@@ -2,15 +2,21 @@ import { type ChildProcess, type StdioOptions, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { type Lang, followSystem, lang, tr } from './shared/lang.ts';
 import { openBrowser } from './server/guard.ts';
 import { createLauncher } from './server/launcher.ts';
 import type { Missing } from './shared/start.ts';
 
-const HELP = `Użycie: npm start                                ekran startowy z wyborem trybu
+followSystem();
+const HELP = tr(`Użycie: npm start                                ekran startowy z wyborem trybu
         npm start -- watch                       od razu podgląd
         npm start -- play [folder] [opcje gry]   od razu gra
 
-  --no-open   nie otwieraj przeglądarki`;
+  --no-open   nie otwieraj przeglądarki`, `Usage: npm start                                    the start screen, where you choose a mode
+       npm start -- watch                           straight to Watch mode
+       npm start -- play [folder] [game options]    straight to the game
+
+  --no-open   do not open the browser`);
 
 const ROOT = import.meta.dirname;
 const GAME = join(ROOT, 'game/server.ts');
@@ -35,7 +41,7 @@ switch (args.find((a) => a !== '--no-open')) {
 }
 
 function run(script: string, params: string[], stdio: StdioOptions): ChildProcess {
-  const child = spawn(process.execPath, [script, ...params], { stdio, cwd: CALLED_FROM });
+  const child = spawn(process.execPath, [script, ...params], { stdio, cwd: CALLED_FROM, env: { ...process.env, AGENTHOLM_LANG: lang() } });
   children.add(child);
   child.once('exit', () => children.delete(child));
   return child;
@@ -56,7 +62,7 @@ async function watch(): Promise<void> {
 function play(params: string[]): void {
   const lack = missing();
   if (lack) {
-    console.error(`Gra nie jest gotowa. Uruchom w ${ROOT}:\n  ${lack === 'install' ? 'npm install --prefix game && ' : ''}npm run build --prefix game`);
+    console.error(tr(`Gra nie jest gotowa. Uruchom w ${ROOT}:\n  ${lack === 'install' ? 'npm install --prefix game && ' : ''}npm run build --prefix game`, `The game is not ready. In ${ROOT} run:\n  ${lack === 'install' ? 'npm install --prefix game && ' : ''}npm run build --prefix game`));
     process.exit(1);
   }
   // Bez folderu gra wchodzi tam, skąd ją wywołano. Z samego repo Agentholm wraca do zapisanych wypraw.
@@ -67,7 +73,7 @@ function play(params: string[]): void {
 async function startScreen(): Promise<void> {
   const staticDir = join(ROOT, 'dist');
   if (!existsSync(join(staticDir, 'start.html'))) {
-    console.error('Najpierw zbuduj Agentholm: npm run build');
+    console.error(tr('Najpierw zbuduj Agentholm: npm run build', 'Build Agentholm first: npm run build'));
     process.exit(1);
   }
 
@@ -78,7 +84,8 @@ async function startScreen(): Promise<void> {
     watching = await viewerAnswers(5000);
   }
 
-  let demoGame: Promise<string> | null = null;
+  /** Demo opowiada swoją historię w języku, w którym ruszyło, więc każdy język ma własne. */
+  const demos = new Map<Lang, Promise<string>>();
   const launcher = createLauncher({
     staticDir,
     missing,
@@ -86,7 +93,12 @@ async function startScreen(): Promise<void> {
     folder: CALLED_FROM === ROOT ? null : CALLED_FROM,
     // Druga prawdziwa gra sama odda folder pierwszej i zwróci jej link, więc pilnujemy tylko demo.
     play: ({ folder, demo }) => {
-      if (demo) return demoGame ??= startGame(['--demo'], () => { demoGame = null; });
+      if (demo) {
+        const language = lang();
+        const running = demos.get(language) ?? startGame(['--demo'], () => demos.delete(language));
+        demos.set(language, running);
+        return running;
+      }
       return startGame(folder ? [folder] : [], () => {});
     },
   });
@@ -97,7 +109,7 @@ async function startScreen(): Promise<void> {
   });
   launcher.server.on('listening', () => {
     const url = `http://localhost:${(launcher.server.address() as AddressInfo).port}/#${launcher.token}`;
-    console.log(`Agentholm: ${url}\nLink zawiera token, który pozwala uruchomić agenta. Nie udostępniaj go.`);
+    console.log(tr(`Agentholm: ${url}\nLink zawiera token, który pozwala uruchomić agenta. Nie udostępniaj go.`, `Agentholm: ${url}\nThe link contains a token that can start an agent. Do not share it.`));
     if (open) openBrowser(url);
   });
   launcher.server.listen(START_PORT, '127.0.0.1');
@@ -126,7 +138,7 @@ function startGame(params: string[], onExit: () => void): Promise<string> {
   return new Promise((ready, failed) => {
     const timeout = setTimeout(() => {
       child.kill('SIGTERM');
-      failed(new Error('Gra nie odpowiada. Powód może być w terminalu.'));
+      failed(new Error(tr('Gra nie odpowiada. Powód może być w terminalu.', 'The game is not responding. The terminal may say why.')));
     }, GAME_START_MS);
     child.once('message', (message) => {
       clearTimeout(timeout);
@@ -135,7 +147,7 @@ function startGame(params: string[], onExit: () => void): Promise<string> {
     child.once('exit', () => {
       clearTimeout(timeout);
       onExit();
-      failed(new Error(complaint.trim() || 'Gra zamknęła się przy starcie.'));
+      failed(new Error(complaint.trim() || tr('Gra zamknęła się przy starcie.', 'The game closed while starting.')));
     });
   });
 }

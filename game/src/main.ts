@@ -12,7 +12,8 @@ import { frame } from '../../src/world/render/frame.ts';
 import { Stage } from '../../src/world/stage.ts';
 import { Village } from '../../src/world/village.ts';
 import type { Ask } from '../server/acts.ts';
-import { LOCATION_LABEL } from '../../shared/protocol.ts';
+import { tr } from '../../shared/lang.ts';
+import { placeName } from '../../shared/protocol.ts';
 import type { Actor, Quest, ServerMessage } from '../shared/protocol.ts';
 import { WORKS, growthOf, levelOf } from '../shared/rpg.ts';
 import { Sound } from './audio.ts';
@@ -87,12 +88,12 @@ let touched = performance.now();
 interface Spot { at: THREE.Vector3; label: string; use: () => void; open?: () => boolean }
 /** Miejsca, w których coś się robi. Każde z nich ma też klawisz działający zewsząd. */
 const SPOTS: Spot[] = [
-  { at: BOARD.at.clone().setY(3.2), label: 'Nowa wyprawa', use: embark },
-  { at: localTo('arena', 0, 5.8).setY(2.6), label: 'Próba na arenie', use: () => trial.begin() },
-  { at: localTo('library', 0, 3.4).setY(3.4), label: 'Kronika', use: () => sheet.open(state.hero, 'chronicle') },
-  { at: localTo('forge', 0, 1.6).setY(2.7), label: 'Relikty', use: () => sheet.open(state.hero, 'relics') },
-  { at: localTo('tavern', 0, 0.8).setY(2.7), label: 'Talenty', use: () => sheet.open(state.hero, 'talents') },
-  { at: localTo('portal', 0, 0.8).setY(3), label: 'Zakończ wyprawę', use: finish, open: () => state.quest !== null },
+  { at: BOARD.at.clone().setY(3.2), label: tr('Nowa wyprawa', 'New quest'), use: embark },
+  { at: localTo('arena', 0, 5.8).setY(2.6), label: tr('Próba na arenie', 'Arena trial'), use: () => trial.begin() },
+  { at: localTo('library', 0, 3.4).setY(3.4), label: tr('Kronika', 'Chronicle'), use: () => sheet.open(state.hero, 'chronicle') },
+  { at: localTo('forge', 0, 1.6).setY(2.7), label: tr('Relikty', 'Relics'), use: () => sheet.open(state.hero, 'relics') },
+  { at: localTo('tavern', 0, 0.8).setY(2.7), label: tr('Talenty', 'Talents'), use: () => sheet.open(state.hero, 'talents') },
+  { at: localTo('portal', 0, 0.8).setY(3), label: tr('Zakończ wyprawę', 'Finish the quest'), use: finish, open: () => state.quest !== null },
 ];
 
 const server = new Server(receive, (link) => hud.setLink(link));
@@ -205,7 +206,7 @@ function nextInNeed(): void {
   const start = quests.findIndex((q) => q.id === state.active) + 1;
   const waiting = [...quests.slice(start), ...quests.slice(0, start)].filter((q) => rank[moodOf(state, q).tone] < 2);
   const next = waiting.sort((a, b) => rank[moodOf(state, a).tone] - rank[moodOf(state, b).tone])[0];
-  if (!next) return toasts.news('Nikt teraz na Ciebie nie czeka.');
+  if (!next) return toasts.news(tr('Nikt teraz na Ciebie nie czeka.', 'Nobody is waiting for you right now.'));
   if (moodOf(state, next).tone === 'news') greet(next.id);
   else pick(next.id);
 }
@@ -238,7 +239,7 @@ function receive(message: ServerMessage): void {
     case 'quest':
       if (message.quest.unread.length > news) {
         sound.play('scroll');
-        announce(message.quest.title, 'ma dla Ciebie nowy zwój', message.quest.id);
+        announce(message.quest.title, tr('ma dla Ciebie nowy zwój', 'has a new scroll for you'), message.quest.id);
       }
       break;
     case 'invite': pick(message.quest); break;
@@ -253,7 +254,7 @@ function receive(message: ServerMessage): void {
     case 'delta': return talks.get(message.quest)?.append(message.id, message.text);
     case 'petition':
       sound.play('horn');
-      announce(state.quests.get(message.petition.quest)?.title ?? '', 'czeka na Twoją decyzję', message.petition.quest);
+      announce(state.quests.get(message.petition.quest)?.title ?? '', tr('czeka na Twoją decyzję', 'is waiting for your decision'), message.petition.quest);
       break;
     case 'deed': {
       const { deed } = message;
@@ -286,7 +287,7 @@ function expand(): void {
   for (const id of growth.set(stages)) {
     growth.celebrate(id);
     sound.play('build');
-    toasts.growth(LOCATION_LABEL[id], WORKS[id].gains[stages[id] - 1]!);
+    toasts.growth(placeName(id), WORKS[id].gains[stages[id] - 1]!);
   }
 }
 
@@ -326,7 +327,7 @@ function refresh(): void {
     figure.calling = actor?.attention || (actor?.role === 'hero' && actor.status === 'idle' && (state.quests.get(actor.quest)?.unread.length ?? 0) > 0);
   }
   const waiting = [...state.quests.values()].filter((q) => ['call', 'news'].includes(moodOf(state, q).tone)).length;
-  document.title = `${waiting ? `(${waiting}) ` : ''}Agentholm: gra`;
+  document.title = `${waiting ? `(${waiting}) ` : ''}${tr('Agentholm: gra', 'Agentholm: the game')}`;
   layout();
 }
 
@@ -427,7 +428,7 @@ function command(e: KeyboardEvent): boolean {
     case 'KeyP': interrupt(); return true;
     case 'KeyM':
       setPrefs({ muted: !prefs.muted });
-      toasts.news(prefs.muted ? 'Dźwięk wyciszony' : 'Dźwięk włączony');
+      toasts.news(prefs.muted ? tr('Dźwięk wyciszony', 'Sound off') : tr('Dźwięk włączony', 'Sound on'));
       return true;
     default: return false;
   }

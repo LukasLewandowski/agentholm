@@ -1,3 +1,6 @@
+import { lang, locale, tr } from '../../../shared/lang.ts';
+import type { Forms } from '../../shared/rpg.ts';
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -60,21 +63,21 @@ export function select<T extends string>(label: string, options: [value: T, text
   return node;
 }
 
-export const clock = (at: number) => new Date(at).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+export const clock = (at: number) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 
-/** „przed chwilą”, „2 godz. temu”, „wczoraj”. */
+/** „przed chwilą”, „2 godz. temu”, „wczoraj” albo to samo po angielsku. */
 export function ago(at: number): string {
   const minutes = Math.round((Date.now() - at) / 60_000);
-  if (minutes < 2) return 'przed chwilą';
-  const words = new Intl.RelativeTimeFormat('pl', { numeric: 'auto', style: 'short' });
+  if (minutes < 2) return tr('przed chwilą', 'just now');
+  const words = new Intl.RelativeTimeFormat(lang(), { numeric: 'auto', style: 'short' });
   if (minutes < 60) return words.format(-minutes, 'minute');
   if (minutes < 60 * 24) return words.format(-Math.round(minutes / 60), 'hour');
   return words.format(-Math.round(minutes / 1440), 'day');
 }
 
-/** Polska odmiana: 1 zwój, 2 zwoje, 5 zwojów. */
-export function plural(count: number, one: string, few: string, many: string): string {
+/** Liczba z rzeczownikiem w dobrej formie. */
+export function plural(count: number, ...[[one, few, many], [single, others]]: Forms): string {
   const [tens, units] = [count % 100, count % 10];
-  const word = count === 1 ? one : units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
-  return `${count} ${word}`;
+  const polish = count === 1 ? one : units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
+  return `${count} ${tr(polish, count === 1 ? single : others)}`;
 }

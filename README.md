@@ -17,7 +17,7 @@ The look is inspired by Heroes of Might and Magic III and Disciples II. Every mo
 
 ## The game
 
-![Walking through the encampment, giving a task, allowing an edit, levelling up and fighting in the arena](docs/media/demo.webp)
+![Walking through the encampment, giving a task, allowing an edit, levelling up and fighting in the arena](docs/media/en/demo.webp)
 
 Clips from the built-in demo. [Watch the whole video](https://lukaslewandowski.github.io/agentholm/#film).
 
@@ -25,19 +25,20 @@ Clips from the built-in demo. [Watch the whole video](https://lukaslewandowski.g
 - **Reading and deciding in one place.** Reports open as scrolls, changes as coloured diffs, and permission requests show exactly what will happen. Prompts take `@files`, `/commands` and pasted images.
 - **An RPG that rewards finished work.** Passing tests, commits, pull requests and finished quests give you experience, levels, talents and relics, and the encampment grows with them. Prompts and tokens give nothing. When tests fail, a storm gathers until they pass again.
 - **An arena for the wait.** Fight waves of creatures while your agents work. The fight pauses when one of them needs an answer.
+- **Three views.** From above, from behind the knight like in the Gothic games, or through his helmet. `V` switches between them, and the keyboard alone is enough to play.
 - **Your Claude Code or the bundled one.** By default the game runs the Claude Code installed on your computer, so its updates arrive on their own. You can switch in the settings.
 - **Graphics that fit your computer.** Quality adjusts itself, or you pick one of four levels and set resolution, shadows, fog, grass and a frame limit separately.
 
-![A subagent's report open as a scroll while Claude asks to edit a file](docs/media/game.jpg)
+![A subagent's report open as a scroll while Claude asks to edit a file](docs/media/en/game.jpg)
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/media/fight.jpg" alt="The knight strikes a skeleton with lightning while a gargoyle and a cerberus close in"><br><b>The arena</b></td>
-    <td width="50%" align="center"><img src="docs/media/board.jpg" alt="The quest board: a project, a task and a new worktree"><br><b>A new quest in its own worktree</b></td>
+    <td width="50%" align="center"><img src="docs/media/en/fight.jpg" alt="The knight's sword and lightning hit two creatures at once in front of the campfire"><br><b>The arena</b></td>
+    <td width="50%" align="center"><img src="docs/media/en/board.jpg" alt="The quest board: a project, a task and a new worktree"><br><b>A new quest in its own worktree</b></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/media/sheet.jpg" alt="The character sheet with talents and relics"><br><b>Talents and relics</b></td>
-    <td width="50%" align="center"><img src="docs/media/settings.jpg" alt="The settings menu with quality levels and separate options"><br><b>Graphics settings</b></td>
+    <td width="50%" align="center"><img src="docs/media/en/sheet.jpg" alt="The character sheet with talents and relics"><br><b>Talents and relics</b></td>
+    <td width="50%" align="center"><img src="docs/media/en/settings.jpg" alt="The settings menu with quality levels and separate options"><br><b>Graphics settings</b></td>
   </tr>
 </table>
 
@@ -55,12 +56,14 @@ npm install --prefix game && npm run build --prefix game
 npm start
 ```
 
-The start screen opens by itself on macOS. Elsewhere open the printed link. Choose **Graj** (play), then **Najpierw demo** (demo first) or a project of your own. The demo has scripted agents: it runs nothing and uses no tokens. Real quests use your Claude Code login or `ANTHROPIC_API_KEY`. The in-app interface is in Polish for now.
+The start screen opens by itself on macOS. Elsewhere open the printed link. Choose **Play**, then **Demo first** or a project of your own. The demo has scripted agents: it runs nothing and uses no tokens. Real quests use your Claude Code login or `ANTHROPIC_API_KEY`.
 
-![The start screen: the encampment at night with two gates, Watch and Play](docs/media/start.jpg)
+The interface comes in English and Polish. It follows the language of your browser, and you can switch it on the start screen, in the game's menu under "Sound and text", or in the Watch mode panel.
+
+![The start screen: the encampment at night with two gates, Watch and Play](docs/media/en/start.jpg)
 
 - **The game's own packages take about 400 MB**, most of it the bundled Claude Code. If you already have Claude Code installed, `npm install --prefix game --omit=optional` leaves it out and needs about 80 MB.
-- **Only want to watch?** Skip the line with `--prefix game` and choose **Oglądaj** (watch) on the start screen.
+- **Only want to watch?** Skip the line with `--prefix game` and choose **Watch** on the start screen.
 
 | Command | What it does |
 |---|---|
@@ -165,15 +168,15 @@ In both modes a creature walks to where its kind of work is done. The tool it us
 
 ## Watch mode
 
-**Watch** (*Oglądaj*) shows the Claude Code sessions you run in your terminals, live. You see at a glance who is reading, who is writing code, who is running commands, and who is waiting for your approval. It never starts or controls an agent.
+**Watch** shows the Claude Code sessions you run in your terminals, live. You see at a glance who is reading, who is writing code, who is running commands, and who is waiting for your approval. It never starts or controls an agent.
 
-To see it move right away, choose **Oglądaj** on the start screen and click **Symuluj ruch** (simulate activity).
+To see it move right away, choose **Watch** on the start screen and click **Simulate activity**.
 
 ### An exclamation mark means an agent needs you
 
 It appears on a permission request, a question, or a notification that waits for your answer. The reminder Claude Code sends a minute after every finished turn does not count. The same agent is highlighted in the panel together with the request, here `git push --force`. The panel also shows every agent's state, its last tool and a short event log.
 
-![The whole encampment with the panel: the Knight is waiting for approval](docs/media/panel.jpg)
+![The whole encampment with the panel: the Knight is waiting for approval](docs/media/en/panel.jpg)
 
 ### Connect Claude Code
 

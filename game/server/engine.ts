@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { tr } from '../../shared/lang.ts';
 import type { EngineKind, Engines } from '../shared/protocol.ts';
 
 const run = promisify(execFile);
@@ -31,7 +32,7 @@ export async function findBundled(): Promise<string | null> {
     const { claudeCodeVersion } = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')) as { claudeCodeVersion?: string };
     const libc = process.platform === 'linux' ? ['', '-musl'] : [''];
     const found = await Promise.all(libc.map((suffix) => access(join(folder, `../claude-agent-sdk-${process.platform}-${process.arch}${suffix}`)).then(() => true, () => false)));
-    return found.includes(true) ? (claudeCodeVersion ?? 'nieznana') : null;
+    return found.includes(true) ? (claudeCodeVersion ?? tr('nieznana', 'unknown')) : null;
   } catch {
     return null;
   }

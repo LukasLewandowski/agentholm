@@ -1,3 +1,4 @@
+import { tr } from '../../../shared/lang.ts';
 import type { Ask } from '../../server/acts.ts';
 import type { Project, Quest, Survey } from '../../shared/protocol.ts';
 import { ago, button, el, modal, select } from './dom.ts';
@@ -24,7 +25,7 @@ export class Board {
   private from: string | null = null;
   /** Nazwa nowej gałęzi i to, od czego ma wyrosnąć. */
   private fork = el('span', 'fork');
-  private go = button('Wyrusz', '⌘ Enter', () => {}, 'yes');
+  private go = button(tr('Wyrusz', 'Set out'), '⌘ Enter', () => {}, 'yes');
   private problem = el('p', 'trouble');
   private known: Promise<Project[]> = Promise.resolve([]);
   private chosen: Survey | null = null;
@@ -39,8 +40,8 @@ export class Board {
 
   constructor(actions: BoardActions) {
     this.actions = actions;
-    this.filter.placeholder = 'Szukaj projektu albo wpisz ścieżkę, np. ~/dev/sklep';
-    this.filter.setAttribute('aria-label', 'Projekt');
+    this.filter.placeholder = tr('Szukaj projektu albo wpisz ścieżkę, np. ~/dev/sklep', 'Find a project or type a path, e.g. ~/dev/shop');
+    this.filter.setAttribute('aria-label', tr('Projekt', 'Project'));
     this.filter.oninput = () => void this.search();
     this.filter.onkeydown = (e) => {
       if (e.key === 'Enter') void this.pickFirst();
@@ -55,13 +56,13 @@ export class Board {
       (next as HTMLElement | null)?.focus();
     };
     this.task.rows = 5;
-    this.task.placeholder = 'Co jest do zrobienia? Możesz też zostawić puste i napisać później.';
-    this.task.setAttribute('aria-label', 'Zadanie');
+    this.task.placeholder = tr('Co jest do zrobienia? Możesz też zostawić puste i napisać później.', 'What needs to be done? You can also leave this empty and write later.');
+    this.task.setAttribute('aria-label', tr('Zadanie', 'Task'));
     this.task.oninput = () => {
       if (!this.named) this.branch.value = slug(this.task.value);
     };
-    this.branch.setAttribute('aria-label', 'Nazwa nowej gałęzi');
-    this.branch.placeholder = 'nazwa-galezi';
+    this.branch.setAttribute('aria-label', tr('Nazwa nowej gałęzi', 'Name of the new branch'));
+    this.branch.placeholder = tr('nazwa-galezi', 'branch-name');
     this.branch.oninput = () => { this.named = this.branch.value !== ''; };
     this.go.type = 'submit';
     this.problem.setAttribute('role', 'alert');
@@ -75,7 +76,7 @@ export class Board {
         this.plan.requestSubmit();
       }
     };
-    this.root = modal('board', 'Tablica wypraw', el('h2', '', 'Tablica wypraw'), el('section', 'choose', this.filter, this.list), this.plan);
+    this.root = modal('board', tr('Tablica wypraw', 'Quest board'), el('h2', '', tr('Tablica wypraw', 'Quest board')), el('section', 'choose', this.filter, this.list), this.plan);
   }
 
   async open(near: Quest | null): Promise<void> {
@@ -87,7 +88,7 @@ export class Board {
     this.drawPlan();
     this.root.showModal();
     this.filter.focus();
-    this.list.replaceChildren(el('p', 'empty', 'Szukam Twoich projektów…'));
+    this.list.replaceChildren(el('p', 'empty', tr('Szukam Twoich projektów…', 'Looking for your projects…')));
     this.known = this.load(near);
     await this.search();
   }
@@ -120,13 +121,13 @@ export class Board {
       ...folders.filter((path) => !found.some((p) => p.path === path)).map((path) => ({ name: path.split('/').pop()!, path, note: 'folder' })),
     ].slice(0, 40);
     // Dokładnie wpisany folder jest na liście, nawet gdy podpowiedzi pokazują tylko jego wnętrze.
-    if (byPath && typed.length > 1 && !rows.some((r) => r.path === typed.replace(/\/$/, ''))) rows.unshift({ name: typed.replace(/\/$/, '').split('/').pop()!, path: typed, note: 'wpisany' });
+    if (byPath && typed.length > 1 && !rows.some((r) => r.path === typed.replace(/\/$/, ''))) rows.unshift({ name: typed.replace(/\/$/, '').split('/').pop()!, path: typed, note: tr('wpisany', 'typed') });
     this.list.replaceChildren(...rows.map(({ name, path, note }) => {
       const node = button('', null, () => void this.choose(path), this.chosen?.path === path ? 'current' : '');
       node.replaceChildren(el('strong', '', name), el('small', '', el('bdi', '', path)), el('small', 'when', note));
       return node;
     }));
-    if (!rows.length) this.list.append(el('p', 'empty', known.length ? 'Nic takiego nie znam. Wpisz pełną ścieżkę do folderu.' : 'Wpisz ścieżkę do folderu projektu.'));
+    if (!rows.length) this.list.append(el('p', 'empty', known.length ? tr('Nic takiego nie znam. Wpisz pełną ścieżkę do folderu.', 'Nothing like that here. Type the full path to the folder.') : tr('Wpisz ścieżkę do folderu projektu.', 'Type the path to your project folder.')));
     return true;
   }
 
@@ -157,25 +158,25 @@ export class Board {
   private drawPlan(): void {
     const { chosen, plan } = this;
     this.problem.hidden = true;
-    if (!chosen) return plan.replaceChildren(el('p', 'empty', 'Wybierz projekt po lewej. Każda wyprawa dostaje własnego bohatera i własną rozmowę, więc możesz prowadzić kilka naraz.'), this.problem);
+    if (!chosen) return plan.replaceChildren(el('p', 'empty', tr('Wybierz projekt po lewej. Każda wyprawa dostaje własnego bohatera i własną rozmowę, więc możesz prowadzić kilka naraz.', 'Pick a project on the left. Every quest gets its own hero and its own conversation, so you can run several at once.')), this.problem);
     const options = chosen.worktrees?.length ? chosen.worktrees : [{ path: chosen.path, branch: null, main: true }];
     const places = options.map((w) => {
       const guest = this.busyIn(w.path);
-      return this.radio(w.path, w.main ? 'Główny folder' : `Worktree ${w.path.split('/').pop()}`, `${w.branch ?? ''}${guest ? ` · pracuje tu już: ${guest.title}` : ''}`);
+      return this.radio(w.path, w.main ? tr('Główny folder', 'Main folder') : `Worktree ${w.path.split('/').pop()}`, `${w.branch ?? ''}${guest ? tr(` · pracuje tu już: ${guest.title}`, ` · already working here: ${guest.title}`) : ''}`);
     });
     if (chosen.worktrees) {
       const { bases } = chosen;
-      const from = bases.length > 1 ? [select('Od której gałęzi', bases.map((b): [string, string] => [b, `od gałęzi ${b}`]), this.from!, (b) => { this.from = b; })] : [];
+      const from = bases.length > 1 ? [select(tr('Od której gałęzi', 'From which branch'), bases.map((b): [string, string] => [b, tr(`od gałęzi ${b}`, `from branch ${b}`)]), this.from!, (b) => { this.from = b; })] : [];
       this.fork = el('span', 'fork', this.branch, ...from);
       this.fork.hidden = this.place !== NEW;
-      places.push(this.radio(NEW, 'Nowy worktree', `osobna kopia plików${bases.length === 1 ? ` od gałęzi ${bases[0]}` : ''}, nikt nikomu nie przeszkadza`, this.fork));
+      places.push(this.radio(NEW, tr('Nowy worktree', 'New worktree'), tr(`osobna kopia plików${bases.length === 1 ? ` od gałęzi ${bases[0]}` : ''}, nikt nikomu nie przeszkadza`, `a separate copy of the files${bases.length === 1 ? ` from branch ${bases[0]}` : ''}, so nobody gets in the way`), this.fork));
     }
     const talks = chosen.talks.map((t): [string, string] => [t.id, `${t.title.slice(0, 70)} (${ago(t.at)})`]);
     plan.replaceChildren(
       el('h3', '', chosen.name), this.task,
-      el('fieldset', 'places', el('legend', '', 'Gdzie'), ...places),
-      ...(talks.length ? [el('label', 'resume', 'Rozmowa', select('Rozmowa', [['', 'zacznij nową'], ...talks], '', (id) => { this.resume = id || null; }))] : []),
-      this.problem, el('div', 'actions', this.go, button('Wróć', 'Esc', () => this.root.close())),
+      el('fieldset', 'places', el('legend', '', tr('Gdzie', 'Where')), ...places),
+      ...(talks.length ? [el('label', 'resume', tr('Rozmowa', 'Conversation'), select(tr('Rozmowa', 'Conversation'), [['', tr('zacznij nową', 'start a new one')], ...talks], '', (id) => { this.resume = id || null; }))] : []),
+      this.problem, el('div', 'actions', this.go, button(tr('Wróć', 'Back'), 'Esc', () => this.root.close())),
     );
   }
 
@@ -195,7 +196,7 @@ export class Board {
   private async embark(): Promise<void> {
     if (!this.chosen || this.go.disabled) return;
     const fresh = this.place === NEW;
-    const branch = fresh ? this.branch.value.trim() || slug(this.task.value) || `wyprawa-${Date.now().toString(36).slice(-4)}` : null;
+    const branch = fresh ? this.branch.value.trim() || slug(this.task.value) || `${tr('wyprawa', 'quest')}-${Date.now().toString(36).slice(-4)}` : null;
     this.go.disabled = true;
     try {
       await this.actions.embark({ act: 'embark', path: fresh ? this.chosen.path : this.place, task: this.task.value, branch, from: fresh ? this.from : null, resume: this.resume });

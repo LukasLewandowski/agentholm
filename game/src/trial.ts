@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tr } from '../../shared/lang.ts';
 import { angleDelta } from '../../src/world/layout.ts';
 import type { Particles } from '../../src/world/particles.ts';
 import type { Stage } from '../../src/world/stage.ts';
@@ -49,8 +50,8 @@ export class Trial {
   private record = el('small');
   private herald = el('div', 'herald told', el('strong'), el('span'));
   private bar = el('div', 'health', el('i', 'was'), el('i', 'now'), el('b'));
-  private dash = el('span', 'knack', el('kbd', '', 'Shift'), 'Unik');
-  private whirl = el('span', 'knack', el('kbd', '', 'F'), 'Wir');
+  private dash = el('span', 'knack', el('kbd', '', 'Shift'), tr('Unik', 'Dodge'));
+  private whirl = el('span', 'knack', el('kbd', '', 'F'), tr('Wir', 'Whirl'));
   /** Strzałki wokół środka: z której strony idzie ktoś, kogo w bliskim widoku nie widać. */
   private compass = el('div', 'compass');
   private numbers: HTMLElement[] = [];
@@ -61,10 +62,10 @@ export class Trial {
     this.actions = actions;
     this.foes = new Foes(this.battle, sparks, smoke);
     this.group.add(this.foes.group, this.bolts.group);
-    this.root.setAttribute('aria-label', 'Próba na arenie');
+    this.root.setAttribute('aria-label', tr('Próba na arenie', 'Arena trial'));
     this.herald.setAttribute('role', 'status');
     this.bar.setAttribute('role', 'meter');
-    this.bar.setAttribute('aria-label', 'Zdrowie');
+    this.bar.setAttribute('aria-label', tr('Zdrowie', 'Health'));
     this.bar.setAttribute('aria-valuemin', '0');
     this.root.append(el('p', 'tide', this.wave, this.left, this.record), el('div', 'vitals', this.dash, this.bar, this.whirl), this.compass, this.herald);
     this.compass.setAttribute('aria-hidden', 'true');
@@ -128,7 +129,8 @@ export class Trial {
     if (!this.active) return;
     const { wave } = this.battle;
     this.battle.end();
-    this.announce('Koniec próby', wave > 1 ? `Za Tobą ${plural(wave - 1, 'fala', 'fale', 'fal')}.` : 'Arena poczeka.');
+    const waves = plural(wave - 1, ['fala', 'fale', 'fal'], ['wave', 'waves']);
+    this.announce(tr('Koniec próby', 'End of the trial'), wave > 1 ? tr(`Za Tobą ${waves}.`, `You got through ${waves}.`) : tr('Arena poczeka.', 'The arena will wait.'));
   }
 
   /** Ile wypraw ma teraz czerwone testy. Nad obozem zbiera się burza i wychodzą psotnicy; zielone testy zmiatają ich piorunem. */
@@ -172,9 +174,9 @@ export class Trial {
     this.warn();
     if (!this.active) return;
     root.classList.toggle('still', still);
-    write(this.wave, `Fala ${battle.wave}`);
-    write(this.left, still ? 'walka czeka na Ciebie' : battle.left ? `zostało ${battle.left}` : 'odetchnij');
-    write(this.record, this.best ? `rekord ${this.best}` : '');
+    write(this.wave, tr(`Fala ${battle.wave}`, `Wave ${battle.wave}`));
+    write(this.left, still ? tr('walka czeka na Ciebie', 'the fight is waiting for you') : battle.left ? tr(`zostało ${battle.left}`, `${battle.left} left`) : tr('odetchnij', 'catch your breath'));
+    write(this.record, this.best ? tr(`rekord ${this.best}`, `record ${this.best}`) : '');
     const health = Math.ceil(battle.health);
     write(bar.lastElementChild!, String(health));
     bar.style.setProperty('--k', `${(battle.health / battle.maxHealth) * 100}%`);
@@ -209,7 +211,7 @@ export class Trial {
     switch (event.type) {
       case 'wave': {
         const fresh = event.news && BREEDS[event.news];
-        this.announce(`Fala ${event.wave}`, fresh ? `${fresh.name}. ${fresh.hint}` : event.wave > 1 ? '' : player.gaze === null ? 'Spacja: cios. Shift: unik. Esc: koniec.' : 'Klik albo spacja: cios. Shift: unik. Esc: kursor, a drugi raz koniec.');
+        this.announce(tr(`Fala ${event.wave}`, `Wave ${event.wave}`), fresh ? `${fresh.name}. ${fresh.hint}` : event.wave > 1 ? '' : player.gaze === null ? tr('Spacja: cios. Shift: unik. Esc: koniec.', 'Space: strike. Shift: dodge. Esc: end.') : tr('Klik albo spacja: cios. Shift: unik. Esc: kursor, a drugi raz koniec.', 'Click or space: strike. Shift: dodge. Esc: cursor, and again to end.'));
         play('wave', event.wave % 5 === 0 ? 1 : 0.6);
         break;
       }
@@ -259,7 +261,7 @@ export class Trial {
       case 'dodge':
         // Unik w ostatniej chwili zwalnia czas, żeby było widać, że się udał.
         this.slow(0.3, 0.32);
-        this.number(this.overhead(), 'Unik', 'spark');
+        this.number(this.overhead(), tr('Unik', 'Dodge'), 'spark');
         play('dodge');
         break;
       case 'fallen':
@@ -267,7 +269,7 @@ export class Trial {
         this.getUp = FALL_TIME;
         this.slow(0.18, 1.5);
         this.pain = 0.9;
-        this.announce('Poległeś', `Fala ${event.wave}, pokonanych: ${event.kills}. Zaraz wstaniesz, a arena poczeka.`);
+        this.announce(tr('Poległeś', 'You have fallen'), tr(`Fala ${event.wave}, pokonanych: ${event.kills}. Zaraz wstaniesz, a arena poczeka.`, `Wave ${event.wave}, ${event.kills} defeated. You will be up in a moment, and the arena will wait.`));
         play('fallen');
     }
   }

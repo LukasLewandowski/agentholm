@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { type Server, createServer } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
+import { followBrowser, tr } from '../../shared/lang.ts';
 import { json, serveStatic } from '../../server/app.ts';
 import { hardenHeaders, ownHost, refuseUpgrade, sameToken } from '../../server/guard.ts';
 import { MAX_IMAGES, MAX_IMAGE_BYTES, type ServerMessage } from '../shared/protocol.ts';
@@ -29,11 +30,11 @@ export function createApp({ staticDir, snapshot, onAct }: AppOptions): {
   const trusted = new Set<WebSocket>();
 
   const server = createServer((req, res) => {
-    if (!ownHost(req)) return json(res, 403, { error: 'dozwolone tylko z localhost' });
-    if (req.method !== 'GET') return json(res, 405, { error: 'tylko GET' });
+    if (!ownHost(req)) return json(res, 403, { error: tr('dozwolone tylko z localhost', 'allowed only from localhost') });
+    if (req.method !== 'GET') return json(res, 405, { error: tr('tylko GET', 'GET only') });
     hardenHeaders(res);
     serveStatic(staticDir, new URL(req.url ?? '/', 'http://localhost').pathname, res).catch((error: unknown) => {
-      console.error('Błąd obsługi żądania:', error);
+      console.error(tr('Błąd obsługi żądania:', 'Request failed:'), error);
       res.destroy();
     });
   });
@@ -51,9 +52,10 @@ export function createApp({ staticDir, snapshot, onAct }: AppOptions): {
         const message = parse(String(data));
         if (!trusted.has(client)) {
           if (message?.type !== 'hello') return;
-          if (!sameToken(String(message.token), token)) return client.close(4401, 'zły token');
+          if (!sameToken(String(message.token), token)) return client.close(4401, tr('zły token', 'wrong token'));
           clearTimeout(timeout);
           trusted.add(client);
+          followBrowser(req.headers);
           client.send(JSON.stringify(snapshot()));
           return;
         }
@@ -63,7 +65,7 @@ export function createApp({ staticDir, snapshot, onAct }: AppOptions): {
           if (client.readyState === WebSocket.OPEN) client.send(JSON.stringify({ type: 'reply', id, ...outcome } satisfies ServerMessage));
         };
         const act = ACT.safeParse(message.act);
-        if (!act.success) return reply({ error: `Gra nie zna takiego polecenia: ${act.error.issues[0]?.message ?? ''}` });
+        if (!act.success) return reply({ error: tr(`Gra nie zna takiego polecenia: ${act.error.issues[0]?.message ?? ''}`, `The game does not know this command: ${act.error.issues[0]?.message ?? ''}`) });
         // Funkcja async zamienia też zwykły wyjątek w odrzuconą obietnicę.
         (async () => onAct(act.data))().then((result) => reply({ data: result }), (error: unknown) => reply({ error: error instanceof Error ? error.message : String(error) }));
       });

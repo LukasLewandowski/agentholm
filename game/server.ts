@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { WebSocket } from 'ws';
+import { followSystem, tr } from '../shared/lang.ts';
 import { openBrowser } from '../server/guard.ts';
 import type { Ask } from './server/acts.ts';
 import { demoAgent, demoLands, openDemo } from './server/demo.ts';
@@ -14,7 +15,8 @@ import { createGame } from './server/game.ts';
 import { realLands } from './server/lands.ts';
 import { Store } from './server/store.ts';
 
-const HELP = `Użycie: node server.ts [folder projektu] [opcje]
+followSystem();
+const HELP = tr(`Użycie: node server.ts [folder projektu] [opcje]
 
 Bez folderu gra wraca do zapisanych wypraw. Z folderem otwiera w nim wyprawę.
 
@@ -23,7 +25,16 @@ Bez folderu gra wraca do zapisanych wypraw. Z folderem otwiera w nim wyprawę.
   --no-open       nie otwieraj przeglądarki
   --demo          udawani agenci: niczego nie uruchamiają i nie zużywają limitu
 
-Zapis gry leży w ~/.agentholm (zmienisz to przez AGENTHOLM_HOME).`;
+Zapis gry leży w ~/.agentholm (zmienisz to przez AGENTHOLM_HOME).`, `Usage: node server.ts [project folder] [options]
+
+Without a folder the game returns to your saved quests. With one, it opens a quest there.
+
+  --resume <id>    pick up a Claude Code conversation, also one started in the terminal
+  --port <number>  4060 by default
+  --no-open        do not open the browser
+  --demo           scripted agents: they run nothing and use no plan limit
+
+The game is saved in ~/.agentholm (change it with AGENTHOLM_HOME).`);
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -44,7 +55,7 @@ const fail = (message: string): never => {
 
 const folder = positionals[0] ? resolve(positionals[0]) : values.resume ? process.cwd() : null;
 const staticDir = join(import.meta.dirname, 'dist');
-if (!existsSync(join(staticDir, 'index.html'))) fail(`Najpierw zbuduj grę: npm run build --prefix ${import.meta.dirname}`);
+if (!existsSync(join(staticDir, 'index.html'))) fail(tr(`Najpierw zbuduj grę: npm run build --prefix ${import.meta.dirname}`, `Build the game first: npm run build --prefix ${import.meta.dirname}`));
 
 const home = resolve(process.env.AGENTHOLM_HOME ?? join(homedir(), '.agentholm'));
 const lock = join(home, 'gra.json.lock');
@@ -75,7 +86,7 @@ async function joinRunning(): Promise<void> {
     });
   });
   if (!answered) return;
-  console.log(`Gra już działa: ${running.url}`);
+  console.log(tr(`Gra już działa: ${running.url}`, `The game is already running: ${running.url}`));
   if (!values['no-open']) openBrowser(running.url);
   if (process.send) await new Promise<void>((sent) => { process.send!({ url: running.url }, () => sent()); });
   process.exit(0);
@@ -88,10 +99,10 @@ const { app, guild } = createGame({
   staticDir, store, demo: values.demo, engines: await findEngines(store.data.engine),
   ...(values.demo ? { run: demoAgent(), lands: demoLands } : { run: query, lands: realLands }),
 });
-if (!values.demo && !guild.engines.installed && !guild.engines.bundled) console.error('Nie widzę Claude Code. Zainstaluj je albo uruchom npm install w folderze gry.');
+if (!values.demo && !guild.engines.installed && !guild.engines.bundled) console.error(tr('Nie widzę Claude Code. Zainstaluj je albo uruchom npm install w folderze gry.', 'Claude Code not found. Install it or run npm install in the game folder.'));
 
 app.server.on('error', (error: NodeJS.ErrnoException) => {
-  fail(error.code === 'EADDRINUSE' ? `Port ${values.port} jest zajęty. Podaj inny: --port 4061` : String(error));
+  fail(error.code === 'EADDRINUSE' ? tr(`Port ${values.port} jest zajęty. Podaj inny: --port 4061`, `Port ${values.port} is taken. Try another one: --port 4061`) : String(error));
 });
 app.server.listen(Number(values.port), '127.0.0.1', async () => {
   const url = `http://localhost:${(app.server.address() as AddressInfo).port}/#${app.token}`;
@@ -101,7 +112,7 @@ app.server.listen(Number(values.port), '127.0.0.1', async () => {
     writeFileSync(lock, JSON.stringify({ pid: process.pid, url }), { mode: 0o600 });
     if (folder) await guild.welcome(folder, values.resume ?? null).catch((error: Error) => fail(error.message));
   }
-  console.log(`${values.demo ? 'Demo gry' : 'Gra'}: ${url}\nLink zawiera token, który pozwala sterować agentami. Nie udostępniaj go.`);
+  console.log(tr(`${values.demo ? 'Demo gry' : 'Gra'}: ${url}\nLink zawiera token, który pozwala sterować agentami. Nie udostępniaj go.`, `${values.demo ? 'Game demo' : 'Game'}: ${url}\nThe link contains a token that can control your agents. Do not share it.`));
   if (!values['no-open']) openBrowser(url);
   process.send?.({ url }); // Ekran startowy czeka na link.
 });

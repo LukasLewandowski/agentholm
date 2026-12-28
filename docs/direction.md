@@ -29,11 +29,11 @@ One question: after a week, do you still open it for real work? Three rules foll
 
 ## Next steps
 
-Several projects in one encampment, `@file` completion, pasted images, a list of slash commands, graphics settings and fewer frames at rest are done.
+Several projects in one encampment, `@file` completion, pasted images, a list of slash commands, graphics settings, fewer frames at rest and an English interface are done.
 
 1. Use the game on real projects for a week and note every return to the terminal.
 2. If it is used daily, try it as a desktop app in Tauri.
-3. Later: sessions from your terminals as guests in the game, so both modes meet in one encampment, and an English interface.
+3. Later: sessions from your terminals as guests in the game, so both modes meet in one encampment.
 
 ## Browser, Tauri or Bevy?
 

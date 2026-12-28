@@ -1,6 +1,7 @@
+import { tr } from '../shared/lang.ts';
 import { HEROES, UNITS, UNIT_FOR_TYPE, leastUsed } from '../shared/looks.ts';
 import type { AgentState, LogEntry, ServerMessage, Species } from '../shared/protocol.ts';
-import { BANNERS, LOCATION_LABEL } from '../shared/protocol.ts';
+import { BANNERS, placeName } from '../shared/protocol.ts';
 import { ASKS_HUMAN, clip, describeInput, describeRequest, locationForTool, toolLabel } from '../shared/tools.ts';
 
 /**
@@ -102,7 +103,7 @@ export class AgentRegistry {
       // Claude Code zgłasza tu też wewnętrznych agentów (np. podpowiedzi promptów).
       // Nigdy ich nie widzieliśmy, więc nie ma kogo odprawić.
       if (known && event.agent_id) {
-        this.say(known.state, 'wraca do portalu');
+        this.say(known.state, tr('wraca do portalu', 'returns to the portal'));
         this.remove(id);
       }
       return { ok: true };
@@ -155,15 +156,15 @@ export class AgentRegistry {
         if (besideRequest) break;
         clearAttention(agent);
         work(state, call);
-        if (ASKS_HUMAN.has(tool)) this.ask(agent, signature, 'Czeka na Twoją odpowiedź');
-        this.say(state, `${what} (${LOCATION_LABEL[state.location]})`, state.attention);
+        if (ASKS_HUMAN.has(tool)) this.ask(agent, signature, tr('Czeka na Twoją odpowiedź', 'Waiting for your answer'));
+        this.say(state, `${what} (${placeName(state.location)})`, state.attention);
         break;
       }
 
       case 'PostToolUse':
       case 'PostToolUseFailure': {
         const failed = event.hook_event_name === 'PostToolUseFailure';
-        if (failed && what) this.say(state, `nie powiodło się: ${what}`);
+        if (failed && what) this.say(state, tr(`nie powiodło się: ${what}`, `failed: ${what}`));
         if (signature) agent.calls.delete(event.tool_use_id ?? signature);
         if (agent.asking && agent.asking.signature === signature) clearAttention(agent);
         if (agent.asking) break;
@@ -176,7 +177,7 @@ export class AgentRegistry {
       case 'PermissionRequest': {
         if (tool) work(state, { tool, detail });
         const request = tool && [toolLabel(tool), describeRequest(event.tool_input)].filter(Boolean).join(': ');
-        this.ask(agent, signature, event.message ?? (request ? `Prosi o zgodę: ${request}` : 'Prosi o zgodę'));
+        this.ask(agent, signature, event.message ?? (request ? tr(`Prosi o zgodę: ${request}`, `Asks for approval: ${request}`) : tr('Prosi o zgodę', 'Asks for approval')));
         this.say(state, state.message!, true);
         break;
       }
@@ -187,7 +188,7 @@ export class AgentRegistry {
         if (agent.asking) break;
         const running = newestCall(agent);
         if (!running) state.location = 'tavern';
-        this.ask(agent, running?.signature ?? null, event.message ?? 'Ma dla Ciebie wiadomość');
+        this.ask(agent, running?.signature ?? null, event.message ?? tr('Ma dla Ciebie wiadomość', 'Has a message for you'));
         this.say(state, state.message!, true);
         break;
       }
@@ -213,7 +214,7 @@ export class AgentRegistry {
         clearAttention(agent);
         agent.calls.clear();
         rest(state);
-        this.say(state, event.hook_event_name === 'Stop' ? 'skończył, odpoczywa' : 'przerwał pracę');
+        this.say(state, event.hook_event_name === 'Stop' ? tr('skończył, odpoczywa', 'is done and resting') : tr('przerwał pracę', 'stopped working'));
         break;
     }
   }
@@ -235,7 +236,7 @@ export class AgentRegistry {
         : leastUsed(HEROES, peers.map((p) => p.species), id));
     const folder = event.cwd?.split(/[\\/]/).filter(Boolean).pop();
     const name = event.name
-      ?? (kind === 'unit' ? event.agent_type ?? 'subagent' : folder ?? `sesja ${event.session_id.slice(0, 6)}`);
+      ?? (kind === 'unit' ? event.agent_type ?? 'subagent' : folder ?? tr(`sesja ${event.session_id.slice(0, 6)}`, `session ${event.session_id.slice(0, 6)}`));
 
     const agent: Internal = {
       calls: new Map(),
@@ -257,14 +258,14 @@ export class AgentRegistry {
       },
     };
     this.agents.set(id, agent);
-    this.say(agent.state, kind === 'unit' ? 'przybywa przez portal' : 'wkracza do obozu');
+    this.say(agent.state, kind === 'unit' ? tr('przybywa przez portal', 'arrives through the portal') : tr('wkracza do obozu', 'enters the encampment'));
     return agent;
   }
 
   private removeSession(sessionId: string): void {
     for (const [id, { state }] of [...this.agents]) {
       if (state.sessionId !== sessionId) continue;
-      if (state.kind === 'hero') this.say(state, 'opuszcza obóz');
+      if (state.kind === 'hero') this.say(state, tr('opuszcza obóz', 'leaves the encampment'));
       this.remove(id);
     }
   }
@@ -305,13 +306,13 @@ function clearAttention(agent: Internal): void {
 }
 
 function parse(raw: unknown): HookEvent | string {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'oczekiwano obiektu JSON';
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return tr('oczekiwano obiektu JSON', 'expected a JSON object');
   const r = raw as Record<string, unknown>;
   const text = (key: string) => (typeof r[key] === 'string' && r[key] ? (r[key] as string) : null);
   const session_id = text('session_id');
   const hook_event_name = text('hook_event_name');
-  if (!session_id) return 'brak pola session_id';
-  if (!hook_event_name) return 'brak pola hook_event_name';
+  if (!session_id) return tr('brak pola session_id', 'missing session_id');
+  if (!hook_event_name) return tr('brak pola hook_event_name', 'missing hook_event_name');
   const species = text('demo_species');
   return {
     session_id: session_id.slice(0, 200),

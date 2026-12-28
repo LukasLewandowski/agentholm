@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { SPECIES_LABEL, type Species } from '../shared/protocol.ts';
+import { SPECIES, type Species, speciesName } from '../shared/protocol.ts';
 import { buildCreature } from '../src/world/creatures/index.ts';
 import type { Action } from '../src/world/creatures/rig.ts';
 
-const SPECIES = Object.keys(SPECIES_LABEL) as Species[];
 const ACTIONS: Action[] = ['idle', 'walk', 'hammer', 'slash', 'backhand', 'whirl', 'cast', 'summon', 'dash', 'fall'];
 
 /** Postać, którą można prowadzić po świecie klatka po klatce. */
@@ -94,7 +93,7 @@ test('peleryna zostaje w tyle za biegnącym, a na postoju wisi', () => {
 });
 
 for (const species of SPECIES) {
-  test(`${SPECIES_LABEL[species]}: znosi każdy ruch, rwane klatki, trafienia i przeniesienie w inne miejsce`, () => {
+  test(`${speciesName(species)}: znosi każdy ruch, rwane klatki, trafienia i przeniesienie w inne miejsce`, () => {
     const { view, step } = stage(species);
     ACTIONS.forEach((action, n) => {
       for (let i = 0; i < 24; i++) {

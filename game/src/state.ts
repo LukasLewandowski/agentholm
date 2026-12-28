@@ -1,4 +1,5 @@
-import { type Actor, BANNERS, type Engines, LOCATION_LABEL, type Limit, type Petition, type Quest, type ServerMessage } from '../shared/protocol.ts';
+import { tr } from '../../shared/lang.ts';
+import { type Actor, BANNERS, type Engines, type Limit, type Petition, type Quest, type ServerMessage, placeName } from '../shared/protocol.ts';
 import { type Hero, newHero } from '../shared/rpg.ts';
 
 /** Wszystko, co przeglądarka wie o obozie. Ekran i scena tylko stąd czytają. */
@@ -51,14 +52,14 @@ export const bannerOf = ({ color }: { color: number }): string => BANNERS[color 
 /** Jednym zdaniem: co słychać w wyprawie. Kolejność to waga: najpierw to, co czeka na Ciebie. */
 export function moodOf(state: State, quest: Quest): { tone: 'call' | 'news' | 'work' | 'calm'; text: string } {
   const petition = state.petitionOf(quest.id);
-  if (petition) return { tone: 'call', text: petition.preview.kind === 'questions' ? 'ma pytanie' : petition.preview.kind === 'plan' ? 'pokazuje plan' : 'prosi o zgodę' };
+  if (petition) return { tone: 'call', text: petition.preview.kind === 'questions' ? tr('ma pytanie', 'has a question') : petition.preview.kind === 'plan' ? tr('pokazuje plan', 'shows a plan') : tr('prosi o zgodę', 'asks for approval') };
   if (quest.state === 'busy') {
     const crew = [...state.actors.values()].filter((a) => a.quest === quest.id && a.role === 'unit').length;
     const hero = state.actors.get(quest.id);
-    const place = hero?.status === 'working' ? LOCATION_LABEL[hero.location] : 'rozmyśla';
-    return { tone: 'work', text: crew ? `${place}, pomocników: ${crew}` : place };
+    const place = hero?.status === 'working' ? placeName(hero.location) : tr('rozmyśla', 'thinking');
+    return { tone: 'work', text: crew ? tr(`${place}, pomocników: ${crew}`, `${place}, helpers: ${crew}`) : place };
   }
-  if (quest.unread.length) return { tone: 'news', text: 'skończone, przeczytaj' };
-  if (quest.state === 'waking') return { tone: 'calm', text: 'budzi się' };
-  return { tone: 'calm', text: quest.state === 'asleep' ? 'śpi, obudzi go prompt' : 'czeka na zadanie' };
+  if (quest.unread.length) return { tone: 'news', text: tr('skończone, przeczytaj', 'done, read it') };
+  if (quest.state === 'waking') return { tone: 'calm', text: tr('budzi się', 'waking up') };
+  return { tone: 'calm', text: quest.state === 'asleep' ? tr('śpi, obudzi go prompt', 'asleep, a prompt wakes it') : tr('czeka na zadanie', 'waiting for a task') };
 }

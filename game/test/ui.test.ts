@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { Actor, Petition } from '../shared/protocol.ts';
 import { State, moodOf } from '../src/state.ts';
 import { slug } from '../src/ui/board.ts';
+import { setLang } from '../../shared/lang.ts';
 import { plural } from '../src/ui/dom.ts';
 import { lastBreak } from '../src/ui/talk.ts';
 import { questOf } from './helpers.ts';
@@ -59,6 +60,12 @@ test('słowa na żywo: gotowe są tylko akapity, których nic już nie zmieni', 
 });
 
 test('polska odmiana liczebników', () => {
-  const words = (n: number) => plural(n, 'zwój', 'zwoje', 'zwojów');
+  const words = (n: number) => plural(n, ['zwój', 'zwoje', 'zwojów'], ['scroll', 'scrolls']);
   assert.deepEqual([1, 2, 5, 12, 22, 112, 0].map(words), ['1 zwój', '2 zwoje', '5 zwojów', '12 zwojów', '22 zwoje', '112 zwojów', '0 zwojów']);
+});
+
+test('po angielsku liczba mnoga ma jedną formę', (t) => {
+  setLang('en');
+  t.after(() => setLang('pl'));
+  assert.deepEqual([0, 1, 2, 5].map((n) => plural(n, ['zwój', 'zwoje', 'zwojów'], ['scroll', 'scrolls'])), ['0 scrolls', '1 scroll', '2 scrolls', '5 scrolls']);
 });

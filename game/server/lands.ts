@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { getSessionMessages, listSessions } from '@anthropic-ai/claude-agent-sdk';
+import { tr } from '../../shared/lang.ts';
 import { suggest } from '../../server/launcher.ts';
 import type { Changes, FileChange, Project, Survey, Worktree } from '../shared/protocol.ts';
 
@@ -92,7 +93,7 @@ export function parsePatch(diff: string): FileChange[] {
     const path = name('rename to') ?? (to && to !== '/dev/null' ? to : from && from !== '/dev/null' ? from : /^diff --git a\/(.+) b\//.exec(head)?.[1] ?? '?');
     const lines = patch.split('\n');
     return {
-      path, patch: patch.length > MAX_PATCH ? `${patch.slice(0, MAX_PATCH)}\n… (skrócono)` : patch || (/^Binary files/m.test(head) ? 'Plik binarny.' : ''),
+      path, patch: patch.length > MAX_PATCH ? `${patch.slice(0, MAX_PATCH)}\n… (${tr('skrócono', 'shortened')})` : patch || (/^Binary files/m.test(head) ? tr('Plik binarny.', 'Binary file.') : ''),
       state: /^new file/m.test(head) ? 'new' : /^deleted file/m.test(head) ? 'deleted' : /^rename to/m.test(head) ? 'renamed' : 'edited',
       added: lines.filter((l) => l.startsWith('+')).length, removed: lines.filter((l) => l.startsWith('-')).length,
     };
@@ -116,7 +117,7 @@ export async function changes(cwd: string): Promise<Changes> {
   const known = parsePatch(diff);
   const files = [...known, ...await Promise.all(fresh.slice(0, MAX_CHANGED).map((path) => untracked(top, path)))];
   return {
-    branch, base: fork ? `od gałęzi ${main!.replace(/^origin\//, '')}` : 'od ostatniego commita',
+    branch, base: fork ? tr(`od gałęzi ${main!.replace(/^origin\//, '')}`, `since branch ${main!.replace(/^origin\//, '')}`) : tr('od ostatniego commita', 'since the last commit'),
     commits: log.split('\n').filter(Boolean).map((line) => ({ hash: line.split('\t')[0]!, subject: line.slice(line.indexOf('\t') + 1) })),
     files: files.slice(0, MAX_CHANGED), hidden: Math.max(0, known.length + fresh.length - MAX_CHANGED),
   };
@@ -152,9 +153,9 @@ async function untracked(top: string, path: string): Promise<FileChange> {
   const file = join(top, path);
   const unread = (patch: string): FileChange => ({ path, state: 'new', added: 0, removed: 0, patch });
   // Rozmiar sprawdzamy przed wczytaniem: kilkadziesiąt filmów naraz zapchałoby pamięć.
-  if (await stat(file).then(({ size }) => size > MAX_PATCH, () => false)) return unread('Duży plik, bez podglądu.');
+  if (await stat(file).then(({ size }) => size > MAX_PATCH, () => false)) return unread(tr('Duży plik, bez podglądu.', 'Large file, no preview.'));
   const data = await readFile(file).catch(() => Buffer.alloc(0));
-  if (data.subarray(0, 8000).includes(0)) return unread('Plik binarny.');
+  if (data.subarray(0, 8000).includes(0)) return unread(tr('Plik binarny.', 'Binary file.'));
   const lines = data.toString('utf8').replace(/\n$/, '').split('\n');
   return { path, state: 'new', added: lines.length, removed: 0, patch: `@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join('\n')}` };
 }
@@ -214,16 +215,16 @@ export const realLands: Lands = {
 
   async fork(path, branch, from = null) {
     const { root } = await locate(path);
-    if (!root) throw new Error('Ten folder nie jest repozytorium git, więc nie ma czego rozgałęzić.');
-    await git(root, 'check-ref-format', '--branch', branch).catch(() => { throw new Error(`Git nie przyjmie takiej nazwy gałęzi: ${branch}`); });
+    if (!root) throw new Error(tr('Ten folder nie jest repozytorium git, więc nie ma czego rozgałęzić.', 'This folder is not a git repository, so there is nothing to branch.'));
+    await git(root, 'check-ref-format', '--branch', branch).catch(() => { throw new Error(tr(`Git nie przyjmie takiej nazwy gałęzi: ${branch}`, `Git does not accept this branch name: ${branch}`)); });
     // Tam, gdzie zakłada je samo Claude Code.
     const folder = join('.claude/worktrees', branch.replace(/[^\p{L}\p{N}._-]+/gu, '-'));
     const target = join(root, folder);
-    if (await stat(target).catch(() => null)) throw new Error(`Folder ${shorten(target)} już istnieje. Wybierz istniejący worktree albo inną nazwę.`);
+    if (await stat(target).catch(() => null)) throw new Error(tr(`Folder ${shorten(target)} już istnieje. Wybierz istniejący worktree albo inną nazwę.`, `The folder ${shorten(target)} already exists. Choose the existing worktree or another name.`));
     if (await exists(root, `refs/heads/${branch}`)) await git(root, 'worktree', 'add', target, branch);
     else {
       const base = from ?? (await bases(root))[0];
-      if (!base) throw new Error('W tym repo nie ma jeszcze żadnego commita, więc nie ma od czego założyć worktree.');
+      if (!base) throw new Error(tr('W tym repo nie ma jeszcze żadnego commita, więc nie ma od czego założyć worktree.', 'This repo has no commits yet, so there is nothing to create a worktree from.'));
       // Bez --no-track nowa gałąź wysyłałaby zmiany prosto na główną.
       await git(root, 'worktree', 'add', '--no-track', '-b', branch, target, await tipOf(root, base));
     }
@@ -235,7 +236,7 @@ export const realLands: Lands = {
 
   async unfork(path) {
     const { root, worktree } = await locate(path);
-    if (!root || !worktree) throw new Error('To nie jest dodatkowy worktree.');
+    if (!root || !worktree) throw new Error(tr('To nie jest dodatkowy worktree.', 'This is not an additional worktree.'));
     await git(root, 'worktree', 'remove', path);
   },
 
@@ -264,8 +265,8 @@ async function walk(folder: string, prefix = '', depth = 4): Promise<string[]> {
 
 /** Folder podany przez człowieka: musi istnieć i mieć pełną ścieżkę. */
 export async function checkFolder(typed: string): Promise<string> {
-  if (!isAbsolute(typed) && !/^~(\/|$)/.test(typed)) throw new Error('Podaj pełną ścieżkę, na przykład ~/moj-projekt.');
+  if (!isAbsolute(typed) && !/^~(\/|$)/.test(typed)) throw new Error(tr('Podaj pełną ścieżkę, na przykład ~/moj-projekt.', 'Give the full path, for example ~/my-project.'));
   const path = expand(typed);
-  if (!(await stat(path).catch(() => null))?.isDirectory()) throw new Error(`Nie ma takiego folderu: ${typed}`);
+  if (!(await stat(path).catch(() => null))?.isDirectory()) throw new Error(tr(`Nie ma takiego folderu: ${typed}`, `No such folder: ${typed}`));
   return path;
 }

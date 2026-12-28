@@ -1,3 +1,5 @@
+import { tr } from '../../../shared/lang.ts';
+
 export interface Row {
   kind: 'same' | 'del' | 'add' | 'gap';
   text: string;
@@ -65,7 +67,7 @@ function collapse(rows: Row[]): Row[] {
     }
     const from = i;
     while (i + 1 < rows.length && !near[i + 1]) i++;
-    result.push({ kind: 'gap', text: `${i - from + 1} linii bez zmian` });
+    result.push({ kind: 'gap', text: tr(`${i - from + 1} linii bez zmian`, `${i - from + 1} unchanged lines`) });
   }
   return result;
 }

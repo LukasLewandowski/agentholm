@@ -1,5 +1,7 @@
+import { tr } from '../../shared/lang.ts';
+
 /** Skąd patrzy kamera, od najdalszej. W tej kolejności przełącza je klawisz V. */
-export const VIEWS = { above: 'z góry', behind: 'zza pleców', within: 'z pierwszej osoby' } as const;
+export const VIEWS = { above: tr('z góry', 'from above'), behind: tr('zza pleców', 'from behind'), within: tr('z pierwszej osoby', 'first person') } as const;
 export type ViewName = keyof typeof VIEWS;
 
 /** Ustawienia tego komputera, poza grafiką, którą pamięta scena. */

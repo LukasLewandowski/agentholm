@@ -26,7 +26,7 @@ test('z ekranu startowego do podglądu i do gry', { timeout: 60_000, skip: ready
   const home = mkdtempSync(join(tmpdir(), 'agentholm-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const app: ChildProcess = spawn(process.execPath, ['start.ts', '--no-open'], {
-    cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, AGENTHOLM_PORT: String(viewerPort), AGENTHOLM_START_PORT: String(await freePort()), AGENTHOLM_HOME: home },
+    cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, AGENTHOLM_PORT: String(viewerPort), AGENTHOLM_START_PORT: String(await freePort()), AGENTHOLM_HOME: home, AGENTHOLM_LANG: 'pl' },
   });
   t.after(() => app.kill('SIGKILL'));
   let output = '';
@@ -38,7 +38,7 @@ test('z ekranu startowego do podglądu i do gry', { timeout: 60_000, skip: ready
 
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'pl-PL' });
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
@@ -75,6 +75,13 @@ test('z ekranu startowego do podglądu i do gry', { timeout: 60_000, skip: ready
   await page.reload();
   await page.locator('.quests li', { hasText: 'Suma w koszyku to NaN' }).waitFor();
   await leave();
+
+  // Język wybrany na ekranie startowym obowiązuje też w grze, mimo innego portu, a demo opowiada wtedy angielską historię.
+  await page.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: /^Play/ }).click();
+  await page.getByRole('button', { name: 'Demo first' }).click();
+  await page.locator('.quests li', { hasText: 'Cart total is NaN' }).waitFor();
+  await page.getByRole('button', { name: 'New quest' }).waitFor();
   assert.deepEqual(problems, []);
 
   // Koniec ekranu startowego kończy też podgląd i grę.

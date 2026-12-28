@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { type AgentState, type LocationId, SPECIES_LABEL, type Species } from '../shared/protocol.ts';
+import { type AgentState, type LocationId, SPECIES, speciesName } from '../shared/protocol.ts';
 import { buildCreature } from '../src/world/creatures/index.ts';
 import type { Action } from '../src/world/creatures/rig.ts';
 import { ModelLibrary } from '../src/world/models.ts';
@@ -14,7 +14,6 @@ import { Village } from '../src/world/village.ts';
 const nothing: unknown = new Proxy(() => {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : nothing), apply: () => nothing, set: () => true });
 Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => nothing }) } });
 
-const SPECIES = Object.keys(SPECIES_LABEL) as Species[];
 
 /** Świat bez karty graficznej: Village potrzebuje tylko sceny, kamery i wysokości płótna. */
 function world() {
@@ -47,7 +46,7 @@ test('błąd składni w manifest.json zostawia modele proceduralne, a nie pustą
 });
 
 for (const species of SPECIES) {
-  test(`${SPECIES_LABEL[species]}: ma poprawną bryłę i zadaje ciosy w każdej pracy`, () => {
+  test(`${speciesName(species)}: ma poprawną bryłę i zadaje ciosy w każdej pracy`, () => {
     const view = buildCreature(species, 3);
     view.root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(view.root);

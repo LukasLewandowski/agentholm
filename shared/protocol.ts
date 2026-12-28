@@ -1,4 +1,6 @@
-// Kontrakt między serwerem a przeglądarką. Tylko typy i stałe, bez logiki.
+// Kontrakt między serwerem a przeglądarką: typy, stałe i nazwy.
+
+import { tr } from './lang.ts';
 
 export type LocationId = 'library' | 'forge' | 'arena' | 'tavern' | 'portal';
 
@@ -44,31 +46,34 @@ export type ServerMessage =
   | { type: 'remove'; id: string }
   | { type: 'log'; entry: LogEntry };
 
-export const LOCATION_LABEL: Record<LocationId, string> = {
-  library: 'Wieża Maga',
-  forge: 'Kuźnia',
-  arena: 'Arena',
-  tavern: 'Tawerna',
-  portal: 'Portal przywołań',
+const PLACES: Record<LocationId, [pl: string, en: string]> = {
+  library: ['Wieża Maga', 'Mage Tower'],
+  forge: ['Kuźnia', 'Forge'],
+  arena: ['Arena', 'Arena'],
+  tavern: ['Tawerna', 'Tavern'],
+  portal: ['Portal przywołań', 'Summoning portal'],
 };
+export const placeName = (id: LocationId): string => tr(...PLACES[id]);
 
-export const SPECIES_LABEL: Record<Species, string> = {
-  mage: 'Mag',
-  smith: 'Kowal',
-  knight: 'Rycerz',
-  minotaur: 'Minotaur',
-  lich: 'Licz',
-  archangel: 'Archanioł',
-  demon: 'Demon',
-  eye: 'Oko Otchłani',
-  golem: 'Golem',
-  dragon: 'Wiwerna',
-  imp: 'Gargulec',
-  treant: 'Ent',
-  skeleton: 'Kościej',
-  hound: 'Cerber',
-  wraith: 'Upiór',
+const CREATURES: Record<Species, [pl: string, en: string]> = {
+  mage: ['Mag', 'Mage'],
+  smith: ['Kowal', 'Smith'],
+  knight: ['Rycerz', 'Knight'],
+  minotaur: ['Minotaur', 'Minotaur'],
+  lich: ['Licz', 'Lich'],
+  archangel: ['Archanioł', 'Archangel'],
+  demon: ['Demon', 'Demon'],
+  eye: ['Oko Otchłani', 'Eye of the Abyss'],
+  golem: ['Golem', 'Golem'],
+  dragon: ['Wiwerna', 'Wyvern'],
+  imp: ['Gargulec', 'Gargoyle'],
+  treant: ['Ent', 'Treant'],
+  skeleton: ['Kościej', 'Skeleton'],
+  hound: ['Cerber', 'Cerberus'],
+  wraith: ['Upiór', 'Wraith'],
 };
+export const SPECIES = Object.keys(CREATURES) as Species[];
+export const speciesName = (species: Species): string => tr(...CREATURES[species]);
 
 /** Osiem chorągwi, po jednej na sesję. */
 export const BANNERS = [

@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
+import { followBrowser, tr } from '../shared/lang.ts';
 import type { ServerMessage } from '../shared/protocol.ts';
 import { Demo } from './demo.ts';
 import { refuseUpgrade } from './guard.ts';
@@ -42,24 +43,24 @@ export function createApp(options: AppOptions = {}): { server: Server; close: ()
 
   const server = createServer((req, res) => {
     route(req, res).catch((error: unknown) => {
-      console.error('Błąd obsługi żądania:', error);
-      if (!res.headersSent) json(res, 500, { error: 'błąd serwera' });
+      console.error(tr('Błąd obsługi żądania:', 'Request failed:'), error);
+      if (!res.headersSent) json(res, 500, { error: tr('błąd serwera', 'server error') });
       else res.destroy();
     });
   });
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!isLocal(req)) return json(res, 403, { error: 'dozwolone tylko z localhost' });
+    if (!isLocal(req)) return json(res, 403, { error: tr('dozwolone tylko z localhost', 'allowed only from localhost') });
     const path = new URL(req.url ?? '/', 'http://localhost').pathname;
 
     if (path === '/event' && req.method === 'POST') {
       const body = await readBody(req);
-      if (body === null) return json(res, 413, { error: 'za duże żądanie' });
+      if (body === null) return json(res, 413, { error: tr('za duże żądanie', 'request too large') });
       let payload: unknown;
       try {
         payload = JSON.parse(body);
       } catch {
-        return json(res, 400, { error: 'niepoprawny JSON' });
+        return json(res, 400, { error: tr('niepoprawny JSON', 'invalid JSON') });
       }
       const result = registry.handle(payload);
       return json(res, result.ok ? 202 : 400, result);
@@ -70,13 +71,14 @@ export function createApp(options: AppOptions = {}): { server: Server; close: ()
     }
     if (path === '/state' && req.method === 'GET') return json(res, 200, registry.snapshot());
     if (req.method === 'GET' && options.staticDir) return serveStatic(options.staticDir, path, res);
-    return json(res, 404, { error: 'nie znaleziono' });
+    return json(res, 404, { error: tr('nie znaleziono', 'not found') });
   }
 
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/ws' || !isLocal(req)) return refuseUpgrade(socket);
     sockets.handleUpgrade(req, socket, head, (client) => {
       client.on('error', () => client.terminate());
+      followBrowser(req.headers);
       client.send(JSON.stringify(registry.snapshot()));
     });
   });
@@ -118,18 +120,18 @@ export async function serveStatic(root: string, path: string, res: ServerRespons
   try {
     decoded = decodeURIComponent(path);
   } catch {
-    return json(res, 400, { error: 'niepoprawna ścieżka' });
+    return json(res, 400, { error: tr('niepoprawna ścieżka', 'invalid path') });
   }
   const file = normalize(join(root, decoded === '/' ? 'index.html' : decoded));
   const info = file.startsWith(root + sep) ? await stat(file).catch(() => null) : null;
-  if (!info?.isFile()) return json(res, 404, { error: 'nie znaleziono' });
+  if (!info?.isFile()) return json(res, 404, { error: tr('nie znaleziono', 'not found') });
   res.writeHead(200, {
     'content-type': MIME[extname(file)] ?? 'application/octet-stream',
     'content-length': info.size,
   });
   // pipeline zamyka oba strumienie także po błędzie odczytu, np. gdy build podmienia pliki.
   pipeline(createReadStream(file), res, (error) => {
-    if (error && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('Błąd wysyłania pliku:', error);
+    if (error && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error(tr('Błąd wysyłania pliku:', 'Sending the file failed:'), error);
   });
 }
 

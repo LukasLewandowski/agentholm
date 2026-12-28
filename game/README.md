@@ -2,9 +2,9 @@
 
 The second gate on the [start screen](../README.md#quick-start). Instead of opening Claude Code in a terminal, you walk into an encampment as a knight. Every task you give becomes a quest with its own hero, and the heroes do real work in your repositories.
 
-The interface is in Polish.
+The interface comes in English and Polish. It follows the language of your browser. To change it, press `Esc` and open "Sound and text". `AGENTHOLM_LANG=en` or `pl` sets the language of the terminal messages and of the demo's story.
 
-![A report open as a scroll while Claude asks to edit a file](../docs/media/game.jpg)
+![A report open as a scroll while Claude asks to edit a file](../docs/media/en/game.jpg)
 
 ## Run it
 
@@ -16,7 +16,7 @@ npm install --prefix game                     # about 400 MB with the bundled Cl
 npm install --prefix game --omit=optional     # or about 80 MB, using the Claude Code you already have
 npm run build && npm run build --prefix game
 
-npm start                      # choose Graj (play), then a project or the demo
+npm start                      # choose Play, then a project or the demo
 npm start -- play ~/my-project # or skip the start screen
 npm run demo --prefix game     # only the demo: runs nothing, uses no tokens
 ```
@@ -57,21 +57,21 @@ Each quest has its own model and permission mode, which you change above the con
 | `X`, `Space`, `F` | arena: start, sword, whirl |
 | `C`, `M`, `Esc` | character sheet, mute, close or open the menu |
 
-`Esc`, then "Wyjdź do menu startowego" goes back to the start screen, where you can pick another project, the demo or the viewer. Your quests keep running in the meantime. The button is there only when you came in through the start screen (`npm start`).
+`Esc`, then "Leave to the start menu" goes back to the start screen, where you can pick another project, the demo or the viewer. Your quests keep running in the meantime. The button is there only when you came in through the start screen (`npm start`).
 
 Walking is never required. Every place in the encampment has a key.
 
 ### Three views
 
-`V` goes through them in turn. You can also pick one in the menu under "Sterowanie", next to the mouse sensitivity. The game remembers your choice.
+`V` goes through them in turn. You can also pick one in the menu under "Controls", next to the mouse sensitivity. The game remembers your choice.
 
 - **From above** you see most of the encampment, and a click on the ground walks there.
 - **From behind the knight** the camera follows his back, like in the Gothic games. It moves away and higher in a fight, and the wheel sets the distance. Walls, leaves and creatures that get between you and the knight turn see-through.
 - **First person** looks through his helmet.
 
-![A fight from behind the knight: his sword hits a skeleton while two gargoyles come from the sides](../docs/media/third-person.jpg)
+![A fight from behind the knight: he strikes a gargoyle while a wraith, a cerberus and a skeleton close in](../docs/media/en/third-person.jpg)
 
-![A fight in first person: a gargoyle in front of the knight and a skeleton falling apart under the sword](../docs/media/first-person.jpg)
+![A fight in first person: a three-headed cerberus right in front of the knight](../docs/media/en/first-person.jpg)
 
 The two close views share their controls:
 
@@ -110,7 +110,7 @@ Both use the same login, settings and conversations. If the chosen one does not 
 
 ## Graphics
 
-`Esc`, then "Grafika". Automatic quality starts from what your graphics card reports and goes down a level when the computer cannot keep up. You can also pick low, medium, high or ultra, or set these separately: scene resolution, edge smoothing, sun and fire shadows, fog, grass, textures, contact shadows, lens effects, a frame limit and the time of day. "Wstrząsy i błyski" turns off camera shake and lightning flashes.
+`Esc`, then "Graphics". Automatic quality starts from what your graphics card reports and goes down a level when the computer cannot keep up. You can also pick low, medium, high or ultra, or set these separately: scene resolution, edge smoothing, sun and fire shadows, fog, grass, textures, contact shadows, lens effects, a frame limit and the time of day. "Shakes and flashes" turns off camera shake and lightning flashes.
 
 On a MacBook Pro with M4 Pro, in a 1512 × 900 window, low, medium and high keep 60 frames per second even in a fight, and ultra gives about 48. Drawing one frame takes about 5, 9, 12 and 22 ms. When nothing happens, the scene is drawn less often.
 

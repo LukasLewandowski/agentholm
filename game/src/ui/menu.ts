@@ -1,28 +1,29 @@
+import { LANGS, type Lang, lang, switchLang, tr } from '../../../shared/lang.ts';
 import { QUALITIES, type Quality, type QualityName } from '../../../src/world/render/quality.ts';
 import type { SceneSettings, Stage } from '../../../src/world/stage.ts';
 import type { EngineKind, Engines } from '../../shared/protocol.ts';
 import { type Prefs, VIEWS, type ViewName, prefs, setPrefs } from '../prefs.ts';
 import { button, el, modal, select, write } from './dom.ts';
 
-const QUALITY_LABEL: Record<QualityName | 'auto' | 'custom', string> = { auto: 'Automatyczna', low: 'Niska', medium: 'Średnia', high: 'Wysoka', ultra: 'Ultra', custom: 'Własna' };
+const QUALITY_LABEL: Record<QualityName | 'auto' | 'custom', string> = { auto: tr('Automatyczna', 'Automatic'), low: tr('Niska', 'Low'), medium: tr('Średnia', 'Medium'), high: tr('Wysoka', 'High'), ultra: 'Ultra', custom: tr('Własna', 'Custom') };
 type Steps = [value: number, label: string][];
 export const KNOBS: { key: Exclude<keyof Quality, 'ao' | 'lens'>; label: string; note: string; steps: Steps }[] = [
-  { key: 'pixelRatio', label: 'Rozdzielczość sceny', note: 'Najmocniej wpływa na płynność. Tekst zawsze zostaje ostry.', steps: [[0.5, '50%'], [0.75, '75%'], [1, '100%'], [1.25, '125%'], [1.35, '135%'], [1.5, '150%'], [2, '200%']] },
-  { key: 'samples', label: 'Wygładzanie krawędzi', note: '', steps: [[0, 'wyłączone'], [2, '2×'], [4, '4×']] },
-  { key: 'shadow', label: 'Cienie słońca i księżyca', note: '', steps: [[1024, 'miękkie'], [2048, 'średnie'], [3072, 'ostre'], [4096, 'najostrzejsze']] },
-  { key: 'fireShadow', label: 'Cienie od ogniska', note: '', steps: [[0, 'wyłączone'], [512, 'włączone'], [1024, 'ostre']] },
-  { key: 'fog', label: 'Mgła i smugi światła', note: '', steps: [[0, 'zwykła mgła'], [10, 'lekkie smugi'], [12, 'średnie smugi'], [16, 'gęste smugi'], [28, 'pełne smugi']] },
-  { key: 'grass', label: 'Trawa', note: '', steps: [[0, 'bez trawy'], [5000, 'rzadka'], [13000, 'średnia'], [20000, 'gęsta'], [38000, 'łąka']] },
-  { key: 'maps', label: 'Faktury', note: '', steps: [[256, 'małe'], [512, 'średnie'], [1024, 'duże']] },
+  { key: 'pixelRatio', label: tr('Rozdzielczość sceny', 'Scene resolution'), note: tr('Najmocniej wpływa na płynność. Tekst zawsze zostaje ostry.', 'Has the biggest effect on smoothness. Text always stays sharp.'), steps: [[0.5, '50%'], [0.75, '75%'], [1, '100%'], [1.25, '125%'], [1.35, '135%'], [1.5, '150%'], [2, '200%']] },
+  { key: 'samples', label: tr('Wygładzanie krawędzi', 'Edge smoothing'), note: '', steps: [[0, tr('wyłączone', 'off')], [2, '2×'], [4, '4×']] },
+  { key: 'shadow', label: tr('Cienie słońca i księżyca', 'Sun and moon shadows'), note: '', steps: [[1024, tr('miękkie', 'soft')], [2048, tr('średnie', 'medium')], [3072, tr('ostre', 'sharp')], [4096, tr('najostrzejsze', 'sharpest')]] },
+  { key: 'fireShadow', label: tr('Cienie od ogniska', 'Campfire shadows'), note: '', steps: [[0, tr('wyłączone', 'off')], [512, tr('włączone', 'on')], [1024, tr('ostre', 'sharp')]] },
+  { key: 'fog', label: tr('Mgła i smugi światła', 'Fog and light shafts'), note: '', steps: [[0, tr('zwykła mgła', 'plain fog')], [10, tr('lekkie smugi', 'light shafts, few')], [12, tr('średnie smugi', 'light shafts, medium')], [16, tr('gęste smugi', 'light shafts, dense')], [28, tr('pełne smugi', 'light shafts, full')]] },
+  { key: 'grass', label: tr('Trawa', 'Grass'), note: '', steps: [[0, tr('bez trawy', 'no grass')], [5000, tr('rzadka', 'sparse')], [13000, tr('średnia', 'medium')], [20000, tr('gęsta', 'dense')], [38000, tr('łąka', 'meadow')]] },
+  { key: 'maps', label: tr('Faktury', 'Textures'), note: '', steps: [[256, tr('małe', 'small')], [512, tr('średnie', 'medium')], [1024, tr('duże', 'large')]] },
 ];
-const DAYTIMES: [SceneSettings['daytime'], string][] = [['auto', 'jak za oknem'], ['dawn', 'świt'], ['day', 'dzień'], ['dusk', 'zmierzch'], ['night', 'noc']];
+const DAYTIMES: [SceneSettings['daytime'], string][] = [['auto', tr('jak za oknem', 'as outside your window')], ['dawn', tr('świt', 'dawn')], ['day', tr('dzień', 'day')], ['dusk', tr('zmierzch', 'dusk')], ['night', tr('noc', 'night')]];
 const KEYS: [string, string][] = [
-  ['Enter', 'napisz do wybranej wyprawy'], ['1–9', 'przejdź do wyprawy'], ['Q', 'następna wyprawa, która czeka na Ciebie'], ['B', 'tablica: nowa wyprawa'],
-  ['R', 'rozmowa albo najnowszy zwój'], ['G', 'zmiany w plikach'], ['T / N', 'pozwól / odmów'], ['P', 'przerwij pracę Claude'],
-  ['W A S D', 'chodzenie, a Shift to unik'], ['↑ ↓', 'idź do przodu albo do tyłu'], ['← →', 'obróć rycerza razem z widokiem, a z Shiftem odskocz w bok'],
-  ['E', 'porozmawiaj albo użyj tego, co obok'], ['Klik', 'idź tam, zagadaj albo uderz'], ['Mysz', 'przeciągnij, żeby obrócić kamerę, kółko przybliża'],
-  ['V', 'widok z góry, zza pleców albo z pierwszej osoby. W dwóch ostatnich mysz obraca rycerza, klik zagaduje albo uderza, a Esc oddaje kursor'],
-  ['X', 'próba na arenie'], ['Spacja, F', 'cios mieczem i wir ostrzy'], ['C', 'karta postaci'], ['M', 'wycisz dźwięk'], ['Esc', 'zamknij, zakończ próbę albo otwórz to menu'],
+  ['Enter', tr('napisz do wybranej wyprawy', 'write to the chosen quest')], ['1–9', tr('przejdź do wyprawy', 'go to a quest')], ['Q', tr('następna wyprawa, która czeka na Ciebie', 'the next quest that waits for you')], ['B', tr('tablica: nowa wyprawa', 'quest board: a new quest')],
+  ['R', tr('rozmowa albo najnowszy zwój', 'the conversation or the newest scroll')], ['G', tr('zmiany w plikach', 'changes in files')], ['T / N', tr('pozwól / odmów', 'allow / deny')], ['P', tr('przerwij pracę Claude', 'interrupt Claude')],
+  ['W A S D', tr('chodzenie, a Shift to unik', 'walk, and Shift to dodge')], ['↑ ↓', tr('idź do przodu albo do tyłu', 'walk forward or back')], ['← →', tr('obróć rycerza razem z widokiem, a z Shiftem odskocz w bok', 'turn the knight and the view, with Shift dodge to that side')],
+  ['E', tr('porozmawiaj albo użyj tego, co obok', 'talk, or use what is next to you')], [tr('Klik', 'Click'), tr('idź tam, zagadaj albo uderz', 'go there, talk or strike')], [tr('Mysz', 'Mouse'), tr('przeciągnij, żeby obrócić kamerę, kółko przybliża', 'drag to turn the camera, wheel to zoom')],
+  ['V', tr('widok z góry, zza pleców albo z pierwszej osoby. W dwóch ostatnich mysz obraca rycerza, klik zagaduje albo uderza, a Esc oddaje kursor', 'view from above, from behind or first person. In the last two the mouse turns the knight, a click talks or strikes, and Esc frees the cursor')],
+  ['X', tr('próba na arenie', 'arena trial')], [tr('Spacja, F', 'Space, F'), tr('cios mieczem i wir ostrzy', 'sword strike and whirlwind')], ['C', tr('karta postaci', 'character sheet')], ['M', tr('wycisz dźwięk', 'mute the sound')], ['Esc', tr('zamknij, zakończ próbę albo otwórz to menu', 'close, end the trial or open this menu')],
 ];
 
 export interface MenuActions {
@@ -45,12 +46,12 @@ export class Menu {
   constructor(stage: Stage, actions: MenuActions) {
     this.stage = stage;
     this.actions = actions;
-    this.tabs = ['Grafika', 'Dźwięk i tekst', 'Claude Code', 'Sterowanie'].map((label, i) => button(label, null, () => this.show(i)));
-    const leave = actions.leave ? [button('Wyjdź do menu startowego', null, actions.leave, 'leave')] : [];
-    if (leave[0]) leave[0].title = 'Wyprawy pracują dalej i czekają na Twój powrót.';
-    this.root = modal('menu', 'Menu', el('nav', '', el('h2', '', 'Agentholm'), ...this.tabs, ...leave, button('Wróć do gry', 'Esc', () => this.root.close(), 'yes')), this.page);
+    this.tabs = [tr('Grafika', 'Graphics'), tr('Dźwięk i tekst', 'Sound and text'), 'Claude Code', tr('Sterowanie', 'Controls')].map((label, i) => button(label, null, () => this.show(i)));
+    const leave = actions.leave ? [button(tr('Wyjdź do menu startowego', 'Leave to the start menu'), null, actions.leave, 'leave')] : [];
+    if (leave[0]) leave[0].title = tr('Wyprawy pracują dalej i czekają na Twój powrót.', 'Your quests keep working and wait for you to return.');
+    this.root = modal('menu', 'Menu', el('nav', '', el('h2', '', 'Agentholm'), ...this.tabs, ...leave, button(tr('Wróć do gry', 'Back to the game'), 'Esc', () => this.root.close(), 'yes')), this.page);
     setInterval(() => {
-      if (this.root.open && this.speed.isConnected) write(this.speed, `${Math.round(stage.speed)} kl./s`);
+      if (this.root.open && this.speed.isConnected) write(this.speed, tr(`${Math.round(stage.speed)} kl./s`, `${Math.round(stage.speed)} fps`));
     }, 400);
   }
 
@@ -79,39 +80,41 @@ export class Menu {
   private graphics(): Node[] {
     const { stage } = this;
     const { settings, quality } = stage;
-    const now = settings.quality === 'custom' ? 'Własne ustawienia' : `Teraz: ${QUALITY_LABEL[stage.qualityName ?? 'custom'].toLowerCase()}`;
+    const now = settings.quality === 'custom' ? tr('Własne ustawienia', 'Custom settings') : `${tr('Teraz', 'Now')}: ${QUALITY_LABEL[stage.qualityName ?? 'custom'].toLowerCase()}`;
     const set = (patch: Partial<SceneSettings>) => { stage.set(patch); this.show(0); };
     const tweak = (patch: Partial<Quality>) => { stage.tweak(patch); this.show(0); };
     const presets = el('div', 'presets', ...(['auto', ...QUALITIES] as const).map((name) => {
       const node = button(QUALITY_LABEL[name], null, () => set({ quality: name }), settings.quality === name ? 'current' : '');
       node.setAttribute('aria-pressed', String(settings.quality === name));
-      node.ariaLabel = `Jakość: ${QUALITY_LABEL[name]}`;
+      node.ariaLabel = tr(`Jakość: ${QUALITY_LABEL[name]}`, `Quality: ${QUALITY_LABEL[name]}`);
       return node;
     }));
     return [
-      el('h3', '', 'Jakość grafiki ', el('small', '', now, ', ', this.speed)), presets,
-      el('p', 'note', 'Automatyczna sama schodzi o poziom, gdy komputer nie nadąża. Zmiana dowolnego pokrętła poniżej tworzy własny zestaw.'),
+      el('h3', '', tr('Jakość grafiki ', 'Graphics quality '), el('small', '', now, ', ', this.speed)), presets,
+      el('p', 'note', tr('Automatyczna sama schodzi o poziom, gdy komputer nie nadąża. Zmiana dowolnego pokrętła poniżej tworzy własny zestaw.', 'Automatic goes down a level by itself when the computer cannot keep up. Changing any setting below makes your own set.')),
       ...KNOBS.map(({ key, label, note, steps }) => {
         const nearest = steps.reduce((best, step) => (Math.abs(step[0] - quality[key]) < Math.abs(best[0] - quality[key]) ? step : best));
         return row(label, note, select(label, steps.map(([v, text]) => [String(v), text]), String(nearest[0]), (v) => tweak({ [key]: Number(v) })));
       }),
-      row('Cienie w zagłębieniach', '', toggle('Cienie w zagłębieniach', quality.ao, (ao) => tweak({ ao }))),
-      row('Efekty obiektywu', 'Lekkie rozszczepienie barw i ostrość na brzegach.', toggle('Efekty obiektywu', quality.lens, (lens) => tweak({ lens }))),
-      row('Limit klatek', 'Niższy oszczędza baterię i wycisza wentylator.', select('Limit klatek', [['0', 'bez limitu'], ['60', '60'], ['30', '30']], String(settings.fps), (v) => set({ fps: Number(v) }))),
-      row('Licznik klatek', '', toggle('Licznik klatek', prefs.showFps, (showFps) => setPrefs({ showFps }))),
-      el('h3', '', 'Nastrój'),
-      row('Pora dnia', '', select('Pora dnia', DAYTIMES, settings.daytime, (daytime) => set({ daytime }))),
-      row('Wstrząsy i błyski', 'Wyłącz, jeśli ruch kamery albo pioruny Ci przeszkadzają.', toggle('Wstrząsy i błyski', settings.motion, (motion) => set({ motion }))),
+      row(tr('Cienie w zagłębieniach', 'Contact shadows'), '', toggle(tr('Cienie w zagłębieniach', 'Contact shadows'), quality.ao, (ao) => tweak({ ao }))),
+      row(tr('Efekty obiektywu', 'Lens effects'), tr('Lekkie rozszczepienie barw i ostrość na brzegach.', 'Slight colour fringing and sharper edges.'), toggle(tr('Efekty obiektywu', 'Lens effects'), quality.lens, (lens) => tweak({ lens }))),
+      row(tr('Limit klatek', 'Frame limit'), tr('Niższy oszczędza baterię i wycisza wentylator.', 'A lower one saves the battery and quiets the fan.'), select(tr('Limit klatek', 'Frame limit'), [['0', tr('bez limitu', 'no limit')], ['60', '60'], ['30', '30']], String(settings.fps), (v) => set({ fps: Number(v) }))),
+      row(tr('Licznik klatek', 'Frame counter'), '', toggle(tr('Licznik klatek', 'Frame counter'), prefs.showFps, (showFps) => setPrefs({ showFps }))),
+      el('h3', '', tr('Nastrój', 'Mood')),
+      row(tr('Pora dnia', 'Time of day'), '', select(tr('Pora dnia', 'Time of day'), DAYTIMES, settings.daytime, (daytime) => set({ daytime }))),
+      row(tr('Wstrząsy i błyski', 'Shakes and flashes'), tr('Wyłącz, jeśli ruch kamery albo pioruny Ci przeszkadzają.', 'Turn off if camera movement or lightning bothers you.'), toggle(tr('Wstrząsy i błyski', 'Shakes and flashes'), settings.motion, (motion) => set({ motion }))),
     ];
   }
 
   private sound(): Node[] {
     return [
-      el('h3', '', 'Dźwięk'), row('Wycisz wszystko', 'Klawisz M.', toggle('Wycisz wszystko', prefs.muted, (muted) => setPrefs({ muted }))),
-      slider('master', 'Głośność'), slider('music', 'Muzyka'), slider('effects', 'Efekty'), slider('ambience', 'Otoczenie'),
-      el('h3', '', 'Czytanie i wieści'),
-      row('Wielkość tekstu', 'W rozmowie, zwojach i zmianach.', select('Wielkość tekstu', [['0.9', 'mała'], ['1', 'zwykła'], ['1.15', 'duża'], ['1.3', 'największa']], String(prefs.text), (v) => setPrefs({ text: Number(v) }))),
-      row('Powiadomienia systemowe', 'Gdy gra jest w tle, a ktoś kończy pracę albo prosi o zgodę.', toggle('Powiadomienia systemowe', prefs.notify, (notify) => void this.allowNotices(notify))),
+      el('h3', '', tr('Dźwięk', 'Sound')), row(tr('Wycisz wszystko', 'Mute everything'), tr('Klawisz M.', 'M key.'), toggle(tr('Wycisz wszystko', 'Mute everything'), prefs.muted, (muted) => setPrefs({ muted }))),
+      slider('master', tr('Głośność', 'Volume')), slider('music', tr('Muzyka', 'Music')), slider('effects', tr('Efekty', 'Effects')), slider('ambience', tr('Otoczenie', 'Ambience')),
+      el('h3', '', tr('Czytanie i wieści', 'Reading and news')),
+      // Podpis w obu językach: kto trafił na obcy, ma go znaleźć.
+      row('Język / Language', tr('Gra wczyta się od nowa, a wyprawy pracują dalej.', 'The game reloads and your quests keep working.'), select('Język / Language', Object.entries(LANGS) as [Lang, string][], lang(), switchLang)),
+      row(tr('Wielkość tekstu', 'Text size'), tr('W rozmowie, zwojach i zmianach.', 'In conversations, scrolls and changes.'), select(tr('Wielkość tekstu', 'Text size'), [['0.9', tr('mała', 'small')], ['1', tr('zwykła', 'normal')], ['1.15', tr('duża', 'large')], ['1.3', tr('największa', 'largest')]], String(prefs.text), (v) => setPrefs({ text: Number(v) }))),
+      row(tr('Powiadomienia systemowe', 'System notifications'), tr('Gdy gra jest w tle, a ktoś kończy pracę albo prosi o zgodę.', 'When the game is in the background and someone finishes or asks for approval.'), toggle(tr('Powiadomienia systemowe', 'System notifications'), prefs.notify, (notify) => void this.allowNotices(notify))),
     ];
   }
 
@@ -119,7 +122,7 @@ export class Menu {
     const allowed = notify && (await Notification.requestPermission()) === 'granted';
     setPrefs({ notify: allowed });
     this.show(this.current);
-    if (notify && !allowed) this.page.append(el('p', 'trouble', 'Przeglądarka blokuje powiadomienia tej strony. Odblokujesz je przy pasku adresu.'));
+    if (notify && !allowed) this.page.append(el('p', 'trouble', tr('Przeglądarka blokuje powiadomienia tej strony. Odblokujesz je przy pasku adresu.', 'The browser blocks notifications from this page. You can allow them next to the address bar.')));
   }
 
   private engine(): Node[] {
@@ -129,23 +132,23 @@ export class Menu {
       Object.assign(input, { type: 'radio', name: 'engine', checked: chosen === kind, disabled: !version });
       input.setAttribute('aria-label', label);
       input.onchange = () => this.actions.engine(kind);
-      return el('label', 'engine', input, el('span', '', el('strong', '', label), ' ', el('small', '', version ? `wersja ${version}` : 'nie znaleziono'), el('small', 'block', note)));
+      return el('label', 'engine', input, el('span', '', el('strong', '', label), ' ', el('small', '', version ? tr(`wersja ${version}`, `version ${version}`) : tr('nie znaleziono', 'not found')), el('small', 'block', note)));
     };
     return [
-      el('h3', '', 'Którego Claude Code używać'),
-      option('installed', 'Zainstalowane na tym komputerze', installed?.version, `To samo, co w terminalu: aktualizuje się samo, niezależnie od gry.${installed ? ` ${installed.path}` : ''}`),
-      option('bundled', 'Wbudowane w grę', bundled, 'Wersja sprawdzona z tą grą. Zmienia się tylko razem z nią, więc nic Cię nie zaskoczy.'),
-      el('p', 'note', 'Oba czytają te same ustawienia, logowanie i rozmowy. Zmiana działa od następnego promptu; kto właśnie pracuje, dokończy po staremu. Gdy wybrane nie ruszy, gra spróbuje drugiego i powie, dlaczego.'),
+      el('h3', '', tr('Którego Claude Code używać', 'Which Claude Code to use')),
+      option('installed', tr('Zainstalowane na tym komputerze', 'Installed on this computer'), installed?.version, tr(`To samo, co w terminalu: aktualizuje się samo, niezależnie od gry.${installed ? ` ${installed.path}` : ''}`, `The same one as in your terminal: it updates itself, independently of the game.${installed ? ` ${installed.path}` : ''}`)),
+      option('bundled', tr('Wbudowane w grę', 'Bundled with the game'), bundled, tr('Wersja sprawdzona z tą grą. Zmienia się tylko razem z nią, więc nic Cię nie zaskoczy.', 'The version tested with this game. It changes only together with it, so there are no surprises.')),
+      el('p', 'note', tr('Oba czytają te same ustawienia, logowanie i rozmowy. Zmiana działa od następnego promptu; kto właśnie pracuje, dokończy po staremu. Gdy wybrane nie ruszy, gra spróbuje drugiego i powie, dlaczego.', 'Both use the same settings, login and conversations. A change takes effect with the next prompt; whoever is working now finishes the old way. If the chosen one does not start, the game tries the other and tells you why.')),
     ];
   }
 
   private keys(): Node[] {
     return [
-      el('h3', '', 'Kamera'),
-      row('Widok', 'Klawisz V przełącza je po kolei.', select('Widok', Object.entries(VIEWS) as [ViewName, string][], prefs.view, (view) => setPrefs({ view }))),
-      slider('look', 'Czułość myszy', 0.2, 3),
-      el('h3', '', 'Klawisze'), el('dl', 'keys', ...KEYS.flatMap(([key, text]) => [el('dt', '', el('kbd', '', key)), el('dd', '', text)])),
-      el('p', 'note', 'Chodzenie jest dla przyjemności: do każdej rzeczy prowadzi też klawisz.'),
+      el('h3', '', tr('Kamera', 'Camera')),
+      row(tr('Widok', 'View'), tr('Klawisz V przełącza je po kolei.', 'The V key goes through them in turn.'), select(tr('Widok', 'View'), Object.entries(VIEWS) as [ViewName, string][], prefs.view, (view) => setPrefs({ view }))),
+      slider('look', tr('Czułość myszy', 'Mouse sensitivity'), 0.2, 3),
+      el('h3', '', tr('Klawisze', 'Keys')), el('dl', 'keys', ...KEYS.flatMap(([key, text]) => [el('dt', '', el('kbd', '', key)), el('dd', '', text)])),
+      el('p', 'note', tr('Chodzenie jest dla przyjemności: do każdej rzeczy prowadzi też klawisz.', 'Walking is for pleasure: there is a key for everything too.')),
     ];
   }
 }
