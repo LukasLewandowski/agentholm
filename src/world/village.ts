@@ -152,17 +152,20 @@ export class Village implements Booking {
 
   /** Kto idzie za rycerzem, zwykle staje między nim a kamerą. Niech stanie obok. */
   private clearView(player: THREE.Vector3, dt: number): void {
-    // Z oczu rycerza zasłania ten, kto stoi z przodu. Ustępuje dopiero, gdy rycerz na niego idzie, bo inaczej uciekałby przed samym spojrzeniem.
-    const within = this.stage.closeUp > 0;
-    const view = (within ? this.stage.camera.getWorldDirection(vec(0, 0, 0)) : player.clone().sub(this.stage.camera.position)).setY(0).normalize();
+    const { camera, closeUp } = this.stage;
+    const near = closeUp > 0;
+    const view = (near ? camera.getWorldDirection(vec(0, 0, 0)) : player.clone().sub(camera.position)).setY(0).normalize();
     const onward = player.clone().sub(this.trod).dot(view) > dt * 1.5;
     this.trod.copy(player);
     for (const figure of this.figures.values()) {
       const [dx, dz] = [figure.root.position.x - player.x, figure.root.position.z - player.z];
       const along = dx * view.x + dz * view.z;
       const aside = dz * view.x - dx * view.z;
-      const between = within ? along > -0.3 && along < 4.5 && (onward || figure.sidestep !== null) : along < 0.3 && along > -5;
-      const hides = figure.escorting && between && Math.abs(aside) < (figure.sidestep ? 2 : 1.5);
+      // W bliskich widokach zasłania też ten, kto stoi z przodu. Ustępuje dopiero, gdy rycerz na niego idzie, bo inaczej uciekałby przed samym spojrzeniem.
+      const ahead = near && along > -0.3 && along < 4.5 && (onward || figure.sidestep !== null) && Math.abs(aside) < (figure.sidestep ? 2 : 1.5);
+      // Kamera zza pleców jest tak blisko, że trzeba iść obok rycerza, a nie za nim.
+      const behind = near ? closeUp < 1 && along < -0.3 && along > -8 : along < 0.3 && along > -5 && Math.abs(aside) < (figure.sidestep ? 2 : 1.5);
+      const hides = figure.escorting && (ahead || behind);
       const side = aside < 0 ? -2.3 : 2.3;
       figure.sidestep = hides ? vec(player.x - view.z * side + view.x * 0.4, 0, player.z + view.x * side + view.z * 0.4) : null;
     }

@@ -52,6 +52,24 @@ test('strzałka w górę prowadzi tam, dokąd rycerz już się obrócił, zanim 
   assert.ok(moved().x > 1 && Math.abs(moved().z) < 0.01);
 });
 
+test('zza pleców cios sam obraca rycerza ku wrogowi z boku, a z oczu nie, bo wroga nie widać', () => {
+  const fight = (helmet: number) => {
+    const { player, run } = knight();
+    player.gaze = Math.PI;
+    player.inhabit(helmet);
+    player.aim = () => player.position.clone().add(new THREE.Vector3(2, 0, 0));
+    player.attack();
+    run(0.2);
+    const struck = player.heading;
+    run(0.6);
+    return { struck, after: player.heading };
+  };
+  const behind = fight(0);
+  assert.ok(Math.abs(behind.struck - Math.PI / 2) < 0.1, 'ćwierć obrotu w prawo, od -Z do +X');
+  assert.ok(Math.abs(behind.after - Math.PI) < 0.01, 'po ciosie znowu stoi plecami do kamery');
+  assert.ok(Math.abs(fight(1).struck - Math.PI) < 0.01);
+});
+
 test('Shift ze strzałką w bok odskakuje w bok, a widok w tym czasie stoi', () => {
   const { player, camera, run, moved } = knight();
   player.press('ArrowLeft');

@@ -6,7 +6,7 @@ import { buildCreature } from '../src/world/creatures/index.ts';
 import type { Action } from '../src/world/creatures/rig.ts';
 import { ModelLibrary } from '../src/world/models.ts';
 import type { Figure } from '../src/world/figure.ts';
-import { LAMP_POSTS, keepClear, localTo, polar, wayTo } from '../src/world/layout.ts';
+import { LAMP_POSTS, keepClear, localTo, polar, roomFor, wayTo } from '../src/world/layout.ts';
 import type { Stage } from '../src/world/stage.ts';
 import { Village } from '../src/world/village.ts';
 
@@ -20,7 +20,7 @@ const SPECIES = Object.keys(SPECIES_LABEL) as Species[];
 function world() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera();
-  const stage = { scene, camera, renderer: { domElement: { height: 900 } }, raining: 0, adopt() {} } as unknown as Stage;
+  const stage = { scene, camera, renderer: { domElement: { height: 900 } }, raining: 0, closeUp: 0, adopt() {} } as unknown as Stage;
   const village = new Village(stage, new ModelLibrary());
   let t = 0;
   const run = (seconds: number, each?: () => void) => {
@@ -29,7 +29,7 @@ function world() {
       each?.();
     }
   };
-  return { scene, camera, village, run };
+  return { scene, camera, stage, village, run };
 }
 
 const agent = (id: string, location: LocationId, extra: Partial<AgentState> = {}): AgentState => ({
@@ -187,6 +187,25 @@ test('towarzysz nie zasłania rycerza, a stojący rycerz nie wchodzi w nikogo', 
   assert.ok(along > 0.3 || aside > 1.4, `stoi przed rycerzem: ${along.toFixed(2)} w głąb, ${aside.toFixed(2)} w bok`);
 });
 
+test('zza pleców towarzysz idzie obok rycerza, a nie między nim a kamerą', () => {
+  const { village, camera, stage } = world();
+  stage.closeUp = 0.5;
+  const player = new THREE.Vector3(3, 0, 14);
+  village.upsert({ ...agent('towarzysz', 'tavern'), location: 'player' }, true);
+  const friend = village.figures.get('towarzysz')!;
+  let hidden = 0;
+  for (let t = 0; t < 14; t += 1 / 30) {
+    // Najpierw towarzysz dochodzi, a potem rycerz go mija i idzie dalej, więc ma go za plecami.
+    if (t > 6 && t < 11) player.z -= 0.09;
+    camera.position.set(player.x, 3.6, player.z + 5.3);
+    village.update(1 / 30, t, player);
+    const [aside, back] = [Math.abs(friend.root.position.x - player.x), friend.root.position.z - player.z];
+    if (t > 8 && back > 0.3 && back < 5.3 && aside < 1) hidden++;
+  }
+  assert.ok(friend.root.position.distanceTo(player) < 3.6, 'towarzysz został w tyle');
+  assert.ok(hidden < 30, `przez ${(hidden / 30).toFixed(1)} s idzie między rycerzem a kamerą`);
+});
+
 test('na arenę i z areny idzie się przez bramę', () => {
   const walk = (from: THREE.Vector3, to: THREE.Vector3) => {
     const at = from.clone();
@@ -257,6 +276,35 @@ test('latarnię, nagrobek i dom się obchodzi, a nie przenika', () => {
     }
   }
   assert.ok(bumped > 10, `na cmentarzu nic nie stoi na drodze (${bumped})`);
+});
+
+test('kamera za plecami: na placu ma całą odległość, a przed domem i lasem się zatrzymuje', () => {
+  const turns = Array.from({ length: 36 }, (_, i) => (i / 36) * Math.PI * 2);
+  const toward = (from: THREE.Vector3, to: THREE.Vector3) => Math.atan2(to.x - from.x, to.z - from.z);
+  for (const yaw of turns) assert.equal(roomFor(new THREE.Vector3(2, 0, 1), yaw, 5), 5, 'przy ognisku nic nie stoi na drodze');
+
+  const [tavern, tower] = [localTo('tavern', 0, -2.6), localTo('library', 0, -1.1)];
+  const door = localTo('tavern', 0, 2.4);
+  const room = roomFor(door, toward(door, tavern), 5);
+  assert.ok(room > 0.3 && room < 1, `metr od karczmy zostaje ${room.toFixed(2)} m`);
+
+  // Obrót obok wieży: kamera zbliża się, zanim wieża znajdzie się za plecami.
+  const beside = localTo('library', 0, 3.9);
+  const aside = (degrees: number) => roomFor(beside, toward(beside, tower) + THREE.MathUtils.degToRad(degrees), 5);
+  assert.ok(aside(0) < aside(30) && aside(30) < aside(40) && aside(40) < 4.5, 'przy samej krawędzi już się zbliża');
+  assert.equal(aside(75), 5, 'dalej od wieży wraca na swoje miejsce');
+
+  for (let x = -18; x <= 18; x += 1.5) {
+    for (let z = -18; z <= 18; z += 1.5) {
+      const from = new THREE.Vector3(x, 0, z);
+      keepClear(from);
+      for (const yaw of turns) {
+        const eye = from.clone().add(new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(roomFor(from, yaw, 7)));
+        assert.ok(eye.length() < 21.6, `z ${x}, ${z} kamera wchodzi w las`);
+        assert.ok(eye.distanceTo(tavern) > 4 && eye.distanceTo(tower) > 2.6, `z ${x}, ${z} kamera wchodzi w ścianę`);
+      }
+    }
+  }
 });
 
 test('granica obozu nie wpycha nikogo z powrotem w ścianę budynku', () => {
