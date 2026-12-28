@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { angleDelta } from '../../src/world/layout.ts';
 import type { Particles } from '../../src/world/particles.ts';
 import type { Stage } from '../../src/world/stage.ts';
 import type { Hero } from '../shared/rpg.ts';
@@ -8,7 +9,7 @@ import { Bolts } from './bolt.ts';
 import { Foes, SOUL } from './foes.ts';
 import type { Player } from './player.ts';
 import { rayToPost } from './pointer.ts';
-import { el, plural, write } from './ui/dom.ts';
+import { el, keyed, plural, write } from './ui/dom.ts';
 
 export interface TrialActions {
   play: (cue: Cue, power?: number, at?: THREE.Vector3) => void;
@@ -50,6 +51,8 @@ export class Trial {
   private bar = el('div', 'health', el('i', 'was'), el('i', 'now'), el('b'));
   private dash = el('span', 'knack', el('kbd', '', 'Shift'), 'Unik');
   private whirl = el('span', 'knack', el('kbd', '', 'F'), 'Wir');
+  /** Strzałki wokół celownika: z której strony idzie ktoś, kogo w widoku z oczu nie widać. */
+  private compass = el('div', 'compass');
   private numbers: HTMLElement[] = [];
 
   constructor(stage: Stage, player: Player, sparks: Particles, smoke: Particles, actions: TrialActions) {
@@ -63,7 +66,8 @@ export class Trial {
     this.bar.setAttribute('role', 'meter');
     this.bar.setAttribute('aria-label', 'Zdrowie');
     this.bar.setAttribute('aria-valuemin', '0');
-    this.root.append(el('p', 'tide', this.wave, this.left, this.record), el('div', 'vitals', this.dash, this.bar, this.whirl), this.herald);
+    this.root.append(el('p', 'tide', this.wave, this.left, this.record), el('div', 'vitals', this.dash, this.bar, this.whirl), this.compass, this.herald);
+    this.compass.setAttribute('aria-hidden', 'true');
 
     player.aim = () => this.battle.nearest(player.position, 4.4, player.heading)?.at ?? null;
     player.onBlow = (blow) => { this.battle.blow(player, blow); };
@@ -165,6 +169,7 @@ export class Trial {
     const { battle, player, root, bar } = this;
     root.classList.toggle('active', this.active);
     document.body.classList.toggle('fighting', this.active);
+    this.warn();
     if (!this.active) return;
     root.classList.toggle('still', still);
     write(this.wave, `Fala ${battle.wave}`);
@@ -182,6 +187,19 @@ export class Trial {
     this.dash.style.setProperty('--k', String(player.wait.dash / player.rechargeDash));
   }
 
+  private warn(): void {
+    const { player: { gaze, position }, stage: { camera } } = this;
+    const unseen = gaze === null || !this.active ? [] : this.battle.foes.filter((foe) => {
+      if (foe.raider || foe.state === 'dying') return false;
+      point.copy(foe.at).setY(1.2).project(camera);
+      return point.z > 1 || Math.abs(point.x) > 0.95;
+    });
+    keyed(this.compass, unseen, (foe) => String(foe.id), () => el('i'), (node, foe) => {
+      node.classList.toggle('winding', foe.state === 'wind' || foe.state === 'strike');
+      node.style.rotate = `${-angleDelta(gaze!, Math.atan2(foe.at.x - position.x, foe.at.z - position.z))}rad`;
+    });
+  }
+
   /** Jeden cios to kilka drobnych odpowiedzi naraz. Ich siła zależy od wagi ciosu. */
   private react(event: BattleEvent): void {
     const { foes, stage, player } = this;
@@ -189,7 +207,7 @@ export class Trial {
     switch (event.type) {
       case 'wave': {
         const fresh = event.news && BREEDS[event.news];
-        this.announce(`Fala ${event.wave}`, fresh ? `${fresh.name}. ${fresh.hint}` : event.wave === 1 ? 'Spacja: cios. Shift: unik. Esc: koniec.' : '');
+        this.announce(`Fala ${event.wave}`, fresh ? `${fresh.name}. ${fresh.hint}` : event.wave > 1 ? '' : player.gaze === null ? 'Spacja: cios. Shift: unik. Esc: koniec.' : 'Klik: cios. Shift: unik. Esc: kursor, a drugi raz koniec.');
         play('wave', event.wave % 5 === 0 ? 1 : 0.6);
         break;
       }
@@ -231,7 +249,7 @@ export class Trial {
         stage.pipeline.pulse.color.copy(HURT);
         this.pain = Math.min(0.8, 0.42 + event.damage / 70);
         player.flinch(event.from, event.damage);
-        this.number(player.position.clone().setY(2.9), `-${Math.round(event.damage)}`, 'pain');
+        this.number(this.overhead(), `-${Math.round(event.damage)}`, 'pain');
         this.stop(0.07);
         stage.shake(0.3 + event.damage / 70);
         play('hurt', Math.min(1, event.damage / 24));
@@ -239,7 +257,7 @@ export class Trial {
       case 'dodge':
         // Unik w ostatniej chwili zwalnia czas, żeby było widać, że się udał.
         this.slow(0.3, 0.32);
-        this.number(player.position.clone().setY(2.9), 'Unik', 'spark');
+        this.number(this.overhead(), 'Unik', 'spark');
         play('dodge');
         break;
       case 'fallen':
@@ -294,6 +312,13 @@ export class Trial {
     this.root.append(herald);
     clearTimeout(this.told);
     this.told = window.setTimeout(() => herald.classList.add('told'), text ? 3600 : 1900);
+  }
+
+  /** Tu wyskakują liczby, które dotyczą rycerza: nad jego głową, a w widoku z oczu tuż pod celownikiem. */
+  private overhead(): THREE.Vector3 {
+    const { camera, closeUp } = this.stage;
+    if (!closeUp) return this.player.position.clone().setY(2.9);
+    return new THREE.Vector3(0, -0.45, -3).applyMatrix4(camera.matrixWorld);
   }
 
   private number(at: THREE.Vector3, text: string, tone: string): void {

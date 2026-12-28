@@ -52,10 +52,19 @@ Each quest has its own model and permission mode, which you change above the con
 | `WASD` or arrows, `Shift` | walk, dodge |
 | `E` or a click | talk to someone or use what is next to you |
 | Mouse | drag to turn the camera, wheel to zoom |
+| `V` | switch between the view from above and first person |
 | `X`, `Space`, `F` | arena: start, sword, whirl |
 | `C`, `M`, `Esc` | character sheet, mute, close or open the menu |
 
 Walking is never required. Every place in the encampment has a key.
+
+### First person
+
+`V` moves the camera from above the encampment into the knight's helmet and back. The game remembers your choice, and you can also change it in the menu under "Sterowanie", next to the mouse sensitivity.
+
+- **The mouse turns your head** and `WASD` walks where you look. A click strikes. Outside the arena it talks to whoever is under the crosshair.
+- **The cursor comes back by itself** when you write, read or decide about a request, and the mouse turns your head again afterwards. `Esc` frees it at any time, and a click on the scene takes it back.
+- **In the arena, arrows around the crosshair** show where unseen enemies are. An arrow turns red when that enemy is about to strike.
 
 ## Levels, relics and the arena
 
@@ -111,6 +120,7 @@ server/app.ts        the page and the WebSocket
 shared/rpg.ts        experience, talents, relics, growth of the encampment
 src/battle.ts        arena rules, without graphics
 src/trial.ts         the arena on screen
+src/eyes.ts          the view through the knight's eyes
 src/ui/              conversation, board, requests, character sheet, settings
 ```
 

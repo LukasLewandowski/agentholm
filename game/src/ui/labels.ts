@@ -18,6 +18,8 @@ interface Tag {
 /** Imię pod postacią i dymek nad głową, rzutowane z 3D na ekran. */
 export class Labels {
   readonly root = el('div', 'labels');
+  /** Widok z oczu: nogi rozmówcy są poza kadrem, więc imię wisi nad głową, a znak E pod celownikiem. */
+  closeUp = false;
   private tags = new Map<string, Tag>();
   private sign = el('div', 'sign');
   private onPick: (id: string) => void;
@@ -40,7 +42,8 @@ export class Labels {
     this.sign.hidden = !spot;
     if (spot) {
       write(this.sign.lastElementChild!, spot.label);
-      this.pin(this.sign, spot.at.x, spot.at.y, spot.at.z, camera, 'translate(-50%, -50%)');
+      if (this.closeUp) this.sign.style.transform = `translate(${(this.free.left + Math.min(this.free.right, innerWidth)) / 2}px, ${innerHeight * 0.62}px) translate(-50%, -50%)`;
+      else this.pin(this.sign, spot.at.x, spot.at.y, spot.at.z, camera, 'translate(-50%, -50%)');
     }
     for (const [id, tag] of this.tags) {
       if (figures.has(id)) continue;
@@ -66,9 +69,11 @@ export class Labels {
       tag.name.classList.toggle('near', nearest === id);
       tag.name.classList.toggle('active', actor.quest === state.active);
       const { x, z } = figure.root.position;
-      this.pin(tag.name, x, -0.35, z, camera, 'translate(-50%, 0)');
+      const { height } = figure.view;
+      if (this.closeUp) this.pin(tag.name, x, height + 0.15, z, camera, 'translate(-50%, -100%)');
+      else this.pin(tag.name, x, -0.35, z, camera, 'translate(-50%, 0)');
       if (!text || tired) tag.bubble.hidden = true;
-      else this.pin(tag.bubble, x, figure.view.height + (actor.attention ? 2.2 : 0.5), z, camera, 'translate(-50%, -100%)');
+      else this.pin(tag.bubble, x, height + (actor.attention ? 2.2 : this.closeUp ? 0.25 : 0.5), z, camera, this.closeUp ? 'translate(-50%, calc(-100% - 34px))' : 'translate(-50%, -100%)');
     }
   }
 

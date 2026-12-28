@@ -44,7 +44,9 @@ export class Trail {
           // Smugi biegną wzdłuż cięcia, a najjaśniejsza jest cienka linia czubka.
           float streak = 0.35 + 0.9 * texture2D(noiseMap, vec2(vEdge * 1.7, vAge * 0.09)).r;
           float body = pow(vEdge, 2.8) * streak * 0.75, line = smoothstep(0.86, 0.96, vEdge) * smoothstep(1.0, 0.97, vEdge);
-          gl_FragColor = vec4((color * body * 1.5 + (color + vec3(0.6)) * line * 1.6 * fresh) * fresh * fresh * softness(vViewZ, 0.15), 1.0);
+          // W widoku z oczu wstęga przechodzi tuż przed kamerą i bez tego zalewałaby światłem cały ekran.
+          float clear = smoothstep(0.7, 2.2, -vViewZ);
+          gl_FragColor = vec4((color * body * 1.5 + (color + vec3(0.6)) * line * 1.6 * fresh) * fresh * fresh * clear * softness(vViewZ, 0.15), 1.0);
         }`,
     }));
     this.mesh.frustumCulled = false;

@@ -28,6 +28,14 @@ const DASH_SPEED = 17;
 const STRIKE_RANGE = 2.3;
 /** Tyle bez postępu w drodze i rezygnuje: coś stoi na przeszkodzie. */
 const STUCK_TIME = 0.5;
+/** W widoku z oczu cios sam skręca tylko ku temu, co widać, w radianach od środka. */
+const IN_SIGHT = 0.9;
+/** O tyle ciało cofa się wtedy za oko. W biegu hełm wychyla się prawie tak daleko do przodu. */
+const SHELTER = 0.55;
+/** Tarcza trzymana na wysokości oczu zasłoniłaby pół ekranu, więc lewa ręka odchodzi wtedy do tyłu i na bok. */
+const ASIDE = new THREE.Quaternion().setFromEuler(new THREE.Euler(1, 0, 0.6));
+/** W biegu klinga stoi pionowo tuż przy celowniku. Poza ciosem prawa ręka trzyma ją dalej z boku. */
+const APART = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.5, 0));
 const PLAIN_CLOAK = '#7a2430';
 const PLAIN_BLADE = '#ffd9a0';
 
@@ -56,6 +64,8 @@ export class Player {
   /** Rangi talentów, które zmieniają ruch. */
   stride = 0;
   whirl = 0;
+  /** Kierunek patrzenia w widoku z oczu: ciało trzyma się go, a chodzi też bokiem i tyłem. Null: patrzy tam, dokąd idzie. */
+  gaze: number | null = null;
   /** Barwa płaszcza, także na portrecie. */
   cloak = '';
   /** Ile sekund do następnego wiru i uniku. */
@@ -73,6 +83,9 @@ export class Player {
   /** Prędkość, z jaką naprawdę biegnie, i jej kierunek. */
   private run = { speed: 0, angle: 0 };
   private aura: string | null = null;
+  private back = 0;
+  /** Jak bardzo prawa ręka jest teraz odsunięta: 1 poza ciosem, 0 w ciosie. */
+  private apart = 1;
   private motes = 0;
   /** Dokąd prowadzi klik myszą. `at` wroga porusza się razem z nim. */
   private errand: { at: THREE.Vector3; foe: Prey | null; done: () => void; best: number; stuck: number } | null = null;
@@ -160,6 +173,13 @@ export class Player {
     this.onDash();
   }
 
+  /** Kamera wchodzi do hełmu: 0 to widok z góry, 1 jest w środku. Ciało staje za okiem, więc widać z niego ręce, miecz i tarczę. */
+  inhabit(k: number): void {
+    this.back = SHELTER * k;
+    // Pod koniec drogi kamera przelatuje przez hełm, a gdy rycerz pada i wstaje, przez całe ciało.
+    this.view.root.visible = k < 0.4 || (k === 1 && this.view.root.rotation.x > -0.05);
+  }
+
   /** Relikty: płaszcz, klinga i aura. Zmieniają tylko wygląd. */
   dress(worn: Hero['worn']): void {
     const cloak = RELICS[worn.cloak ?? '']?.color ?? PLAIN_CLOAK;
@@ -191,18 +211,21 @@ export class Player {
     let speed = to === null ? 0 : SPEED;
     let along = to ?? this.heading;
     let spin = 0;
+    let aimed = false;
     if (this.dash.left > 0) [speed, along] = [DASH_SPEED, this.dash.angle];
     else if (this.swing) {
       const { kind, time, hit, step } = this.swing;
       // W ciosie bohater prawie stoi, a tuż przed trafieniem robi krok w stronę celu.
       if (kind === 'whirl') [speed, spin] = [speed * 0.75, Math.min(time / WHIRL_TIME, 1) * Math.PI * 4];
       else {
-        const lunging = time < hit + 0.03;
+        const target = time < hit + 0.03 ? this.aim() : null;
+        const [dx, dz] = target ? [target.x - position.x, target.z - position.z] : [0, 0];
+        aimed = target !== null && (this.gaze === null || Math.abs(angleDelta(this.gaze, Math.atan2(dx, dz))) < IN_SIGHT);
+        // Z oczu zamach w powietrze nie rzuca do przodu, bo razem z rycerzem skakałby cały widok.
+        const lunging = time < hit + 0.03 && (aimed || this.gaze === null);
         speed = lunging ? COMBO[step]!.lunge : speed * 0.25;
         along = lunging ? this.heading : along;
-        const target = this.aim();
-        if (target && lunging) {
-          const [dx, dz] = [target.x - position.x, target.z - position.z];
+        if (aimed) {
           this.heading += angleDelta(this.heading, Math.atan2(dx, dz)) * (1 - Math.exp(-26 * dt));
           if (Math.hypot(dx, dz) < 1.7) speed = 0;
         }
@@ -220,7 +243,9 @@ export class Player {
       position.set(position.x + Math.sin(along) * speed * dt, 0, position.z + Math.cos(along) * speed * dt);
       keepClear(position);
     }
-    if (to !== null && !this.swing && this.dash.left <= 0) this.heading += angleDelta(this.heading, to) * (1 - Math.exp(-14 * dt));
+    if (this.gaze !== null) {
+      if (!aimed) this.heading += angleDelta(this.heading, this.gaze) * (1 - Math.exp(-30 * dt));
+    } else if (to !== null && !this.swing && this.dash.left <= 0) this.heading += angleDelta(this.heading, to) * (1 - Math.exp(-14 * dt));
 
     const walking = speed > 0 && !this.swing;
     this.paced = walking ? this.paced + speed * dt : 1;
@@ -231,9 +256,14 @@ export class Player {
 
     const { root } = this.view;
     root.rotation.set(THREE.MathUtils.damp(root.rotation.x, this.fallen ? -1.45 : 0, this.fallen ? 5 : 9, dt), this.heading + spin, 0);
-    root.position.y = THREE.MathUtils.damp(root.position.y, this.fallen ? 0.35 : 0, 6, dt);
+    root.position.set(-Math.sin(this.heading) * this.back, THREE.MathUtils.damp(root.position.y, this.fallen ? 0.35 : 0, 6, dt), -Math.cos(this.heading) * this.back);
     const action: Action = this.fallen ? 'fall' : this.swing ? (this.swing.kind === 'whirl' ? 'whirl' : COMBO[this.swing.step]!.action) : this.dash.left > 0 ? 'dash' : walking ? 'walk' : 'idle';
     this.view.animate(action, t, dt);
+    this.apart = THREE.MathUtils.damp(this.apart, this.swing ? 0 : 1, 16, dt);
+    if (this.back > 0) {
+      root.getObjectByName('armL')?.quaternion.premultiply(ASIDE);
+      root.getObjectByName('armR')?.quaternion.premultiply(new THREE.Quaternion().slerp(APART, this.apart));
+    }
     this.advance(dt);
     this.trail.update(dt, this.swing !== null && this.swing.time < this.swing.end - 0.05);
     if (this.aura) this.shine(dt, glow, this.aura);
@@ -295,7 +325,8 @@ export class Player {
     }
     if (!x && !z) return null;
     const { position } = this.root;
-    return Math.atan2(x, z) + Math.atan2(camera.position.x - position.x, camera.position.z - position.z);
+    const back = this.gaze === null ? Math.atan2(camera.position.x - position.x, camera.position.z - position.z) : this.gaze + Math.PI;
+    return Math.atan2(x, z) + back;
   }
 
   private shine(dt: number, glow: Particles, color: string): void {

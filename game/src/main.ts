@@ -15,6 +15,7 @@ import { LOCATION_LABEL } from '../../shared/protocol.ts';
 import type { Actor, Quest, ServerMessage } from '../shared/protocol.ts';
 import { WORKS, growthOf, levelOf } from '../shared/rpg.ts';
 import { Sound } from './audio.ts';
+import { Eyes } from './eyes.ts';
 import { Glory } from './glory.ts';
 import { Growth } from './growth.ts';
 import { Pointer } from './pointer.ts';
@@ -39,6 +40,8 @@ import { Toasts, showReward } from './ui/toasts.ts';
 const REACH = 3.6;
 /** Z tej odległości działa klawisz E przy tablicy, bramie areny i warsztatach. */
 const SPOT_REACH = 2.7;
+/** Z oczu rycerza klik zagaduje najwyżej z tej odległości. Dalej to już zamach mieczem. */
+const HAIL_REACH = 9;
 const ACTIVE = 'agentholm-wyprawa';
 /** Tyle bez ruchu i pracy, i scena rysuje się rzadziej. */
 const REST_AFTER_MS = 25_000;
@@ -60,12 +63,17 @@ const trial = new Trial(stage, player, sparks, dust, {
   record: (wave) => { if (wave > state.hero.wave) act({ act: 'trial', wave }); },
 });
 stage.scene.add(player.root, player.trail.mesh, sparks.points, dust.points, trial.group, glory.mesh, growth.root);
-stage.setFov(38);
 stage.controls.enablePan = false;
 stage.controls.minDistance = 7;
 stage.controls.maxDistance = 45;
 stage.controls.target.copy(player.root.position).setY(1.7);
 stage.camera.position.copy(player.root.position).add(new THREE.Vector3(1.2, 8.6, 17.5));
+/** Z oczu rycerza klik uderza, a poza areną zagaduje tego, kto stoi pod celownikiem. */
+const eyes = new Eyes(stage, player, (ray) => {
+  const id = trial.active || trial.under(ray) ? null : pointer.nearestTo(ray, village.figures);
+  if (id && village.figures.get(id)!.root.position.distanceTo(player.position) < HAIL_REACH) approach(id);
+  else player.attack();
+});
 
 const state = new State();
 const talks = new Map<string, Talk>();
@@ -125,10 +133,12 @@ const menu = new Menu(stage, { engine: (kind) => act({ act: 'engine', kind }), e
 const hud = new Hud(face, { pick: (quest) => (quest === state.active ? greet(quest) : pick(quest)), embark, read: () => reader.openLatest(), trial: () => trial.begin(), sheet: () => sheet.open(state.hero), menu: () => menu.open() });
 const labels = new Labels(approach);
 const speed = el('output', 'speed');
-document.body.append(labels.root, trial.root, hud.root, reader.root, petitions.root, composer.root, toasts.root, speed, board.root, sheet.root, menu.root);
+document.body.append(labels.root, eyes.root, trial.root, hud.root, reader.root, petitions.root, composer.root, toasts.root, speed, board.root, sheet.root, menu.root);
 onPrefs(() => {
   document.body.style.setProperty('--text', String(prefs.text));
   speed.hidden = !prefs.showFps;
+  labels.closeUp = prefs.eyes;
+  eyes.set(prefs.eyes);
 });
 
 /** Przełącza rozmowę na inną wyprawę. Jej wolny bohater od razu rusza za Tobą. */
@@ -342,6 +352,8 @@ addEventListener('keydown', (e) => {
   // Otwarte okno ma własną klawiaturę. Litera w jego polu nie może niczego zatwierdzić ani odmówić.
   if (modalOpen()) return;
   if (e.key === 'Escape') {
+    // Zwykle przeglądarka zatrzymuje ten Esc dla siebie i sama oddaje kursor.
+    if (eyes.aiming) return eyes.release();
     player.halt();
     const focused = document.activeElement as HTMLElement | null;
     if (composer.isOpen) composer.close();
@@ -366,6 +378,7 @@ addEventListener('keydown', (e) => {
 
   if (e.code === 'Space') player.attack();
   else if (e.code === 'KeyF') player.spin();
+  else if (e.code === 'KeyV') setPrefs({ eyes: !prefs.eyes });
   else if (e.code.startsWith('Shift')) return player.evade(stage.camera);
   else if (command(e)) player.halt();
   else return;
@@ -429,7 +442,8 @@ function lookAround(): void {
 }
 
 /** Mysz jak w dawnych grach: klik w ziemię prowadzi rycerza, w postać zaczyna rozmowę, a we wroga uderza. */
-const pointer = new Pointer(stage, (ray) => {
+const pointer = new Pointer(stage, (ray, e) => {
+  if (eyes.active && e.pointerType === 'mouse') return eyes.capture();
   const foe = trial.under(ray);
   if (foe) return player.hunt(foe);
   const id = pointer.nearestTo(ray, village.figures);
@@ -442,13 +456,13 @@ const pointer = new Pointer(stage, (ray) => {
 });
 stage.scene.add(pointer.mark);
 
-/** Ktoś czyta, pisze albo decyduje. Walka wtedy czeka. */
-const occupied = () => composer.isOpen || reader.isOpen || !petitions.root.hidden || modalOpen() || !document.hasFocus();
+/** Ktoś czyta, pisze albo decyduje. Walka wtedy czeka, a mysz jest kursorem. */
+const engaged = () => composer.isOpen || reader.isOpen || !petitions.root.hidden || modalOpen();
 
 const eye = new THREE.Vector3();
 const lead = new THREE.Vector3();
 stage.loop((dt, t) => {
-  const step = trial.update(dt, t, occupied());
+  const step = trial.update(dt, t, engaged() || !document.hasFocus());
   player.update(step, t, stage.camera, sparks);
   village.update(dt, t, player.position);
   glory.update(dt, player.position);
@@ -456,7 +470,7 @@ stage.loop((dt, t) => {
   pointer.update(dt);
   sparks.update(step, stage.camera);
   dust.update(step, stage.camera);
-  frame.hero.value.set(player.position.x, 1.5, player.position.z, 1);
+  frame.hero.value.set(player.position.x, 1.5, player.position.z, 1 - stage.closeUp);
   if (fighting !== trial.active) {
     fighting = trial.active;
     for (const actor of state.actors.values()) seat(actor);
@@ -467,6 +481,7 @@ stage.loop((dt, t) => {
   eye.copy(player.position).setY(1.7).add(lead).sub(stage.controls.target).multiplyScalar(1 - Math.exp(-7 * dt));
   stage.controls.target.add(eye);
   stage.camera.position.add(eye);
+  eyes.update(dt, engaged());
 
   lookAround();
   labels.update(village.figures, state, nearest, spot, stage.camera);

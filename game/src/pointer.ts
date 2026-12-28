@@ -22,7 +22,7 @@ export class Pointer {
   private stage: Stage;
   private age = Infinity;
 
-  constructor(stage: Stage, onClick: (ray: THREE.Ray) => void) {
+  constructor(stage: Stage, onClick: (ray: THREE.Ray, e: PointerEvent) => void) {
     this.stage = stage;
     this.mark = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...sceneUniforms(), k: { value: 0 } },
@@ -46,13 +46,14 @@ export class Pointer {
     canvas.addEventListener('pointerdown', (e) => {
       // Klik w scenę wychodzi z pola tekstowego, tak samo jak na każdej stronie.
       (document.activeElement as HTMLElement | null)?.blur();
-      down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId } : null;
+      // Przejęta mysz nie ma kursora i jej klikami zajmuje się widok z oczu.
+      down = e.isPrimary && e.button === 0 && !document.pointerLockElement ? { x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId } : null;
     });
     canvas.addEventListener('pointerup', (e) => {
       if (!down || down.id !== e.pointerId) return;
       const still = Math.hypot(e.clientX - down.x, e.clientY - down.y) < CLICK_PX && e.timeStamp - down.at < CLICK_MS;
       down = null;
-      if (still) onClick(this.rayAt(e.clientX, e.clientY));
+      if (still) onClick(this.rayAt(e.clientX, e.clientY), e);
     });
   }
 
