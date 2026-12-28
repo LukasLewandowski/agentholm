@@ -35,7 +35,7 @@ A quest is one Claude Code session in one folder. You can run many at once, in d
 4. The hero comes to you with a scroll when it is done, or runs to you when it needs a decision.
 5. Finish the quest at the portal or from the conversation. The game shows what is not committed and can remove the worktree. The branch and its commits stay.
 
-Each quest has its own model and permission mode, which you change above the conversation.
+Each quest has its own model and permission mode, which you change above the conversation. The effort level in force is shown there and in the prompt field; `/effort` changes it.
 
 ## Keys
 

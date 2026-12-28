@@ -40,6 +40,8 @@ export interface Quest {
   state: 'asleep' | 'waking' | 'ready' | 'busy';
   model: string | null;
   mode: Mode;
+  /** Poziom effort, z którym ruszy najbliższy prompt. null: proces śpi albo model go nie ma. */
+  effort: string | null;
   sessionId: string | null;
   /** Zajęte miejsce w pamięci rozmowy, w tokenach. */
   context: { used: number; max: number } | null;

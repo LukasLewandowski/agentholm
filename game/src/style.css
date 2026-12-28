@@ -138,6 +138,7 @@ select:hover { border-color: var(--brass); }
 .composer { bottom: 18px; display: flex; justify-content: center; }
 .composer .bar { max-width: 100%; display: flex; align-items: center; gap: 9px; padding: 9px 20px 10px; white-space: nowrap; font-size: 18px; border-left: 4px solid var(--banner); }
 .bar span { overflow: hidden; text-overflow: ellipsis; }
+.effort, .bar .effort { flex: none; padding: 1px 7px 2px; font: 600 13px/1.5 var(--mono); color: var(--gilt); white-space: nowrap; border: 1px solid var(--brass-dim); }
 .box { position: relative; width: 100%; padding: 14px; }
 .composer .line { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
 .composer .line small { margin-left: auto; white-space: nowrap; }

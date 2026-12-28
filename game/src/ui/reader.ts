@@ -2,6 +2,7 @@ import type { Changes, FileChange, Lore, Mode, Quest } from '../../shared/protoc
 import { MODE_LABEL } from '../../shared/protocol.ts';
 import { bannerOf } from '../state.ts';
 import { button, clock, el, keyed, plural, select, write } from './dom.ts';
+import { effortTag, showEffort } from './effort.ts';
 import { icon } from './icon.ts';
 import { markdown } from './markdown.ts';
 import { type Scroll, type Talk, isScroll } from './talk.ts';
@@ -33,6 +34,7 @@ export class Reader {
   private title = el('h2');
   private place = el('p', 'place');
   private memory = el('span', 'memory', el('i'), el('small'));
+  private effort = effortTag();
   private model: HTMLSelectElement;
   private mode: HTMLSelectElement;
   private stop: HTMLButtonElement;
@@ -62,7 +64,7 @@ export class Reader {
     };
     this.root.append(
       el('header', 'about', el('div', 'name', this.title, rename), this.place,
-        el('div', 'knobs', this.model, this.mode, this.memory),
+        el('div', 'knobs', this.model, this.effort, this.mode, this.memory),
         el('div', 'actions', this.stop, button('Zakończ wyprawę', null, actions.finish), button('Zamknij', 'Esc', () => this.close(), 'close'))),
       el('nav', 'scrolls', ...Object.values(this.tabs), this.list), this.page,
     );
@@ -98,6 +100,7 @@ export class Reader {
     this.drawModels();
     if (quest.state !== 'asleep') void this.learnModels();
     if (this.mode.value !== quest.mode) this.mode.value = quest.mode;
+    showEffort(this.effort, quest);
     const { context, cost } = quest;
     this.memory.hidden = !context;
     if (context) {

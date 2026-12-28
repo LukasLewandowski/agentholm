@@ -157,12 +157,15 @@ export async function openDemo(guild: Guild): Promise<void> {
   await embark('/demo/dokumentacja', 'Krótszy przewodnik', 'Skróć przewodnik na start, nikt go nie czyta do końca');
 }
 
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
 /** Udaje Claude Code tymi samymi wiadomościami, które wysyła SDK. Do pokazu i testów w przeglądarce. */
 export function demoAgent(pace = 1): RunAgent {
   return ({ prompt, options }) => {
     const out = new Channel<SDKMessage>();
     let turn = 0;
     let calls = 0;
+    let effort = 'high';
     /** Bieżąca tura. Przerwanie odrzuca wszystkie jej oczekiwania i wycofuje prośby, tak jak robi to SDK. */
     let stop = new AbortController();
     const tasks = new Set<string>();
@@ -229,8 +232,15 @@ export function demoAgent(pace = 1): RunAgent {
     };
 
     void (async () => {
-      for await (const _ of prompt as AsyncIterable<SDKUserMessage>) {
+      for await (const { message } of prompt as AsyncIterable<SDKUserMessage>) {
         stop = new AbortController();
+        const wanted = typeof message.content === 'string' ? /^\/effort\s+(\S+)/.exec(message.content)?.[1] : undefined;
+        if (wanted) {
+          const known = EFFORTS.includes(wanted);
+          if (known) effort = wanted;
+          send({ type: 'result', subtype: 'success', result: known ? `Set effort level to ${wanted}` : `Unknown option: ${wanted}. Options: ${EFFORTS.join(', ')}`, is_error: false });
+          continue;
+        }
         const script = turn++ ? encore : landAt(options.cwd ?? '').script;
         await script(stage).then(
           () => send({ type: 'result', subtype: 'success', result: '', is_error: false, total_cost_usd: 0.12 * turn }),
@@ -254,6 +264,7 @@ export function demoAgent(pace = 1): RunAgent {
         ],
         commands: [
           { name: 'compact', description: 'Skróć pamięć rozmowy', argumentHint: '[na czym się skupić]' },
+          { name: 'effort', description: 'Ustaw poziom effort', argumentHint: `<${EFFORTS.join('|')}>` },
           { name: 'review', description: 'Przejrzyj zmiany', argumentHint: '' },
           { name: 'init', description: 'Opisz projekt w CLAUDE.md', argumentHint: '' },
         ],
@@ -264,6 +275,7 @@ export function demoAgent(pace = 1): RunAgent {
       setModel: async () => {},
       setPermissionMode: async () => {},
       getContextUsage: async () => ({ totalTokens: 24_000 + turn * 18_000, maxTokens: 200_000 }),
+      getSettings: async () => ({ applied: { effort } }),
       close: () => {
         stop.abort();
         out.end();

@@ -53,7 +53,7 @@ export class Guild {
     this.options = options;
     for (const { quest, cwd, proofs } of options.store.data.quests) {
       // Numery wpisów liczą się od nowa, więc dawne „nieprzeczytane” nic już nie znaczą.
-      const { world } = this.enlist({ ...quest, state: 'asleep', unread: [] }, cwd, proofs);
+      const { world } = this.enlist({ ...quest, state: 'asleep', effort: null, unread: [] }, cwd, proofs);
       void this.look(world, cwd);
     }
     this.nightWatch = setInterval(() => this.lull(), 60_000);
@@ -176,7 +176,7 @@ export class Guild {
       id: randomBytes(6).toString('base64url').replace(/^-/, '_'), title: title || titleOf(task) || (talk && clip(talk.title, 60)) || UNTITLED,
       project: place.name, path: shorten(cwd), branch: place.branch, worktree: place.worktree,
       species: leastUsed(LEADERS, this.quests.map((q) => q.species), cwd), color: leastUsed(BANNERS.map((_, i) => i), this.quests.map((q) => q.color), cwd),
-      state: 'asleep', model: null, mode: 'default', sessionId: resume, context: null, cost: 0, objectives: [], unread: [], tests: null, xp: 0, touchedAt: Date.now(),
+      state: 'asleep', model: null, mode: 'default', effort: null, sessionId: resume, context: null, cost: 0, objectives: [], unread: [], tests: null, xp: 0, touchedAt: Date.now(),
     }, cwd);
     emit({ type: 'quest', quest });
     for (const actor of world.snapshot().actors) emit({ type: 'actor', actor });
