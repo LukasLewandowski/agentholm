@@ -14,6 +14,10 @@ const GLIDE = 0.45;
 const HEIGHT = { standing: 2.65, fallen: 0.7 };
 /** Obrót na piksel ruchu myszy, w radianach, przy czułości 1. */
 const TURN = 0.0022;
+/** Obrót strzałkami, w radianach na sekundę. Rozpędza się przez chwilę, więc krótkie stuknięcie tylko poprawia kierunek. */
+const SPIN = { speed: Math.PI, grip: 12 };
+/** Jak szybko widok dogania obracanego rycerza, 1/s: z góry miękko, a z oczu prawie od razu. */
+const CHASE = { above: 7, within: 25 };
 const LOWEST = -1.3;
 
 export interface Gaze {
@@ -35,7 +39,7 @@ export function along({ yaw, pitch }: Gaze): THREE.Vector3 {
 
 /** Widok z oczu rycerza. Mysz obraca wtedy głowę, a klik działa na to, co jest pod celownikiem. */
 export class Eyes {
-  readonly root = el('div', 'sight', el('i'), el('p', '', 'Kliknij, żeby rozglądać się myszą. ', el('kbd', '', 'V'), ' wraca do widoku z góry.'));
+  readonly root = el('div', 'sight', el('i'), el('p', '', 'Kliknij, żeby rozglądać się myszą, albo obracaj się strzałkami. ', el('kbd', '', 'V'), ' wraca do widoku z góry.'));
   private stage: Stage;
   private player: Player;
   private canvas: HTMLCanvasElement;
@@ -50,6 +54,8 @@ export class Eyes {
   private busy = false;
   /** Kursor jest potrzebny tylko na chwilę, a potem mysz znowu obraca widok. */
   private resume = false;
+  /** Jak szybko strzałki właśnie obracają. */
+  private spin = 0;
 
   constructor(stage: Stage, player: Player, onClick: (ray: THREE.Ray) => void) {
     this.stage = stage;
@@ -126,6 +132,7 @@ export class Eyes {
         this.release();
       } else if (this.resume && this.on) this.capture();
     }
+    this.chase(dt);
     if (!this.on && this.way === 0) return;
 
     const { stage, player, orbit } = this;
@@ -145,6 +152,19 @@ export class Eyes {
     camera.position.copy(player.position).setY(this.height).lerp(controls.target, 1 - k).addScaledVector(along(gaze), -orbit.distance * (1 - k));
     camera.quaternion.setFromEuler(new THREE.Euler(gaze.pitch, gaze.yaw + Math.PI, 0, 'YXZ'));
     // Podpisy rzutują się jeszcze przed rysowaniem i przy szybkim obrocie zostawałyby o klatkę w tyle.
+    camera.updateMatrixWorld();
+  }
+
+  /** Strzałki obracają rycerza, a widok go dogania. */
+  private chase(dt: number): void {
+    const { player, stage: { camera, controls } } = this;
+    this.spin = player.turning ? THREE.MathUtils.damp(this.spin, player.turning * SPIN.speed, SPIN.grip, dt) : 0;
+    player.veer += this.spin * dt;
+    const right = player.veer * (1 - Math.exp(-(this.on ? CHASE.within : CHASE.above) * dt));
+    player.veer -= right;
+    if (this.on || this.way > 0) return this.look(right, 0);
+    camera.position.sub(controls.target).applyAxisAngle(camera.up, -right).add(controls.target);
+    camera.lookAt(controls.target);
     camera.updateMatrixWorld();
   }
 

@@ -19,7 +19,8 @@ const DAYTIMES: [SceneSettings['daytime'], string][] = [['auto', 'jak za oknem']
 const KEYS: [string, string][] = [
   ['Enter', 'napisz do wybranej wyprawy'], ['1–9', 'przejdź do wyprawy'], ['Q', 'następna wyprawa, która czeka na Ciebie'], ['B', 'tablica: nowa wyprawa'],
   ['R', 'rozmowa albo najnowszy zwój'], ['G', 'zmiany w plikach'], ['T / N', 'pozwól / odmów'], ['P', 'przerwij pracę Claude'],
-  ['W A S D', 'chodzenie, a Shift to unik'], ['E', 'porozmawiaj albo użyj tego, co obok'], ['Klik', 'idź tam, zagadaj albo uderz'], ['Mysz', 'przeciągnij, żeby obrócić kamerę, kółko przybliża'],
+  ['W A S D', 'chodzenie, a Shift to unik'], ['↑ ↓', 'idź do przodu albo do tyłu'], ['← →', 'obróć rycerza razem z widokiem, a z Shiftem odskocz w bok'],
+  ['E', 'porozmawiaj albo użyj tego, co obok'], ['Klik', 'idź tam, zagadaj albo uderz'], ['Mysz', 'przeciągnij, żeby obrócić kamerę, kółko przybliża'],
   ['V', 'widok z góry albo z pierwszej osoby: mysz obraca wtedy głowę, klik zagaduje albo uderza, a Esc oddaje kursor'],
   ['X', 'próba na arenie'], ['Spacja, F', 'cios mieczem i wir ostrzy'], ['C', 'karta postaci'], ['M', 'wycisz dźwięk'], ['Esc', 'zamknij, zakończ próbę albo otwórz to menu'],
 ];

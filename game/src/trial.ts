@@ -207,7 +207,7 @@ export class Trial {
     switch (event.type) {
       case 'wave': {
         const fresh = event.news && BREEDS[event.news];
-        this.announce(`Fala ${event.wave}`, fresh ? `${fresh.name}. ${fresh.hint}` : event.wave > 1 ? '' : player.gaze === null ? 'Spacja: cios. Shift: unik. Esc: koniec.' : 'Klik: cios. Shift: unik. Esc: kursor, a drugi raz koniec.');
+        this.announce(`Fala ${event.wave}`, fresh ? `${fresh.name}. ${fresh.hint}` : event.wave > 1 ? '' : player.gaze === null ? 'Spacja: cios. Shift: unik. Esc: koniec.' : 'Klik albo spacja: cios. Shift: unik. Esc: kursor, a drugi raz koniec.');
         play('wave', event.wave % 5 === 0 ? 1 : 0.6);
         break;
       }

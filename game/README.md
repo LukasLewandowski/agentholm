@@ -49,7 +49,8 @@ Each quest has its own model and permission mode, which you change above the con
 | `G` | changes in files |
 | `T` / `N` | allow / deny the request on screen |
 | `P` | interrupt Claude |
-| `WASD` or arrows, `Shift` | walk, dodge |
+| `WASD`, `Shift` | walk, dodge |
+| `↑` `↓`, `←` `→` | walk forward or back, turn the knight and the view; `Shift` with a side arrow dodges to that side |
 | `E` or a click | talk to someone or use what is next to you |
 | Mouse | drag to turn the camera, wheel to zoom |
 | `V` | switch between the view from above and first person |
@@ -63,6 +64,7 @@ Walking is never required. Every place in the encampment has a key.
 `V` moves the camera from above the encampment into the knight's helmet and back. The game remembers your choice, and you can also change it in the menu under "Sterowanie", next to the mouse sensitivity.
 
 - **The mouse turns your head** and `WASD` walks where you look. A click strikes. Outside the arena it talks to whoever is under the crosshair.
+- **The keyboard alone is enough.** `←` and `→` turn you, `Space` strikes and `E` talks.
 - **The cursor comes back by itself** when you write, read or decide about a request, and the mouse turns your head again afterwards. `Esc` frees it at any time, and a click on the scene takes it back.
 - **In the arena, arrows around the crosshair** show where unseen enemies are. An arrow turns red when that enemy is about to strike.
 
