@@ -46,6 +46,11 @@ body {
 h1 { font: 600 30px/1 'Grenze Gotisch Variable', Grenze, serif; color: var(--gilt); }
 h2 { font: 600 19px/1 'Grenze Gotisch Variable', Grenze, serif; color: var(--gilt); }
 
+.hud header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.leave { color: var(--vellum-dim); text-underline-offset: 3px; }
+.leave:hover { color: var(--vellum); }
+.leave:focus-visible { outline: 3px solid var(--vellum); outline-offset: 2px; }
+
 .empty { color: var(--vellum-dim); }
 .offline { padding: 8px 10px; background: #5a1f1a; border-left: 3px solid var(--ember); }
 

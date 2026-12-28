@@ -3,7 +3,7 @@ import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
 import './start.css';
 import type { PlayRequest, StartInfo } from '../../shared/start.ts';
-import { takeToken } from '../token.ts';
+import { takeToken, withReturn } from '../token.ts';
 import { type View, createBackdrop } from './backdrop.ts';
 
 const RECENT = 'agentholm-recent';
@@ -55,7 +55,7 @@ watch.addEventListener('click', async () => {
     const { viewer } = await api<StartInfo>('start');
     if (!viewer) throw new Error('Podgląd nie ruszył, bo jego port zajmuje inny program. Powód jest w terminalu.');
     localStorage.setItem(MODE, 'watch');
-    location.href = viewer;
+    location.href = withReturn(viewer);
   } catch (error) {
     complain(error);
   }
@@ -104,7 +104,7 @@ async function enter(path: string, button: HTMLButtonElement): Promise<void> {
     const { url } = await api<{ url: string }>('play', { folder: path || null, demo: button === demo });
     localStorage.setItem(MODE, 'play');
     if (path) localStorage.setItem(RECENT, JSON.stringify([path, ...recent().filter((f) => f !== path)].slice(0, 5)));
-    location.href = url;
+    location.href = withReturn(url);
   } catch (error) {
     complain(error);
     go.disabled = demo.disabled = false;

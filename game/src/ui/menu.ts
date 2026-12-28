@@ -28,6 +28,8 @@ const KEYS: [string, string][] = [
 export interface MenuActions {
   engine: (kind: EngineKind) => void;
   engines: () => Engines;
+  /** Powrót na ekran startowy; null, gdy gra ruszyła bez niego. */
+  leave: (() => void) | null;
 }
 
 /** Ustawienia. Scena pod spodem żyje dalej, więc każdą zmianę grafiki od razu widać. */
@@ -44,7 +46,9 @@ export class Menu {
     this.stage = stage;
     this.actions = actions;
     this.tabs = ['Grafika', 'Dźwięk i tekst', 'Claude Code', 'Sterowanie'].map((label, i) => button(label, null, () => this.show(i)));
-    this.root = modal('menu', 'Menu', el('nav', '', el('h2', '', 'Agentholm'), ...this.tabs, button('Wróć do gry', 'Esc', () => this.root.close(), 'yes')), this.page);
+    const leave = actions.leave ? [button('Wyjdź do menu startowego', null, actions.leave, 'leave')] : [];
+    if (leave[0]) leave[0].title = 'Wyprawy pracują dalej i czekają na Twój powrót.';
+    this.root = modal('menu', 'Menu', el('nav', '', el('h2', '', 'Agentholm'), ...this.tabs, ...leave, button('Wróć do gry', 'Esc', () => this.root.close(), 'yes')), this.page);
     setInterval(() => {
       if (this.root.open && this.speed.isConnected) write(this.speed, `${Math.round(stage.speed)} kl./s`);
     }, 400);

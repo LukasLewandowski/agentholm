@@ -3,6 +3,7 @@ import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
 import './style.css';
 import * as THREE from 'three';
+import { startScreen } from '../../src/token.ts';
 import { BOARD, localTo } from '../../src/world/layout.ts';
 import { ModelLibrary } from '../../src/world/models.ts';
 import { Particles } from '../../src/world/particles.ts';
@@ -129,7 +130,11 @@ const board = new Board({
   quests: () => [...state.quests.values()],
 });
 const sheet = new Sheet(knight, { learn: (talent) => act({ act: 'learn', talent }), wear: (slot, relic) => act({ act: 'wear', slot, relic }) });
-const menu = new Menu(stage, { engine: (kind) => act({ act: 'engine', kind }), engines: () => state.engines });
+const start = startScreen();
+const menu = new Menu(stage, {
+  engine: (kind) => act({ act: 'engine', kind }), engines: () => state.engines,
+  leave: start ? () => { location.href = start; } : null,
+});
 const hud = new Hud(face, { pick: (quest) => (quest === state.active ? greet(quest) : pick(quest)), embark, read: () => reader.openLatest(), trial: () => trial.begin(), sheet: () => sheet.open(state.hero), menu: () => menu.open() });
 const labels = new Labels(approach);
 const speed = el('output', 'speed');
