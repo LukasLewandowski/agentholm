@@ -1,6 +1,7 @@
 import {
   type AgentState, BANNERS, LOCATION_LABEL, type LogEntry, SPECIES_LABEL,
 } from '../shared/protocol.ts';
+import { startScreen } from './token.ts';
 
 const LOG_ROWS = 7;
 
@@ -36,7 +37,15 @@ export class Hud {
     this.offline.setAttribute('role', 'status');
     const chronicle = el('section', 'chronicle');
     chronicle.append(el('h2', '', 'Kronika'), this.log);
-    this.root.append(el('h1', '', 'Agentholm'), this.offline, this.empty, this.list, this.button, chronicle);
+    const header = el('header');
+    header.append(el('h1', '', 'Agentholm'));
+    const start = startScreen();
+    if (start) {
+      const leave = el('a', 'leave', 'Menu startowe');
+      leave.href = start;
+      header.append(leave);
+    }
+    this.root.append(header, this.offline, this.empty, this.list, this.button, chronicle);
     this.button.type = 'button';
     this.button.onclick = () => void this.startDemo();
   }

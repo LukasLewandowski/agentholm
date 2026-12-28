@@ -48,7 +48,7 @@ test('z ekranu startowego do podglądu i do gry', { timeout: 60_000, skip: ready
   await page.getByText('Agentholm jest pusty').waitFor();
   assert.equal(new URL(page.url()).port, String(viewerPort));
 
-  await page.goto(new URL(link).origin);
+  await page.getByRole('link', { name: 'Menu startowe' }).click();
   await page.getByRole('button', { name: /^Graj/ }).click();
   await page.getByLabel('Folder projektu').fill('/nie/ma/takiego');
   await page.keyboard.press('Enter');
@@ -58,6 +58,23 @@ test('z ekranu startowego do podglądu i do gry', { timeout: 60_000, skip: ready
   await page.getByRole('button', { name: 'Najpierw demo' }).click();
   await page.locator('.quests li', { hasText: 'Suma w koszyku to NaN' }).waitFor();
   const game = new URL(page.url()).origin;
+  assert.equal(new URL(page.url()).hash, '', 'token nie zostaje w adresie');
+
+  // Z gry wraca się do wyboru trybu, a stamtąd do tej samej gry.
+  const leave = async () => {
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Wyjdź do menu startowego' }).click();
+    await page.getByRole('button', { name: /^Graj/ }).click();
+    await page.getByLabel('Folder projektu').waitFor();
+    assert.equal(new URL(page.url()).origin, new URL(link).origin);
+  };
+  await leave();
+  await page.getByRole('button', { name: 'Najpierw demo' }).click();
+  await page.locator('.quests li', { hasText: 'Suma w koszyku to NaN' }).waitFor();
+  assert.equal(new URL(page.url()).origin, game);
+  await page.reload();
+  await page.locator('.quests li', { hasText: 'Suma w koszyku to NaN' }).waitFor();
+  await leave();
   assert.deepEqual(problems, []);
 
   // Koniec ekranu startowego kończy też podgląd i grę.

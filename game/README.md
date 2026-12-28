@@ -57,6 +57,8 @@ Each quest has its own model and permission mode, which you change above the con
 | `X`, `Space`, `F` | arena: start, sword, whirl |
 | `C`, `M`, `Esc` | character sheet, mute, close or open the menu |
 
+`Esc`, then "Wyjdź do menu startowego" goes back to the start screen, where you can pick another project, the demo or the viewer. Your quests keep running in the meantime. The button is there only when you came in through the start screen (`npm start`).
+
 Walking is never required. Every place in the encampment has a key.
 
 ### Three views
