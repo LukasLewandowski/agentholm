@@ -55,7 +55,8 @@ export class World {
   /** Wypowiedź, do której właśnie spływają słowa. */
   private live: (Entry & { type: 'say' }) | null = null;
   private lastSay: (Entry & { type: 'say' }) | null = null;
-  private interrupted = false;
+  /** Przerwanie poszło, a wynik tej tury jeszcze nie wrócił. */
+  private stopping = false;
   private nextId = 1;
   private cwd: string;
   private hooks: Required<WorldHooks>;
@@ -76,6 +77,11 @@ export class World {
     return this.quest.state === 'busy';
   }
 
+  /** Subagent w tle pracuje dalej także wtedy, gdy bohater skończył już swoją turę. */
+  get working(): boolean {
+    return this.busy || this.runs.size > 0;
+  }
+
   snapshot(): { actors: Actor[]; entries: Entry[]; petitions: Petition[] } {
     return { actors: [...this.actors.values()], entries: this.entries, petitions: [...this.petitions.values()] };
   }
@@ -88,9 +94,9 @@ export class World {
   }
 
   prompt(text: string, to: string | null, images = 0): void {
-    this.interrupted = false;
+    this.stopping = false;
     this.add({ type: 'prompt', text, to, images });
-    this.update({ state: 'busy', touchedAt: this.hooks.now() });
+    this.update({ state: 'busy', stopped: null, touchedAt: this.hooks.now() });
     if (this.hero.status === 'idle') this.change(this.hero, { status: 'thinking', bubble: null });
   }
 
@@ -148,8 +154,17 @@ export class World {
     this.calls.clear();
   }
 
-  markInterrupted(): void {
-    this.interrupted = true;
+  stop(by: NonNullable<Quest['stopped']>): void {
+    this.stopping = true;
+    this.update({ stopped: by });
+  }
+
+  /** Koniec przerwanej tury. O progu zużycia opowiada gildia, bo to ona zna powód. */
+  rest(): void {
+    if (this.quest.stopped === 'player') this.notice(tr('Praca przerwana.', 'Work interrupted.'));
+    this.stopping = false;
+    this.endTurn(null);
+    this.update({ state: 'ready', touchedAt: this.hooks.now() });
   }
 
   /** Proces Claude Code się skończył: nic już nie pracuje i nikt nie czeka na odpowiedź. */
@@ -234,7 +249,11 @@ export class World {
     const { event } = message;
     if (event.type === 'message_start') {
       this.live = null;
-      this.update({ state: 'busy' });
+      // Po przerwaniu mogą jeszcze dolecieć resztki tej samej tury. Dopiero nowa znosi znak postoju.
+      if (!this.busy) {
+        this.stopping = false;
+        this.update({ state: 'busy', stopped: null });
+      }
       if (this.hero.status === 'idle') this.change(this.hero, { status: 'thinking', bubble: null });
     } else if (event.type === 'content_block_start' && event.content_block.type === 'text') {
       this.live = this.add({ type: 'say', text: '', final: false });
@@ -300,23 +319,29 @@ export class World {
   }
 
   private result(message: Extract<SDKMessage, { type: 'result' }>): void {
+    if (message.subtype !== 'success' && this.stopping) {
+      this.update({ cost: message.total_cost_usd ?? this.quest.cost });
+      this.rest();
+      return this.hooks.onGit(null);
+    }
+    // Zdążył skończyć, zanim dotarło przerwanie: to zwykły, gotowy zwój.
+    this.stopping = false;
+    this.update({ stopped: null });
     if (message.subtype === 'success') {
       if (message.is_error) this.notice(message.result || tr('Claude Code zgłosił błąd.', 'Claude Code reported an error.'), true);
       // Komendy lokalne (np. /context) odpowiadają tylko tutaj, bez wypowiedzi agenta.
       else if (!this.lastSay && message.result.trim()) this.say(message.result);
-    } else if (this.interrupted) {
-      this.notice(tr('Praca przerwana.', 'Work interrupted.'));
     } else {
       this.notice(message.errors.join('\n') || tr('Praca skończyła się błędem.', 'The work ended with an error.'), true);
     }
-    this.interrupted = false;
     this.endTurn(this.lastSay?.text ?? null);
     this.update({ state: 'ready', cost: message.total_cost_usd ?? this.quest.cost, touchedAt: this.hooks.now() });
     this.hooks.onGit(null);
   }
 
   private endTurn(text: string | null): void {
-    if (this.lastSay) {
+    // Urwane zdanie to nie zwój: zostaje w rozmowie, ale bohater nikogo do niego nie woła.
+    if (this.lastSay && !this.quest.stopped) {
       this.lastSay.final = true;
       this.publish(this.lastSay);
       this.update({ unread: [...this.quest.unread, this.lastSay.id] });
@@ -357,7 +382,7 @@ export class World {
     const actor = this.actors.get(run.actorId);
     if (!actor) return;
     const { id } = this.add({ type: 'report', who: actor.name, title: run.title, text, ok });
-    this.update({ unread: [...this.quest.unread, id] });
+    if (ok || !this.quest.stopped) this.update({ unread: [...this.quest.unread, id] });
     this.actors.delete(actor.id);
     this.hooks.emit({ type: 'gone', id: actor.id });
   }

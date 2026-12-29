@@ -39,6 +39,8 @@ export interface Quest {
   color: number;
   /** asleep: proces nie działa, najbliższy prompt go obudzi. */
   state: 'asleep' | 'waking' | 'ready' | 'busy';
+  /** Kto zatrzymał pracę w połowie: gracz klawiszem P albo jego próg zużycia planu. Mija z następną turą. */
+  stopped: 'player' | 'limit' | null;
   model: string | null;
   mode: Mode;
   /** Poziom effort, z którym ruszy najbliższy prompt. null: proces śpi albo model go nie ma. */

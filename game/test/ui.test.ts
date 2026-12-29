@@ -25,6 +25,11 @@ test('stan wyprawy na liście: najpierw to, co czeka na człowieka', () => {
   put({ unread: [3] });
   assert.deepEqual(mood(), { tone: 'news', text: 'skończone, przeczytaj' });
 
+  put({ stopped: 'player' });
+  assert.deepEqual(mood(), { tone: 'calm', text: 'przerwane, czeka na prompt' });
+  put({ stopped: 'limit', state: 'asleep' });
+  assert.deepEqual(mood(), { tone: 'calm', text: 'zatrzymane na limicie' });
+
   put({ state: 'busy', unread: [3] });
   assert.deepEqual(mood(), { tone: 'work', text: 'rozmyśla' });
   state.apply({ type: 'actor', actor: actorOf({ status: 'working', location: 'forge' }) });

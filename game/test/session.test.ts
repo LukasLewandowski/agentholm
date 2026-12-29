@@ -131,6 +131,16 @@ test('po awarii następny prompt wznawia tę samą sesję', async (t) => {
   assert.deepEqual(runs[1]!.prompts, ['dwa']);
 });
 
+test('prompt przerwany, zanim Claude Code wstało, już nie rusza', async (t) => {
+  const { world, session, runs } = await setup(t);
+  const sent = session.prompt('Zrób to', null);
+  await session.interrupt('limit');
+  await sent;
+  await tick();
+  assert.deepEqual(runs[0]!.prompts, []);
+  assert.deepEqual([world.quest.state, world.quest.stopped], ['ready', 'limit']);
+});
+
 test('obrazki idą przed tekstem, a sam obrazek też jest promptem', async (t) => {
   const { world, session, runs } = await setup(t);
   await session.prompt('Co tu widać?', null, [{ type: 'image/png', data: 'aGVq' }]);

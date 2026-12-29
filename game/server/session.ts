@@ -135,6 +135,8 @@ export class Session {
     } catch {
       return; // Powód jest już w rozmowie.
     }
+    // Przerwane, zanim Claude Code wstało: prompt zostaje w rozmowie, ale już nie rusza.
+    if (this.world.quest.stopped) return this.world.rest();
     const words = to ? tr(`Użyj subagenta "${to}" do tego zadania i przekaż mu je w całości:\n\n${text}`, `Use the "${to}" subagent for this task and pass it on in full:\n\n${text}`) : text;
     const content = images.length
       ? [...images.map(({ type, data }) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: type, data } })), ...(words.trim() ? [{ type: 'text' as const, text: words }] : [])]
@@ -172,10 +174,18 @@ export class Session {
     }
   }
 
-  async interrupt(): Promise<void> {
-    if (!this.stream || !this.world.busy) return;
-    this.world.markInterrupted();
-    await this.stream.interrupt();
+  get working(): boolean {
+    return this.stream !== null && this.world.working;
+  }
+
+  /**
+   * Kończy turę razem z subagentami, także tymi w tle: Claude Code zatrzymuje ich samo, dopóki nie zgłosimy
+   * `perTaskStopAffordance`. Komendy w tle żyją dalej, a koniec każdej z nich zaczyna nową turę.
+   */
+  async interrupt(by: 'player' | 'limit' = 'player'): Promise<void> {
+    if (!this.stream || (by === 'player' && !this.world.busy)) return;
+    this.world.stop(by);
+    if (!this.starting) await this.stream.interrupt();
   }
 
   async dismiss(actorId: string): Promise<void> {

@@ -19,6 +19,7 @@ const use = (id: string, name: string, input: object, agent?: string) => ({ type
 const result = (id: string, content: string, agent?: string, is_error = false) => ({ type: 'user', agent_id: agent, parent_tool_use_id: agent ? 'x' : null, message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] } });
 const started = (id: string, kind: string, extra = {}) => ({ type: 'system', subtype: 'task_started', task_id: id, tool_use_id: `t-${id}`, subagent_type: kind, task_type: 'local_agent', description: `Zadanie ${id}`, ...extra });
 const ended = (id: string, status = 'completed') => ({ type: 'system', subtype: 'task_notification', task_id: id, status, summary: 'streszczenie' });
+const event = (e: object) => ({ type: 'stream_event', parent_tool_use_id: null, event: e });
 const success = (text = '') => ({ type: 'result', subtype: 'success', is_error: false, result: text });
 
 test('bohater idzie do budynku swojego narzędzia, a po turze wraca do ogniska z odpowiedzią', () => {
@@ -86,7 +87,6 @@ test('prośba subagenta woła gracza i znika po odpowiedzi', () => {
 
 test('słowa na żywo idą jako przyrosty, a gotowa wypowiedź nie dubluje wpisu', () => {
   const { sent, feed, entries } = game();
-  const event = (e: object) => ({ type: 'stream_event', parent_tool_use_id: null, event: e });
   feed(event({ type: 'message_start' }), event({ type: 'content_block_start', content_block: { type: 'text' } }),
     event({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Cz' } }), event({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'eść' } }), say('Cześć'));
   assert.deepEqual(sent.filter((m) => m.type === 'delta').map((m) => m.text), ['Cz', 'eść']);
@@ -99,12 +99,31 @@ test('wynik turn: komenda lokalna, przerwanie i błąd', () => {
   feed(success('Kontekst: 12%'));
   assert.deepEqual([last().type, last().text], ['say', 'Kontekst: 12%']);
   feed(use('1', 'Bash', { command: 'sleep 9' }));
-  world.markInterrupted();
+  world.stop('player');
   feed({ type: 'result', subtype: 'error_during_execution', errors: ['aborted'] });
   assert.deepEqual([last().text, last().urgent], ['Praca przerwana.', false]);
   assert.equal(entries().some((e) => e.type === 'tool' && e.state === 'running'), false);
   feed({ type: 'result', subtype: 'error_during_execution', errors: ['Brak limitu'] });
   assert.deepEqual([last().text, last().urgent], ['Brak limitu', true]);
+});
+
+test('przerwana praca nie woła do zwoju, a następna tura znosi znak postoju', () => {
+  const { world, feed, entries } = game();
+  const aborted = { type: 'result', subtype: 'error_during_execution', errors: [] };
+  const { quest } = world;
+  world.prompt('Zrób to', null);
+  feed(say('Zaczynam od'), started('a1', 'Explore'));
+  world.stop('player');
+  // Resztki tej samej tury nie mogą udawać nowej.
+  feed(event({ type: 'message_start' }), { type: 'system', subtype: 'task_notification', task_id: 'a1', status: 'stopped', summary: '' }, aborted);
+  assert.deepEqual([quest.state, quest.stopped, quest.unread], ['ready', 'player', []]);
+  assert.equal(entries().some((e) => e.type === 'say' && e.final), false);
+  // Turę zaczętą przez koniec komendy w tle też widać jako nową pracę.
+  feed(event({ type: 'message_start' }));
+  assert.deepEqual([quest.state, quest.stopped], ['busy', null]);
+  world.stop('player');
+  feed(say('Zdążyłem'), success('Zdążyłem'));
+  assert.deepEqual([quest.stopped, quest.unread.length], [null, 1], 'gotowa odpowiedź to zwykły zwój');
 });
 
 test('dymek dostaje pierwsze zdanie bez znaczników', () => {

@@ -59,6 +59,9 @@ export function moodOf(state: State, quest: Quest): { tone: 'call' | 'news' | 'w
     const place = hero?.status === 'working' ? placeName(hero.location) : tr('rozmyśla', 'thinking');
     return { tone: 'work', text: crew ? tr(`${place}, pomocników: ${crew}`, `${place}, helpers: ${crew}`) : place };
   }
+  const { stopped } = quest;
+  // Przerwana praca nie udaje skończonej, nawet gdy leży tu jeszcze zwój z poprzedniej tury.
+  if (stopped) return { tone: quest.unread.length ? 'news' : 'calm', text: stopped === 'limit' ? tr('zatrzymane na limicie', 'stopped at the limit') : tr('przerwane, czeka na prompt', 'interrupted, waits for a prompt') };
   if (quest.unread.length) return { tone: 'news', text: tr('skończone, przeczytaj', 'done, read it') };
   if (quest.state === 'waking') return { tone: 'calm', text: tr('budzi się', 'waking up') };
   return { tone: 'calm', text: quest.state === 'asleep' ? tr('śpi, obudzi go prompt', 'asleep, a prompt wakes it') : tr('czeka na zadanie', 'waiting for a task') };
