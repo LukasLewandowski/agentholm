@@ -73,7 +73,7 @@ test('oba okna: liczy się to, które trzyma dłużej, a zgoda obejmuje oba', ()
   assert.equal(decide(choose(tally, 'week', 95), NOW)?.window, 'fiveHour');
   assert.equal(decide(tally, SOON)?.window, 'week', 'odnowienie krótszego okna nie wystarcza');
   assert.equal(decide(lift(tally, NOW), NOW), null);
-  assert.match(whyStopped(decide(tally, NOW)!), /Tydzień planu Claude zużyty w 91%.*próg to 90%.*Odnowi się/);
+  assert.match(whyStopped(decide(tally, NOW)!), /Tydzień planu Claude zużyty w 91%.*próg to 90%.*Limit odnowi się/);
 });
 
 test('liczby z obu źródeł, także niepełne, i konto bez limitów', () => {

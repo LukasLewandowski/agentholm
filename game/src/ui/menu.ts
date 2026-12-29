@@ -2,7 +2,7 @@ import { LANGS, type Lang, lang, switchLang, tr } from '../../../shared/lang.ts'
 import { supportLink } from '../../../shared/support.ts';
 import { QUALITIES, type Quality, type QualityName } from '../../../src/world/render/quality.ts';
 import type { SceneSettings, Stage } from '../../../src/world/stage.ts';
-import { type Allowance, SHARES, type Share, WINDOWS, type WindowKey, moment, percent } from '../../shared/allowance.ts';
+import { type Allowance, SHARES, type Share, WINDOWS, type WindowKey, percent, renews } from '../../shared/allowance.ts';
 import type { EngineKind, Engines } from '../../shared/protocol.ts';
 import { type Prefs, VIEWS, type ViewName, prefs, setPrefs } from '../prefs.ts';
 import { button, el, modal, select, write } from './dom.ts';
@@ -87,7 +87,7 @@ export class Menu {
     const { use } = this.actions.allowance();
     for (const key of WINDOWS) {
       const now = use[key];
-      write(this.uses[key], now ? `${tr('teraz', 'now')} ${percent(now.used)}${now.resetsAt ? `, ${tr('odnowi się', 'renews')} ${moment(now.resetsAt)}` : ''}` : tr('Zużycie pokaże się, gdy Claude zacznie pracować.', 'The use shows up when Claude starts to work.'));
+      write(this.uses[key], now ? `${tr('teraz', 'now')} ${percent(now.used)}${now.resetsAt ? `, ${renews(now.resetsAt)}` : ''}` : tr('Zużycie pokaże się, gdy Claude zacznie pracować.', 'The use shows up when Claude starts to work.'));
     }
   }
 

@@ -27,6 +27,8 @@ export class Board {
   private fork = el('span', 'fork');
   private go = button(tr('Wyrusz', 'Set out'), '⌘ Enter', () => {}, 'yes');
   private problem = el('p', 'trouble');
+  /** Zadanie, którego serwer nie przyjął. Czeka tu na następne otwarcie tablicy. */
+  private refused = '';
   private known: Promise<Project[]> = Promise.resolve([]);
   private chosen: Survey | null = null;
   /** Ścieżka worktree, 'new' albo główny folder. */
@@ -83,7 +85,8 @@ export class Board {
     if (this.root.open) return;
     this.picked++;
     this.chosen = null;
-    this.filter.value = this.task.value = this.branch.value = '';
+    this.filter.value = this.branch.value = '';
+    this.task.value = this.refused;
     this.named = false;
     this.drawPlan();
     this.root.showModal();
@@ -200,8 +203,10 @@ export class Board {
     this.go.disabled = true;
     try {
       await this.actions.embark({ act: 'embark', path: fresh ? this.chosen.path : this.place, task: this.task.value, branch, from: fresh ? this.from : null, resume: this.resume });
+      this.refused = '';
       this.root.close();
     } catch (error) {
+      this.refused = this.task.value;
       this.complain(error);
     } finally {
       this.go.disabled = false;

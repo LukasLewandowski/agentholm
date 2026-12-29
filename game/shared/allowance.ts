@@ -40,16 +40,16 @@ export interface Allowance {
 /** W dół, bo 79,6% to jeszcze nie 80%. */
 export const percent = (used: number): string => `${Math.floor(used)}%`;
 
+const isToday = (at: number) => new Date(at).toDateString() === new Date().toDateString();
+
 /** Godzina, a gdy to nie dziś, także dzień tygodnia. */
-export function moment(at: number): string {
-  const today = new Date(at).toDateString() === new Date().toDateString();
-  return new Date(at).toLocaleString(locale(), { ...(!today && { weekday: 'short' }), hour: '2-digit', minute: '2-digit' });
-}
+export const moment = (at: number): string => new Date(at).toLocaleString(locale(), { ...(!isToday(at) && { weekday: 'short' }), hour: '2-digit', minute: '2-digit' });
+
+export const renews = (at: number): string => (isToday(at) ? tr(`odnowi się o ${moment(at)}`, `renews at ${moment(at)}`) : tr(`odnowi się: ${moment(at)}`, `renews ${moment(at)}`));
 
 /** Dlaczego nikt nie pracuje i jak długo to potrwa. */
 export function whyStopped({ window, used, share, until }: Stop): string {
-  const [now, when] = [percent(used), until && moment(until)];
-  return window === 'week'
-    ? tr(`Tydzień planu Claude zużyty w ${now}, a Twój próg to ${share}%. ${when ? `Odnowi się: ${when}.` : 'Praca ruszy po odnowieniu.'}`, `${now} of the Claude plan for this week is used, and you stop at ${share}%. ${when ? `It renews ${when}.` : 'Work can go on after it renews.'}`)
-    : tr(`Plan Claude zużyty w ${now}, a Twój próg to ${share}%. ${when ? `Odnowi się: ${when}.` : 'Praca ruszy po odnowieniu.'}`, `${now} of the Claude plan is used, and you stop at ${share}%. ${when ? `It renews ${when}.` : 'Work can go on after it renews.'}`);
+  const plan = window === 'week' ? tr('Tydzień planu Claude', 'of this week’s Claude plan') : tr('Plan Claude', 'of the Claude plan');
+  const when = until ? tr(`Limit ${renews(until)}.`, `It ${renews(until)}.`) : tr('Praca może ruszyć, gdy limit się odnowi.', 'Work can go on when it renews.');
+  return tr(`Zatrzymane. ${plan} zużyty w ${percent(used)}, a Twój próg to ${share}%. ${when}`, `Stopped. ${percent(used)} ${plan} is used, and you chose to stop at ${share}%. ${when}`);
 }

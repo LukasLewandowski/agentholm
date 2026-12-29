@@ -338,7 +338,7 @@ export class Guild {
   /** Wyjątek trafia na ekran gracza, a jego tekst zostaje w polu. */
   private refuse(): void {
     this.reckon();
-    if (this.stop) throw new Error(`${whyStopped(this.stop)} ${tr('Klawisz L pozwala pracować mimo to.', 'Press L to go on anyway.')}`);
+    if (this.stop) throw new Error(`${whyStopped(this.stop)} ${tr('Esc, a potem L: pracuj mimo to.', 'To go on anyway, press Esc and then L.')}`);
   }
 
   /** Raz na minutę, dopóki ktoś pracuje, i tylko przez proces, który już działa. */

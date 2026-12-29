@@ -32,6 +32,17 @@ test('próg z menu zatrzymuje wyprawy, a prompt wraca do pola, dopóki gracz nie
   assert.equal(await field.inputValue(), 'Popraw testy, zanim pójdziesz dalej');
   await page.keyboard.press('Escape');
 
+  await page.keyboard.press('b');
+  await page.locator('.projects button', { hasText: 'sklep' }).click();
+  await page.getByLabel('Zadanie').fill('Dodaj rabaty');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await page.locator('.board .trouble', { hasText: 'Twój próg to 60%' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('b');
+  await page.locator('.projects button', { hasText: 'sklep' }).click();
+  assert.equal(await page.getByLabel('Zadanie').inputValue(), 'Dodaj rabaty', 'zadanie czeka na tablicy');
+  await page.keyboard.press('Escape');
+
   await page.keyboard.press('l');
   await line.getByText(/próg 60% pominięty do/).waitFor();
   assert.equal(await line.getByRole('button').isVisible(), false);

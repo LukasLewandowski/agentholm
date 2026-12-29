@@ -88,7 +88,7 @@ test('na progu stają wszyscy, którzy pracują, i to tylko raz', { timeout: 10_
   assert.equal(now(guild).quests.find((q) => q.id === idle)!.stopped, null);
   for (const quest of [a, b]) {
     const [why, ...more] = await notices(guild, quest);
-    assert.match(why!, /próg to 80%.*Odnowi się/);
+    assert.match(why!, /próg to 80%.*Limit odnowi się/);
     assert.deepEqual(more, []);
   }
   assert.deepEqual(await notices(guild, idle), []);
@@ -116,7 +116,7 @@ test('w czasie postoju prompt i zadanie wracają z powodem, a „Pracuj mimo to�
   await until(() => now(guild).allowance.use.fiveHour);
   await stopAt(guild, 80);
   await until(() => now(guild).quests[0]!.state === 'ready');
-  await assert.rejects(prompt(guild, quest), /zużyty w 85%, a Twój próg to 80%.*L pozwala/);
+  await assert.rejects(prompt(guild, quest), /zużyty w 85%, a Twój próg to 80%.*potem L/);
   await assert.rejects(embark(guild, 'Nowe zadanie'), /zużyty w 85%/);
   assert.equal(now(guild).quests.length, 1);
   await guild.act({ act: 'onward' });

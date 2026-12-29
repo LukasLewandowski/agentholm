@@ -73,7 +73,7 @@ export function moodOf(state: State, quest: Quest): { tone: 'call' | 'news' | 'w
 /** Zużycie planu pod rycerzem. null: nie ma o czym mówić, bo gracz nie wybrał progu, a Claude nie ostrzega. */
 export function limitOf({ limit, allowance }: State): { text: string; stopped: boolean } | null {
   const { choice, use, lifted, metered, stop } = allowance;
-  if (stop) return { text: tr(`Zatrzymane. ${whyStopped(stop)}`, `Stopped. ${whyStopped(stop)}`), stopped: true };
+  if (stop) return { text: whyStopped(stop), stopped: true };
   const when = limit?.resetsAt ? `, ${tr('odnowi się', 'renews')} ${new Date(limit.resetsAt * 1000).toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
   if (limit?.blocked) return { text: tr(`Limit planu Claude wyczerpany${when}`, `Claude plan limit used up${when}`), stopped: false };
   // Przy dwóch progach liczy się ten, do którego jest bliżej.
