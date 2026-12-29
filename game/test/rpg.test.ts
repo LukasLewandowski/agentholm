@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { RELICS, TALENTS, canLearn, growthOf, levelOf, newHero, pickRelic, rankOf, rarityFor, talentPoints, xpForLevel } from '../shared/rpg.ts';
+import { promise } from '../src/ui/finish.ts';
+import { RELICS, TALENTS, canLearn, growthOf, levelOf, newHero, pickRelic, rankOf, rarityFor, rarityLeft, talentPoints, xpForLevel } from '../shared/rpg.ts';
 
 test('poziomy: pasek zaczyna od zera i każdy następny wymaga więcej', () => {
   assert.deepEqual(levelOf(0), { level: 1, into: 0, needed: 120 });
@@ -37,4 +38,18 @@ test('obóz rośnie od ukończonej pracy', () => {
   assert.deepEqual(growthOf(hero), { forge: 0, arena: 0, portal: 0, library: 0, tavern: 0 });
   Object.assign(hero.tally, { commit: 12, tests: 30, mended: 20, pr: 1 });
   assert.deepEqual(growthOf(hero), { forge: 2, arena: 3, portal: 1, library: 0, tavern: 0 });
+});
+
+test('koniec wyprawy obiecuje relikt, który gracz naprawdę dostanie', () => {
+  const all = (...rarities: string[]) => Object.keys(RELICS).filter((id) => rarities.includes(RELICS[id]!.rarity));
+  for (const owned of [[], all('epic'), all('epic', 'rare'), all('common', 'rare', 'epic')]) {
+    for (const xp of [0, 120, 300, 900]) {
+      const given = pickRelic(owned, rarityFor(xp), 0.5);
+      assert.equal(rarityLeft(owned, rarityFor(xp)), given && RELICS[given]!.rarity);
+    }
+  }
+  assert.match(promise(300, []), /jeszcze \d+ i relikt \(epicki\)\.$/);
+  assert.match(promise(300, all('epic')), /relikt \(rzadki\)/);
+  assert.match(promise(300, all('common', 'rare', 'epic')), /Wszystkie relikty, na które stać tę wyprawę, już masz\.$/);
+  assert.match(promise(0, all('common')), /doświadczenia, o ile/);
 });

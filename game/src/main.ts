@@ -201,7 +201,7 @@ function onward(): void {
 function finish(): void {
   const { quest } = state;
   if (!quest) return;
-  askFinish(quest, server.ask({ act: 'changes', quest: quest.id }), async (success, removeWorktree) => {
+  askFinish(quest, state.hero.relics, server.ask({ act: 'changes', quest: quest.id }), async (success, removeWorktree) => {
     const { relic } = await server.ask({ act: 'finish', quest: quest.id, success, removeWorktree });
     sound.play(relic ? 'relic' : 'depart');
     if (relic) showReward(relic, () => act({ act: 'wear', slot: relic.split('-')[0] as 'cloak' | 'blade' | 'aura', relic }));
