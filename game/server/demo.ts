@@ -267,6 +267,9 @@ export function demoAgent(pace = 1): RunAgent {
     let turn = 0;
     let calls = 0;
     let effort = 'high';
+    /** Pamięć rozmowy: rośnie z każdą wypowiedzią i narzędziem, a /compact ją skraca. */
+    let memory = 24_000;
+    const weigh = (tokens: number) => ({ input_tokens: memory += tokens, output_tokens: 0 });
     /** Bieżąca tura. Przerwanie odrzuca wszystkie jej oczekiwania i wycofuje prośby, tak jak robi to SDK. */
     let stop = new AbortController();
     const tasks = new Set<string>();
@@ -276,7 +279,7 @@ export function demoAgent(pace = 1): RunAgent {
       if (tasks.delete(task)) send({ type: 'system', subtype: 'task_notification', task_id: task, status, summary });
     };
     const began = (id: string, name: string, input: object, agent?: string) => {
-      send({ type: 'assistant', parent_tool_use_id: agent ? 'wezwanie' : null, agent_id: agent, message: { content: [{ type: 'tool_use', id, name, input }] } });
+      send({ type: 'assistant', parent_tool_use_id: agent ? 'wezwanie' : null, agent_id: agent, message: { content: [{ type: 'tool_use', id, name, input }], ...(agent ? {} : { usage: weigh(9000) }) } });
       plan.spend();
       send({ type: 'rate_limit_event', rate_limit_info: plan.event });
     };
@@ -294,7 +297,7 @@ export function demoAgent(pace = 1): RunAgent {
           send({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: word } } });
           await wait(0.03);
         }
-        send({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text }] } });
+        send({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text }], usage: weigh(1500) } });
       },
       async use(name, input, seconds, output = 'ok', failed = false) {
         const id = `narzedzie-${++calls}`;
@@ -344,6 +347,12 @@ export function demoAgent(pace = 1): RunAgent {
           send({ type: 'result', subtype: 'success', result: known ? `Set effort level to ${wanted}` : `Unknown option: ${wanted}. Options: ${EFFORTS.join(', ')}`, is_error: false });
           continue;
         }
+        if (typeof message.content === 'string' && message.content.startsWith('/compact')) {
+          memory = 18_000;
+          send({ type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'manual', pre_tokens: 0 } });
+          send({ type: 'result', subtype: 'success', result: '', is_error: false });
+          continue;
+        }
         const land = landAt(options.cwd ?? '');
         const script = turn++ ? encore(land.tale) : land.script;
         await script(stage).then(
@@ -378,7 +387,7 @@ export function demoAgent(pace = 1): RunAgent {
       stopTask: async (id) => finish(id, 'stopped', tr('Odesłany', 'Sent away')),
       setModel: async () => {},
       setPermissionMode: async () => {},
-      getContextUsage: async () => ({ totalTokens: 24_000 + turn * 18_000, maxTokens: 200_000 }),
+      getContextUsage: async () => ({ totalTokens: memory, maxTokens: 200_000 }),
       getSettings: async () => ({ applied: { effort } }),
       usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => plan.answer,
       close: () => {

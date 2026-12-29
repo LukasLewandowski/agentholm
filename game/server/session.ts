@@ -56,6 +56,8 @@ export class Session {
   private pending = new Map<string, Pending>();
   private knowledge: Lore | null = null;
   private closing = false;
+  /** Rozmiar okna pamięci Claude Code zna na pewno dopiero po pierwszej odpowiedzi modelu; wcześniej zgaduje. */
+  private sized = false;
 
   constructor(options: SessionOptions) {
     this.options = options;
@@ -85,7 +87,7 @@ export class Session {
     const { run, cwd } = this.options;
     const { quest } = this.world;
     const inbox = new Inbox();
-    this.closing = false;
+    this.closing = this.sized = false;
     if (quest.state === 'asleep') this.world.update({ state: 'waking' });
     const stream = run({
       prompt: inbox,
@@ -156,6 +158,7 @@ export class Session {
     if (this.stream) {
       await this.start();
       if (model) await this.stream.setModel(model);
+      if (model) this.sized = false;
       if (mode) await this.stream.setPermissionMode(mode);
       // Każdy model ma własny poziom effort.
       if (model) void this.gauge(this.stream);
@@ -223,6 +226,7 @@ export class Session {
         // Wynik przed końcem startu to tylko powód porażki. O niej opowie wake().
         if (message.type === 'result' && this.starting) continue;
         this.world.handle(message);
+        this.follow(stream, message);
         if (message.type !== 'result') continue;
         void this.measure(stream);
         void this.gauge(stream);
@@ -244,9 +248,23 @@ export class Session {
     for (const request of [...this.pending.values()]) request.settle({ behavior: 'deny', message: tr('Sesja się skończyła.', 'The session is over.') });
   }
 
+  /** Pamięć rośnie z każdą odpowiedzią, a nie dopiero na koniec tury, która potrafi trwać pół godziny. */
+  private follow(stream: AgentStream, message: SDKMessage): void {
+    if (message.type === 'system' && message.subtype === 'compact_boundary') return void this.measure(stream);
+    const used = weightOf(message);
+    if (!used) return;
+    const { context } = this.world.quest;
+    if (context && context.used !== used) this.world.update({ context: { used, max: context.max } });
+    if (this.sized) return;
+    this.sized = true;
+    void this.measure(stream);
+  }
+
   private async measure(stream: AgentStream): Promise<void> {
     const usage = await stream.getContextUsage({ detail: 'summary' }).catch(() => null);
-    if (usage && this.stream === stream) this.world.update({ context: { used: usage.totalTokens, max: usage.maxTokens } });
+    if (!usage || this.stream !== stream) return;
+    const known = this.sized ? null : this.world.quest.context;
+    this.world.update({ context: { used: usage.totalTokens, max: known?.max ?? usage.maxTokens } });
   }
 
   /** Pytamy samo Claude Code, zamiast czytać komendę /effort: tylko ono wie, co naprawdę obowiązuje. */
@@ -304,6 +322,15 @@ class Inbox implements AsyncIterable<SDKUserMessage> {
       else await new Promise<void>((wake) => { this.wake = wake; });
     }
   }
+}
+
+/** Ile tokenów ma rozmowa po tej odpowiedzi głównego agenta. 0: to nie odpowiedź modelu albo mówi subagent. */
+function weightOf(message: SDKMessage): number {
+  if ((message.type !== 'assistant' && message.type !== 'stream_event') || message.parent_tool_use_id || ('agent_id' in message && message.agent_id)) return 0;
+  // Wypowiedź przychodzi, zanim policzono jej słowa. Pełną liczbę podaje dopiero koniec strumienia.
+  const usage = message.type === 'assistant' ? message.message.usage : message.event.type === 'message_delta' ? message.event.usage : null;
+  if (usage?.input_tokens == null) return 0;
+  return usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.output_tokens ?? 0);
 }
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
