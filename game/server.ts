@@ -11,6 +11,7 @@ import { openBrowser } from '../server/guard.ts';
 import type { Ask } from './server/acts.ts';
 import { demoAgent, demoLands, openDemo } from './server/demo.ts';
 import { findEngines } from './server/engine.ts';
+import { macAwake } from './server/awake.ts';
 import { createGame } from './server/game.ts';
 import { realLands } from './server/lands.ts';
 import { Store } from './server/store.ts';
@@ -99,7 +100,7 @@ const store = new Store(values.demo ? null : join(home, 'gra.json'));
 if (store.trouble) console.error(store.trouble);
 const { app, guild } = createGame({
   staticDir, store, demo: values.demo, engines: await findEngines(store.data.engine),
-  ...(values.demo ? { run: demoAgent(), lands: demoLands } : { run: query, lands: realLands }),
+  ...(values.demo ? { run: demoAgent(), lands: demoLands } : { run: query, lands: realLands, awake: macAwake() }),
 });
 if (!values.demo && !guild.engines.installed && !guild.engines.bundled) console.error(tr('Nie widzę Claude Code. Zainstaluj je albo uruchom npm install w folderze gry.', 'Claude Code not found. Install it or run npm install in the game folder.'));
 

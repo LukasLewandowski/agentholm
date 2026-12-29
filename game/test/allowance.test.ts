@@ -18,6 +18,17 @@ test('poniżej progu praca trwa, a na progu i powyżej staje', () => {
   assert.equal(decide(at(100, { choice: { fiveHour: null, week: null } }), NOW), null, 'bez progu nikt nikogo nie zatrzymuje');
 });
 
+test('bez progu staje dopiero odmowa, i tylko gdy praca ma sama ruszyć po odnowieniu', () => {
+  const refusal = fromEvent({ status: 'rejected', rateLimitType: 'five_hour', resetsAt: SOON / 1000, unifiedWindows: { five_hour: { utilization: 0.99, resetsAt: SOON / 1000 }, seven_day: { utilization: 0.4, resetsAt: MONDAY / 1000 } } });
+  const tally = see(newTally(), refusal);
+  assert.deepEqual(decide(tally, NOW), { window: 'fiveHour', used: 100, share: 100, until: SOON });
+  assert.match(whyStopped(decide(tally, NOW)!, true), /zużyty w całości.*ruszą same/);
+  assert.equal(decide({ ...tally, resume: false }, NOW), null);
+  const later = see(tally, { fiveHour: { used: 100, resetsAt: SOON } }, NOW + 5 * MINUTE);
+  assert.notEqual(decide(later, NOW + 5 * MINUTE), null, 'zwykła odpowiedź o zużyciu nie znosi odmowy');
+  assert.equal(decide(see(later, { fiveHour: { used: 1, resetsAt: SOON + 300 * MINUTE } }, SOON), SOON), null, 'nowe okno zaczyna od zera');
+});
+
 test('postój kończy się razem z oknem, a stara liczba już się nie liczy', () => {
   const tally = at(85);
   assert.notEqual(decide(tally, SOON - 1), null);

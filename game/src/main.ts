@@ -138,6 +138,7 @@ const start = startScreen();
 const menu = new Menu(stage, {
   engine: (kind) => act({ act: 'engine', kind }), engines: () => state.engines,
   share: (window, share) => act({ act: 'share', window, share }), allowance: () => state.allowance,
+  resume: (on) => act({ act: 'resume', on }), awake: (on) => act({ act: 'awake', on }), isAwake: () => state.awake,
   leave: start ? () => { location.href = start; } : null,
 });
 const hud = new Hud(face, { pick: (quest) => (quest === state.active ? greet(quest) : pick(quest)), embark, read: () => reader.openLatest(), trial: () => trial.begin(), sheet: () => sheet.open(state.hero), menu: () => menu.open(), onward });
@@ -300,10 +301,10 @@ function receive(message: ServerMessage): void {
       });
       break;
     }
-    case 'engines': menu.refresh(); break;
+    case 'engines': case 'awake': menu.refresh(); break;
     case 'allowance':
       menu.refreshUse();
-      if (state.allowance.stop && !stopped) announce(tr('Agentholm: praca zatrzymana', 'Agentholm: work stopped'), whyStopped(state.allowance.stop), null);
+      if (state.allowance.stop && !stopped) announce(tr('Agentholm: praca zatrzymana', 'Agentholm: work stopped'), whyStopped(state.allowance.stop, state.allowance.resume), null);
       break;
   }
   if (message.type === 'quest' || message.type === 'gone') callToScrolls();

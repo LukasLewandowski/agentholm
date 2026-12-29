@@ -59,6 +59,9 @@ export const ACT = z.discriminatedUnion('act', [
   z.object({ act: z.literal('engine'), kind: z.enum(['installed', 'bundled']) }),
   /** Przy jakim zużyciu planu wszyscy stają; null: nigdy. */
   z.object({ act: z.literal('share'), window: z.enum(WINDOWS), share: z.literal(SHARES).nullable() }),
+  /** Czy po odnowieniu okna przerwane wyprawy mają ruszyć same. */
+  z.object({ act: z.literal('resume'), on: z.boolean() }),
+  z.object({ act: z.literal('awake'), on: z.boolean() }),
   /** Pracuj mimo osiągniętego progu, aż okno się odnowi. */
   z.object({ act: z.literal('onward') }),
 ]);

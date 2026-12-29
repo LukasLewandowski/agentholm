@@ -12,7 +12,8 @@ export class State {
   hero: Hero = newHero();
   engines: Engines = { chosen: 'installed', installed: null, bundled: null };
   limit: Limit | null = null;
-  allowance: Allowance = { choice: { fiveHour: null, week: null }, use: { fiveHour: null, week: null }, lifted: { fiveHour: null, week: null }, metered: true, stop: null };
+  allowance: Allowance = { choice: { fiveHour: null, week: null }, use: { fiveHour: null, week: null }, lifted: { fiveHour: null, week: null }, metered: true, resume: true, stop: null };
+  awake = true;
   outfit: Outfit = { model: null, effort: null, mode: 'default' };
   models: Model[] = [];
   demo = false;
@@ -33,7 +34,7 @@ export class State {
       case 'snapshot':
         this.quests = new Map(message.quests.map((q) => [q.id, q]));
         this.actors = new Map(message.actors.map((a) => [a.id, a]));
-        ({ petitions: this.petitions, hero: this.hero, engines: this.engines, limit: this.limit, allowance: this.allowance, outfit: this.outfit, models: this.models, demo: this.demo } = message);
+        ({ petitions: this.petitions, hero: this.hero, engines: this.engines, limit: this.limit, allowance: this.allowance, awake: this.awake, outfit: this.outfit, models: this.models, demo: this.demo } = message);
         break;
       case 'quest': this.quests.set(message.quest.id, message.quest); break;
       case 'farewell':
@@ -50,6 +51,7 @@ export class State {
       case 'limit': this.limit = message.limit; break;
       case 'outfit': ({ outfit: this.outfit, models: this.models } = message); break;
       case 'allowance': this.allowance = message.allowance; break;
+      case 'awake': this.awake = message.awake; break;
     }
   }
 }
@@ -88,7 +90,10 @@ export function moodOf(state: State, quest: Quest): { tone: 'call' | 'news' | 'w
   // Przerwana praca nie udaje skończonej, nawet gdy leży tu jeszcze zwój z poprzedniej tury.
   const background = backgroundOf(state, quest);
   const scroll = scrollOf(state, quest) !== null;
-  if (stopped === 'limit') return { tone: scroll ? 'news' : 'calm', text: tr('zatrzymane na limicie', 'stopped at the limit') };
+  if (stopped === 'limit') {
+    const later = state.allowance.stop && state.allowance.resume ? tr(', ruszy po odnowieniu', ', goes on when it renews') : '';
+    return { tone: scroll ? 'news' : 'calm', text: tr('zatrzymane na limicie', 'stopped at the limit') + later };
+  }
   if (background) {
     // Komenda w tle przeżywa postój, ale tura, którą zacznie jej koniec, już nie.
     if (state.allowance.stop) return { tone: 'work', text: `${background}, ${tr('potem stop na limicie', 'then the limit stops it')}` };
@@ -103,7 +108,7 @@ export function moodOf(state: State, quest: Quest): { tone: 'call' | 'news' | 'w
 /** Zużycie planu pod rycerzem. null: nie ma o czym mówić, bo gracz nie wybrał progu, a Claude nie ostrzega. */
 export function limitOf({ limit, allowance }: State): { text: string; stopped: boolean } | null {
   const { choice, use, lifted, metered, stop } = allowance;
-  if (stop) return { text: whyStopped(stop), stopped: true };
+  if (stop) return { text: whyStopped(stop, allowance.resume), stopped: true };
   const when = limit?.resetsAt ? `, ${tr('odnowi się', 'renews')} ${new Date(limit.resetsAt * 1000).toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : '';
   if (limit?.blocked) return { text: tr(`Limit planu Claude wyczerpany${when}`, `Claude plan limit used up${when}`), stopped: false };
   // Przy dwóch progach liczy się ten, do którego jest bliżej.

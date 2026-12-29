@@ -15,11 +15,21 @@ test('próg z menu zatrzymuje wyprawy, a prompt wraca do pola, dopóki gracz nie
   await page.locator('.row', { hasText: 'Okno pięciogodzinne' }).getByText(/teraz 6\d%, odnowi się/).waitFor();
   await page.getByLabel('Zatrzymaj przy: Okno pięciogodzinne').selectOption('90');
   await line.getByText(/^Plan Claude: 6\d%, stop przy 90%$/).waitFor();
+  const resume = page.getByRole('switch', { name: 'Pracuj dalej po odnowieniu' });
+  assert.equal(await resume.isChecked(), true);
+  await resume.uncheck();
+  await resume.check();
+  if (process.platform === 'darwin') {
+    const awake = page.getByRole('switch', { name: 'Nie usypiaj Maca' });
+    assert.equal(await awake.isChecked(), true);
+    await awake.uncheck();
+  }
   await page.getByLabel('Zatrzymaj przy: Okno pięciogodzinne').selectOption('60');
+  assert.equal(await resume.isChecked(), true);
   await page.keyboard.press('Escape');
 
-  await line.getByText(/^Zatrzymane\..*próg to 60%/).waitFor();
-  await page.locator('.quest .status', { hasText: 'zatrzymane na limicie' }).waitFor();
+  await line.getByText(/^Zatrzymane\..*próg to 60%.*ruszą same/).waitFor();
+  await page.locator('.quest .status', { hasText: 'zatrzymane na limicie, ruszy po odnowieniu' }).waitFor();
   assert.equal(state().quests[0]!.state, 'ready');
   assert.equal(await page.locator('.bubble', { hasText: 'Mam zwój' }).filter({ visible: true }).count(), 0);
 
