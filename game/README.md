@@ -49,6 +49,7 @@ Each quest has its own model and permission mode, which you change above the con
 | `G` | changes in files |
 | `T` / `N` | allow / deny the request on screen |
 | `P` | interrupt Claude |
+| `L` | go on after a stop at your plan limit |
 | `WASD`, `Shift` | walk, dodge |
 | `↑` `↓`, `←` `→` | walk forward or back, turn the knight and the view; `Shift` with a side arrow dodges to that side |
 | `E` or a click | talk to someone or use what is next to you |
@@ -108,6 +109,10 @@ Experience comes only from finished work that the game can see in Claude Code's 
 
 Both use the same login, settings and conversations. If the chosen one does not start, the game tries the other and tells you why.
 
+## Stop at a share of your plan
+
+In the same tab, "Stop at" sets a share of the Claude plan, for the five-hour window and for the week. When the use reaches it, all quests stop as with `P`, also with no browser tab open, and nothing starts until the window renews. `L` or "Go on anyway" lifts the stop until then. The use counts the whole account, also work in the terminal. Background commands keep running, because they use no tokens. The demo has made-up numbers to try it with.
+
 ## Graphics
 
 `Esc`, then "Graphics". Automatic quality starts from what your graphics card reports and goes down a level when the computer cannot keep up. You can also pick low, medium, high or ultra, or set these separately: scene resolution, edge smoothing, sun and fire shadows, fog, grass, textures, contact shadows, lens effects, a frame limit and the time of day. "Shakes and flashes" turns off camera shake and lightning flashes.
@@ -129,6 +134,7 @@ server/session.ts    one conversation through the Claude Agent SDK
 server/world.ts      its messages → characters, scrolls, requests
 server/deeds.ts      what counts as finished work
 server/lands.ts      repositories, worktrees, changes in files
+server/allowance.ts  when the use of the plan stops the work
 server/engine.ts     installed or bundled Claude Code
 server/app.ts        the page and the WebSocket
 shared/rpg.ts        experience, talents, relics, growth of the encampment

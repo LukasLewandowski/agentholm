@@ -27,6 +27,7 @@ Clips from the built-in demo. [Watch the whole video](https://lukaslewandowski.g
 - **An arena for the wait.** Fight waves of creatures while your agents work. The fight pauses when one of them needs an answer.
 - **Three views.** From above, from behind the knight like in the Gothic games, or through his helmet. `V` switches between them, and the keyboard alone is enough to play.
 - **Your Claude Code or the bundled one.** By default the game runs the Claude Code installed on your computer, so its updates arrive on their own. You can switch in the settings.
+- **A stop before the plan runs out.** Choose a share of your Claude plan, for example 80%, and all quests stop there until the limit renews or you tell them to go on.
 - **Graphics that fit your computer.** Quality adjusts itself, or you pick one of four levels and set resolution, shadows, fog, grass and a frame limit separately.
 
 ![A subagent's report open as a scroll while Claude asks to edit a file](docs/media/en/game.jpg)

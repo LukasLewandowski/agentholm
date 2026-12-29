@@ -27,6 +27,7 @@ Fragmenty wbudowanego demo. [Cały film](https://lukaslewandowski.github.io/agen
 - **Arena na czas czekania.** Walcz z falami stworów, gdy agenci pracują. Walka sama staje, gdy któryś potrzebuje odpowiedzi.
 - **Trzy widoki.** Z góry, zza pleców rycerza jak w grach z serii Gothic albo jego oczami. Przełącza je klawisz `V`, a do gry wystarczy sama klawiatura.
 - **Twoje Claude Code albo wbudowane.** Domyślnie gra używa Claude Code zainstalowanego na komputerze, więc aktualizacje przychodzą same. Zmienisz to w ustawieniach.
+- **Postój, zanim skończy się plan.** Wybierz próg zużycia planu Claude, na przykład 80%, a wszystkie wyprawy staną na nim, dopóki limit się nie odnowi albo nie każesz im pracować dalej.
 - **Grafika na miarę komputera.** Jakość dopasowuje się sama albo wybierasz jeden z czterech poziomów i osobno ustawiasz rozdzielczość, cienie, mgłę, trawę i limit klatek.
 
 ![Raport subagenta otwarty jako zwój, a obok prośba Claude'a o edycję pliku](docs/media/game.jpg)
