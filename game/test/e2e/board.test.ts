@@ -40,3 +40,17 @@ test('w drogę do nowego worktree: tablica mówi, co się dzieje, a po porażce 
   assert.equal(state().quests.length, 1);
   assert.deepEqual(problems, []);
 });
+
+test('na tablicy wygląda na wybrane tylko jedno miejsce', { timeout: 60_000 }, async (t) => {
+  // Przy dwóch gałęziach jest lista „od której”, a jej wybrana pozycja też jest dla CSS zaznaczona.
+  const { page, problems } = await openBoard(t, { survey: async (path) => ({ ...await demoLands.survey(path), bases: ['main', 'develop'] }) });
+  const lit = () => page.locator('.places > label').evaluateAll((rows) => {
+    const colors = rows.map((row) => getComputedStyle(row).backgroundColor);
+    return rows.filter((_, i) => colors.filter((color) => color === colors[i]).length === 1).map((row) => row.querySelector('strong')!.textContent);
+  });
+  assert.ok(await page.locator('.places > label').count() > 2);
+  assert.deepEqual(await lit(), ['Główny folder']);
+  await page.getByText('Nowy worktree').click();
+  assert.deepEqual(await lit(), ['Nowy worktree']);
+  assert.deepEqual(problems, []);
+});
