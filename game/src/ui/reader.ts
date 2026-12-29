@@ -188,7 +188,8 @@ export class Reader {
       if (!still()) return;
       const total = files.reduce((sum, f) => [sum[0]! + f.added, sum[1]! + f.removed], [0, 0]);
       const node = el('div', 'changes',
-        el('div', 'summary', el('p', '', files.length ? `${plural(files.length + hidden, ...FILES)} ${base}, ` : `${tr('Bez zmian', 'No changes')} ${base}.`, ...(files.length ? [el('b', 'plus', `+${total[0]}`), ' ', el('b', 'minus', `−${total[1]}`)] : [])), button(tr('Odśwież', 'Refresh'), null, () => void this.drawChanges())),
+        el('div', 'summary', el('p', '', files.length ? `${plural(files.length + hidden, ...FILES)} ${base}${hidden ? '.' : ', '}` : `${tr('Bez zmian', 'No changes')} ${base}.`, // Suma linii bez pominiętych plików byłaby nieprawdziwa.
+          ...(files.length && !hidden ? [el('b', 'plus', `+${total[0]}`), ' ', el('b', 'minus', `−${total[1]}`)] : [])), button(tr('Odśwież', 'Refresh'), null, () => void this.drawChanges())),
         ...(commits.length ? [el('ul', 'commits', ...commits.map((c) => el('li', '', el('code', '', c.hash), ` ${c.subject}`)))] : []),
         ...files.map((file) => fileNode(file, files.length <= 3)));
       if (hidden) node.append(el('p', 'empty', `${tr('Pominięto', 'Left out')} ${plural(hidden, ...FILES)}, ${tr('bo zmian jest za dużo na jeden ekran', 'because there are too many changes for one screen')}.`));

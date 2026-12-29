@@ -100,12 +100,12 @@ export function parsePatch(diff: string): FileChange[] {
   });
 }
 
-/** Zmiany w folderze: na gałęzi od jej początku, na głównej od ostatniego commita. */
+/** Zmiany w folderze: na gałęzi od miejsca, w którym wyrosła, na głównej od ostatniego commita. */
 export async function changes(cwd: string): Promise<Changes> {
   const branch = (await git(cwd, 'branch', '--show-current')).trim() || null;
-  const main = await mainBranch(cwd);
   const born = await git(cwd, 'rev-parse', '--verify', '-q', 'HEAD').then(() => true, () => false);
-  const fork = born && main && branch !== main.replace(/^origin\//, '') ? (await git(cwd, 'merge-base', main, 'HEAD').catch(() => '')).trim() : '';
+  const root = born ? await rootOf(cwd, branch) : null;
+  const fork = root?.fork ?? '';
   const base = fork || (born ? 'HEAD' : '4b825dc642cb6eb9a060e54bf8d69288fbee4904');
   const [diff, log, loose] = await Promise.all([
     git(cwd, '-c', 'core.quotepath=off', 'diff', '--no-color', '--no-ext-diff', '-M', base),
@@ -117,13 +117,42 @@ export async function changes(cwd: string): Promise<Changes> {
   const known = parsePatch(diff);
   const files = [...known, ...await Promise.all(fresh.slice(0, MAX_CHANGED).map((path) => untracked(top, path)))];
   return {
-    branch, base: fork ? tr(`od gałęzi ${main!.replace(/^origin\//, '')}`, `since branch ${main!.replace(/^origin\//, '')}`) : tr('od ostatniego commita', 'since the last commit'),
+    branch, base: root ? tr(`od gałęzi ${root.name}`, `since branch ${root.name}`) : tr('od ostatniego commita', 'since the last commit'),
     commits: log.split('\n').filter(Boolean).map((line) => ({ hash: line.split('\t')[0]!, subject: line.slice(line.indexOf('\t') + 1) })),
     files: files.slice(0, MAX_CHANGED), hidden: Math.max(0, known.length + fresh.length - MAX_CHANGED),
   };
 }
 
 const exists = (cwd: string, ref: string) => git(cwd, 'rev-parse', '--verify', '-q', ref).then(() => true, () => false);
+
+/** Skąd wyrosła gałąź: commit rozwidlenia i nazwa gałęzi, z którą warto ją porównać. null: to główna albo nie ma z czym. */
+async function rootOf(cwd: string, branch: string | null): Promise<{ name: string; fork: string } | null> {
+  const main = await mainBranch(cwd);
+  if (branch && branch === main?.replace(/^origin\//, '')) return null;
+  let found: { name: string; fork: string; commits: number } | null = null;
+  // Rodzic może być już scalony z główną albo gałąź mogła się na nią przenieść, więc wygrywa bliższe rozwidlenie, a przy remisie rodzic.
+  for (const ref of [branch && await parentOf(cwd, branch), main]) {
+    const fork = ref ? (await git(cwd, 'merge-base', ref, 'HEAD').catch(() => '')).trim() : '';
+    if (!ref || !fork) continue;
+    const commits = Number(await git(cwd, 'rev-list', '--count', `${fork}..HEAD`));
+    if (!found || commits < found.commits) found = { name: ref.replace(/^origin\//, ''), fork, commits };
+  }
+  return found;
+}
+
+/** Gałąź, od której założono tę. Git zapisuje to tylko w dzienniku, a po `git switch -c` trzeba zajrzeć jeszcze do dziennika HEAD. */
+async function parentOf(cwd: string, branch: string): Promise<string | null> {
+  /** Najstarszy wpis, który tak się zaczyna i kończy, bez tych końców. */
+  const first = async (ref: string, start: string, end: string) => {
+    const log = await git(cwd, 'reflog', 'show', '--format=%gs', ref, '--').catch(() => '');
+    return log.split('\n').findLast((line) => line.startsWith(start) && line.endsWith(end))?.slice(start.length, end ? -end.length : undefined);
+  };
+  let from = await first(`refs/heads/${branch}`, 'branch: Created from ', '');
+  if (from === 'HEAD') from = await first('HEAD', 'checkout: moving from ', ` to ${branch}`);
+  const name = from?.replace(/^refs\/(heads|remotes)\//, '');
+  if (!name || name === branch) return null;
+  return await exists(cwd, `refs/heads/${name}`) || await exists(cwd, `refs/remotes/${name}`) ? name : null;
+}
 
 async function mainBranch(cwd: string): Promise<string | null> {
   const remote = (await git(cwd, 'symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD').catch(() => '')).trim();

@@ -30,9 +30,9 @@ export function askFinish(quest: Quest, changes: Promise<Changes>, finish: (succ
     ...(quest.worktree ? [el('label', '', remove, tr(' Usuń też folder worktree. Gałąź i commity zostają.', ' Also delete the worktree folder. The branch and its commits stay.'))] : []),
     problem, el('div', 'actions', ...actions, button(tr('Wróć', 'Back'), 'Esc', () => dialog.close())),
     el('p', 'note', tr('Rozmowa zostaje na dysku. Wrócisz do niej z tablicy wypraw albo z terminala.', 'The conversation stays on disk. You can return to it from the quest board or the terminal.')));
-  changes.then(({ files, base }) => {
+  changes.then(({ files, hidden, base }) => {
     status.textContent = !files.length ? tr('Wszystko jest zapisane w commitach.', 'Everything is saved in commits.')
-      : `${plural(files.length, ['plik zmieniony', 'pliki zmienione', 'plików zmienionych'], ['file changed', 'files changed'])} ${base}. ${tr('Zobaczysz je pod klawiszem G.', 'Press G to see them.')}`;
+      : `${plural(files.length + hidden, ['plik zmieniony', 'pliki zmienione', 'plików zmienionych'], ['file changed', 'files changed'])} ${base}. ${tr('Zobaczysz je pod klawiszem G.', 'Press G to see them.')}`;
   }, () => { status.hidden = true; });
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove());
