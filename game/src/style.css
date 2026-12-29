@@ -207,9 +207,9 @@ pre, .diff { font: 400 calc(13.5px * var(--text)) / 1.55 var(--mono); }
 .list { flex: 1; min-height: 0; margin-top: 7px; padding-top: 9px; overflow-y: auto; border-top: 1px solid var(--brass-dim); display: grid; gap: 3px; align-content: start; }
 .list:empty { display: none; }
 .page { min-width: 0; min-height: 0; padding: 22px 26px 40px; overflow-y: auto; outline: none; scrollbar-color: var(--brass) transparent; }
-.page.waiting::before { content: 'Otwieram rozmowę…'; color: var(--vellum-dim); }
+.page.waiting::before { content: attr(data-waiting); color: var(--vellum-dim); }
 .talk { display: flex; flex-direction: column; gap: 14px; }
-.talk:empty::before { content: 'Tu pojawi się rozmowa. Naciśnij Enter i napisz, co robimy.'; color: var(--vellum-dim); }
+.talk:empty::before { content: attr(data-empty); color: var(--vellum-dim); }
 .deed { padding: 6px 12px 7px; color: #ffe2a6; background: linear-gradient(90deg, #5d441688, transparent); border-left: 3px solid var(--gilt); }
 .deed b { color: #ffd98a; }
 .deed small { margin-left: 9px; }
@@ -245,7 +245,7 @@ pre, .diff { font: 400 calc(13.5px * var(--text)) / 1.55 var(--mono); }
 .tool.plain summary { list-style: none; cursor: default; }
 .tool.plain summary::-webkit-details-marker { display: none; }
 .tool b { font-weight: 600; color: var(--gilt); }
-.tool.running b::after { content: ' trwa'; font-weight: 400; color: var(--vellum-dim); }
+.tool.running b::after { content: ' ' attr(data-running); font-weight: 400; color: var(--vellum-dim); }
 .tool.failed b { color: #f0896a; }
 .tool > :not(summary) { margin-top: 8px; }
 

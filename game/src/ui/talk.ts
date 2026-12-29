@@ -26,6 +26,7 @@ export class Talk {
   constructor(entries: Entry[], onOpen: (id: number) => void, isUnread: (id: number) => boolean) {
     this.onOpen = onOpen;
     this.isUnread = isUnread;
+    this.root.dataset.empty = tr('Tu pojawi się rozmowa. Naciśnij Enter i napisz, co robimy.', 'The conversation will appear here. Press Enter and write what we are doing.');
     for (const entry of entries) this.add(entry);
   }
 
@@ -99,7 +100,9 @@ export class Talk {
         return card;
       }
       case 'tool': {
-        const node = el('details', `tool ${entry.state}`, el('summary', '', el('b', '', entry.tool), entry.detail ? ` ${entry.detail}` : ''));
+        const name = el('b', '', entry.tool);
+        name.dataset.running = tr('trwa', 'running');
+        const node = el('details', `tool ${entry.state}`, el('summary', '', name, entry.detail ? ` ${entry.detail}` : ''));
         if (entry.preview && entry.preview.kind !== 'questions') node.append(renderPreview(entry.preview));
         if (entry.result) node.append(el('pre', 'result', entry.result));
         if (node.children.length === 1) node.classList.add('plain');

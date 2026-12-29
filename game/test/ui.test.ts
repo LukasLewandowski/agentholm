@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Actor, Petition } from '../shared/protocol.ts';
 import { State, limitOf, moodOf, scrollOf } from '../src/state.ts';
@@ -115,6 +117,15 @@ test('słowa na żywo: gotowe są tylko akapity, których nic już nie zmieni', 
   assert.equal(settled('- raz\n\n- dwa'), '', 'lista może się jeszcze ciągnąć');
   assert.equal(settled('```js\na\n\nb'), '', 'pusta linia w kodzie niczego nie zamyka');
   assert.equal(settled('```js\na\n```\n\nDalej'), '```js\na\n```\n\n');
+});
+
+test('CSS nie zna języka gracza, więc żaden napis nie stoi w content', async () => {
+  for (const file of ['../src/style.css', '../../src/style.css', '../../src/start/start.css']) {
+    const css = await readFile(join(import.meta.dirname, file), 'utf8');
+    const texts = [...css.matchAll(/(?<![\w-])content:([^;}]*)/g)].flatMap(([, value]) => value!.match(/'[^']*'|"[^"]*"/g) ?? []);
+    // Klawisz w nawiasie, np. [E], jest w obu językach taki sam. Resztę daje attr(data-…), który ustawia tr().
+    assert.deepEqual(texts.filter((text) => /\p{L}/u.test(text.replace(/\[\p{L}\]/gu, ''))), [], file);
+  }
 });
 
 test('polska odmiana liczebników', () => {

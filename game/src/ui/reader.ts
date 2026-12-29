@@ -72,6 +72,7 @@ export class Reader {
       el('nav', 'scrolls', ...Object.values(this.tabs), this.list), this.page,
     );
     this.list.setAttribute('aria-label', tr('Zwoje', 'Scrolls'));
+    this.page.dataset.waiting = tr('Otwieram rozmowę…', 'Opening the conversation…');
   }
 
   get isOpen(): boolean {
