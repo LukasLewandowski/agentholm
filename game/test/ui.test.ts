@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Actor, Petition } from '../shared/protocol.ts';
 import { State, limitOf, moodOf } from '../src/state.ts';
 import { type Allowance, moment, renews } from '../shared/allowance.ts';
-import { slug } from '../src/ui/board.ts';
+import { fitting, slug } from '../src/ui/board.ts';
 import { setLang } from '../../shared/lang.ts';
 import { plural } from '../src/ui/dom.ts';
 import { lastBreak } from '../src/ui/talk.ts';
@@ -64,6 +64,16 @@ test('zużycie planu pod rycerzem: tylko gdy jest próg albo ostrzeżenie Claude
   put({});
   state.apply({ type: 'limit', limit: { used: 0.91, resetsAt: null, blocked: false } });
   assert.equal(limitOf(state)?.text, 'Limit planu Claude: 91%');
+});
+
+test('wybór z tablicy: model bez danego poziomu effort albo bez trybu „auto” dostaje to, co zna', () => {
+  const model = (value: string, patch: object = {}) => ({ value, id: value, name: value, description: '', efforts: ['low' as const, 'high' as const], auto: true, ...patch });
+  const models = [model('default'), model('maly', { efforts: [], auto: false })];
+  assert.deepEqual(fitting({ model: 'maly', effort: 'high', mode: 'auto' }, models), { model: 'maly', effort: null, mode: 'default' });
+  assert.deepEqual(fitting({ model: null, effort: 'high', mode: 'auto' }, models), { model: null, effort: 'high', mode: 'auto' });
+  assert.equal(fitting({ model: null, effort: 'max', mode: 'plan' }, models).effort, null);
+  // Przed pierwszą wyprawą gra nie zna żadnego modelu.
+  assert.deepEqual(fitting({ model: null, effort: 'max', mode: 'auto' }, []), { model: null, effort: 'max', mode: 'auto' });
 });
 
 test('nazwa gałęzi z polskiego zdania', () => {

@@ -2,7 +2,7 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { tr } from '../../shared/lang.ts';
 import { UNITS, UNIT_FOR_TYPE, leastUsed } from '../../shared/looks.ts';
 import { clip, describeInput, locationForTool, toolLabel } from '../../shared/tools.ts';
-import { type Actor, type Entry, type Limit, MAX_ENTRIES, type Objective, type Petition, type Preview, type Quest, type ServerMessage } from '../shared/protocol.ts';
+import { type Actor, type Entry, type Limit, MAX_ENTRIES, MODES, type Objective, type Petition, type Preview, type Quest, type ServerMessage } from '../shared/protocol.ts';
 import { type Readings, fromEvent } from './allowance.ts';
 import { type Feat, Ledger, makesCommit } from './deeds.ts';
 
@@ -486,7 +486,7 @@ export class World {
   }
 }
 
-export const isMode = (mode: unknown): mode is Quest['mode'] => ['default', 'acceptEdits', 'plan', 'auto'].includes(mode as string);
+export const isMode = (mode: unknown): mode is Quest['mode'] => MODES.some((known) => known === mode);
 
 /** Co pokazać przy narzędziu. `before` dla Write uzupełnia sesja, bo tylko ona czyta dysk. */
 export function previewOf(tool: string, input: unknown): Preview | null {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SHARES, WINDOWS } from '../shared/allowance.ts';
-import { MAX_IMAGES } from '../shared/protocol.ts';
+import { EFFORTS, MAX_IMAGES, MODES } from '../shared/protocol.ts';
 
 const id = z.string().min(1).max(200);
 const path = z.string().trim().min(1).max(4000);
@@ -41,11 +41,13 @@ export const ACT = z.discriminatedUnion('act', [
     /** Rozmowa z Claude Code, którą ta wyprawa ma podjąć. */
     resume: id.nullable().default(null),
     task: z.string().max(400_000).default(''),
+    /** Obowiązują od pierwszego słowa zadania; null: jak w ustawieniach Claude Code. */
+    model: id.nullable().default(null), effort: z.enum(EFFORTS).nullable().default(null), mode: z.enum(MODES).default('default'),
   }),
   /** Drugie uruchomienie gry z terminala: otwórz wyprawę w tym folderze. */
   z.object({ act: z.literal('welcome'), path, resume: id.nullable().default(null) }),
   z.object({ act: z.literal('rename'), quest, title: z.string().trim().min(1).max(200) }),
-  z.object({ act: z.literal('tune'), quest, model: id.optional(), mode: z.enum(['default', 'acceptEdits', 'plan', 'auto']).optional() }),
+  z.object({ act: z.literal('tune'), quest, model: id.optional(), mode: z.enum(MODES).optional() }),
   z.object({ act: z.literal('finish'), quest, success: z.boolean(), removeWorktree: z.boolean().default(false) }),
   z.object({ act: z.literal('lore'), quest }),
   z.object({ act: z.literal('files'), quest, query: z.string().max(500) }),

@@ -1,6 +1,6 @@
 import { locale, tr } from '../../shared/lang.ts';
 import { type Allowance, WINDOWS, moment, percent, whyStopped } from '../shared/allowance.ts';
-import { type Actor, BANNERS, type Engines, type Limit, type Petition, type Quest, type ServerMessage, placeName } from '../shared/protocol.ts';
+import { type Actor, BANNERS, type Engines, type Limit, type Model, type Outfit, type Petition, type Quest, type ServerMessage, placeName } from '../shared/protocol.ts';
 import { type Hero, newHero } from '../shared/rpg.ts';
 
 /** Wszystko, co przeglądarka wie o obozie. Ekran i scena tylko stąd czytają. */
@@ -12,6 +12,8 @@ export class State {
   engines: Engines = { chosen: 'installed', installed: null, bundled: null };
   limit: Limit | null = null;
   allowance: Allowance = { choice: { fiveHour: null, week: null }, use: { fiveHour: null, week: null }, lifted: { fiveHour: null, week: null }, metered: true, stop: null };
+  outfit: Outfit = { model: null, effort: null, mode: 'default' };
+  models: Model[] = [];
   demo = false;
   /** Wyprawa, z którą teraz rozmawiasz. Jej bohater chodzi z Tobą. */
   active: string | null = null;
@@ -30,7 +32,7 @@ export class State {
       case 'snapshot':
         this.quests = new Map(message.quests.map((q) => [q.id, q]));
         this.actors = new Map(message.actors.map((a) => [a.id, a]));
-        ({ petitions: this.petitions, hero: this.hero, engines: this.engines, limit: this.limit, allowance: this.allowance, demo: this.demo } = message);
+        ({ petitions: this.petitions, hero: this.hero, engines: this.engines, limit: this.limit, allowance: this.allowance, outfit: this.outfit, models: this.models, demo: this.demo } = message);
         break;
       case 'quest': this.quests.set(message.quest.id, message.quest); break;
       case 'farewell':
@@ -45,6 +47,7 @@ export class State {
       case 'hero': case 'deed': this.hero = message.hero; break;
       case 'engines': this.engines = message.engines; break;
       case 'limit': this.limit = message.limit; break;
+      case 'outfit': ({ outfit: this.outfit, models: this.models } = message); break;
       case 'allowance': this.allowance = message.allowance; break;
     }
   }

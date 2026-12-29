@@ -60,7 +60,7 @@ async function setup(t: TestContext) {
     return guild;
   };
   const now = (guild: Guild) => guild.snapshot() as Extract<ServerMessage, { type: 'snapshot' }>;
-  const embark = async (guild: Guild, task = '') => (await guild.act({ act: 'embark', path: '/demo/sklep', title: '', task, branch: null, from: null, resume: null })) as string;
+  const embark = async (guild: Guild, task = '') => (await guild.act({ act: 'embark', path: '/demo/sklep', title: '', task, branch: null, from: null, resume: null, model: null, effort: null, mode: 'default' })) as string;
   const prompt = (guild: Guild, quest: string, text = 'Dalej') => guild.act({ act: 'prompt', quest, text, to: null, images: [] });
   const stopAt = (guild: Guild, share: 50 | 80 | 90 | null) => guild.act({ act: 'share', window: 'fiveHour', share });
   const notices = async (guild: Guild, quest: string) => ((await guild.act({ act: 'read', quest })) as { type: string; text?: string }[]).filter((e) => e.type === 'notice').map((e) => e.text!);

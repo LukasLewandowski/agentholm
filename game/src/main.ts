@@ -131,6 +131,7 @@ const board = new Board({
     sound.play('depart');
   },
   quests: () => [...state.quests.values()],
+  outfit: () => state,
 });
 const sheet = new Sheet(knight, { learn: (talent) => act({ act: 'learn', talent }), wear: (slot, relic) => act({ act: 'wear', slot, relic }) });
 const start = startScreen();

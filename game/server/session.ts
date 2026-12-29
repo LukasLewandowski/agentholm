@@ -5,7 +5,8 @@ import type {
   AgentInfo, CanUseTool, ModelInfo, Options, PermissionResult, PermissionUpdate, SDKMessage, SDKUserMessage, SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk';
 import { tr } from '../../shared/lang.ts';
-import type { Lore, Mode, Preview, Question } from '../shared/protocol.ts';
+import type { Effort, Lore, Mode, Model, Preview, Question } from '../shared/protocol.ts';
+import { EFFORTS } from '../shared/protocol.ts';
 import type { ActOf, Verdict } from './acts.ts';
 import { World, previewOf } from './world.ts';
 
@@ -33,6 +34,10 @@ export interface SessionOptions {
   cwd: string;
   /** Ścieżka do zainstalowanego Claude Code; undefined to wbudowane w SDK. Pytamy przy każdym starcie, bo wybór może się zmienić. */
   engine?: () => string | undefined;
+  /** Poziom effort wybrany na tablicy wypraw; null: z ustawień Claude Code. */
+  effort?: Effort | null;
+  /** Lista modeli, którą zna dopiero działający proces. */
+  onModels?: (models: Model[]) => void;
 }
 
 interface Pending {
@@ -58,9 +63,14 @@ export class Session {
   private closing = false;
   /** Rozmiar okna pamięci Claude Code zna na pewno dopiero po pierwszej odpowiedzi modelu; wcześniej zgaduje. */
   private sized = false;
+  /** Z tym poziomem effort proces wstaje, także po drzemce. */
+  effort: Effort | null;
+  /** Poszła komenda /effort, więc to jej poziom ma przetrwać drzemkę, a nie ten z tablicy. */
+  private retuned = false;
 
   constructor(options: SessionOptions) {
     this.options = options;
+    this.effort = options.effort ?? null;
   }
 
   private get world(): World {
@@ -92,7 +102,7 @@ export class Session {
     const stream = run({
       prompt: inbox,
       options: {
-        cwd, model: quest.model ?? undefined, permissionMode: quest.mode, resume: quest.sessionId ?? undefined, pathToClaudeCodeExecutable: engine,
+        cwd, model: quest.model ?? undefined, effort: this.effort ?? undefined, permissionMode: quest.mode, resume: quest.sessionId ?? undefined, pathToClaudeCodeExecutable: engine,
         env: cleanEnv(process.env), canUseTool: this.ask,
         includePartialMessages: true, forwardSubagentText: true, agentProgressSummaries: true,
         // Bez tego SDK zaczyna z pustym promptem systemowym, a ma być jak w Claude Code.
@@ -109,8 +119,9 @@ export class Session {
       this.knowledge = {
         commands: commands.map((c) => ({ name: c.name, description: c.description, hint: c.argumentHint })),
         agents: agents.map(({ name, description }) => ({ name, description, own: own.has(name) })).toSorted((a, b) => Number(b.own) - Number(a.own)),
-        models: models.map((m) => ({ value: m.value, id: m.resolvedModel ?? m.value, name: m.value === 'default' ? tr('Domyślny', 'Default') : m.displayName, description: m.description })),
+        models: models.map((m) => ({ value: m.value, id: m.resolvedModel ?? m.value, name: m.value === 'default' ? tr('Domyślny', 'Default') : m.displayName, description: m.description, efforts: m.supportedEffortLevels ?? [], auto: m.supportsAutoMode ?? false })),
       };
+      this.options.onModels?.(this.knowledge.models);
       if (quest.state === 'waking') this.world.update({ state: 'ready' });
       void this.gauge(stream);
     } catch (error) {
@@ -150,6 +161,7 @@ export class Session {
     const content = images.length
       ? [...images.map(({ type, data }) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: type, data } })), ...(words.trim() ? [{ type: 'text' as const, text: words }] : [])]
       : words;
+    if (/^\/effort\b/.test(text)) this.retuned = true;
     this.inbox?.push({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
   }
 
@@ -270,7 +282,11 @@ export class Session {
   /** Pytamy samo Claude Code, zamiast czytać komendę /effort: tylko ono wie, co naprawdę obowiązuje. */
   private async gauge(stream: AgentStream): Promise<void> {
     const settings = await stream.getSettings?.().catch(() => null);
-    if (settings && this.stream === stream) this.world.update({ effort: settings.applied?.effort ?? null });
+    if (!settings || this.stream !== stream) return;
+    const effort = settings.applied?.effort ?? null;
+    if (this.retuned && this.effort) this.effort = EFFORTS.find((level) => level === effort) ?? this.effort;
+    this.retuned = false;
+    this.world.update({ effort });
   }
 
   private ask: CanUseTool = async (tool, input, { signal, suggestions = [], suppressAlwaysAllowRule, defaultToNo, decisionReason, requestId, agentID }) => {

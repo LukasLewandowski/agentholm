@@ -4,7 +4,7 @@ import { tr } from '../../shared/lang.ts';
 import { BANNERS } from '../../shared/protocol.ts';
 import { HEROES, leastUsed } from '../../shared/looks.ts';
 import { clip } from '../../shared/tools.ts';
-import type { Deed, Engines, Gives, Limit, Quest, Reward, ServerMessage } from '../shared/protocol.ts';
+import type { Deed, Effort, Engines, Gives, Limit, Quest, Reward, ServerMessage } from '../shared/protocol.ts';
 import { DEEDS, RELICS, canLearn, pickRelic, rarityFor } from '../shared/rpg.ts';
 import { type Stop, whyStopped } from '../shared/allowance.ts';
 import type { Act, ActOf } from './acts.ts';
@@ -64,9 +64,9 @@ export class Guild {
 
   constructor(options: GuildOptions) {
     this.options = options;
-    for (const { quest, cwd, proofs } of options.store.data.quests) {
+    for (const { quest, cwd, proofs, effort } of options.store.data.quests) {
       // Numery wpisów liczą się od nowa, więc dawne „nieprzeczytane” nic już nie znaczą.
-      const { world } = this.enlist({ ...quest, stopped: quest.stopped ?? null, state: 'asleep', effort: null, unread: [] }, cwd, proofs);
+      const { world } = this.enlist({ ...quest, stopped: quest.stopped ?? null, state: 'asleep', effort: null, unread: [] }, cwd, proofs, effort);
       void this.look(world, cwd);
     }
     this.nightWatch = setInterval(() => {
@@ -87,10 +87,11 @@ export class Guild {
   }
 
   snapshot(): ServerMessage {
+    const { outfit, models } = this.options.store.data;
     const worlds = [...this.bands.values()].map(({ world }) => world.snapshot());
     return {
       type: 'snapshot', quests: this.quests, actors: worlds.flatMap((w) => w.actors), petitions: worlds.flatMap((w) => w.petitions),
-      hero: this.options.store.data.hero, engines: this.options.engines, limit: this.limit, allowance: allowanceOf(this.options.store.data.allowance, Date.now()), demo: this.options.demo ?? false, invite: this.invite,
+      hero: this.options.store.data.hero, engines: this.options.engines, limit: this.limit, allowance: allowanceOf(this.options.store.data.allowance, Date.now()), demo: this.options.demo ?? false, outfit, models, invite: this.invite,
     };
   }
 
@@ -98,7 +99,7 @@ export class Guild {
   async welcome(path: string, resume: string | null = null): Promise<string> {
     const cwd = await checkFolder(path);
     const known = [...this.bands.values()].find((band) => (resume ? band.quest.sessionId === resume : band.cwd === cwd));
-    this.invite = known?.quest.id ?? await this.embark({ act: 'embark', path: cwd, title: '', branch: null, from: null, resume, task: '' });
+    this.invite = known?.quest.id ?? await this.embark({ act: 'embark', path: cwd, title: '', branch: null, from: null, resume, task: '', model: null, effort: null, mode: 'default' });
     this.options.emit({ type: 'invite', quest: this.invite });
     return this.invite;
   }
@@ -117,7 +118,14 @@ export class Guild {
       case 'projects': return lands.projects([...this.bands.values()].map(({ cwd, quest }) => ({ cwd, at: quest.touchedAt })));
       case 'folders': return lands.folders(message.typed);
       case 'survey': return lands.survey(this.options.demo ? message.path : await checkFolder(message.path));
-      case 'embark': return this.embark(message);
+      case 'embark': {
+        const { model, effort, mode } = message;
+        const quest = await this.embark(message);
+        store.data.outfit = { model, effort, mode };
+        store.save();
+        this.shareOutfit();
+        return quest;
+      }
       case 'welcome': return this.welcome(message.path, message.resume);
       case 'rename': return this.band(message.quest).world.update({ title: message.title });
       case 'tune': return this.band(message.quest).session.tune(message);
@@ -164,8 +172,8 @@ export class Guild {
     return band;
   }
 
-  private enlist(quest: Quest, cwd: string, proofs: string[] = []): Band {
-    const { run, engines } = this.options;
+  private enlist(quest: Quest, cwd: string, proofs: string[] = [], effort: Effort | null = null): Band {
+    const { run, engines, store } = this.options;
     const world = new World(quest, cwd, {
       emit: (message) => {
         this.options.emit(message);
@@ -185,13 +193,22 @@ export class Guild {
       },
       onGit: (since) => void this.look(world, cwd, since),
     }, proofs);
-    const session = new Session({ run, world, cwd, engine: () => enginePath(engines) });
+    const session = new Session({
+      run, world, cwd, engine: () => enginePath(engines), effort,
+      onModels: (models) => {
+        // Pusta lista niczego nie uczy, a tę samą dostajemy przy każdej pobudce.
+        if (!models.length || JSON.stringify(models) === JSON.stringify(store.data.models)) return;
+        store.data.models = models;
+        store.save();
+        this.shareOutfit();
+      },
+    });
     const band: Band = { quest, cwd, world, session, recalled: null, files: null };
     this.bands.set(quest.id, band);
     return band;
   }
 
-  private async embark({ path, title, branch, from, resume, task }: ActOf<'embark'>): Promise<string> {
+  private async embark({ path, title, branch, from, resume, task, model, effort, mode }: ActOf<'embark'>): Promise<string> {
     const { lands, demo, emit } = this.options;
     if (task.trim()) this.refuse();
     if (this.bands.size >= MAX_QUESTS) throw new Error(tr(`W obozie mieści się ${MAX_QUESTS} wypraw. Zakończ którąś.`, `The encampment holds ${MAX_QUESTS} quests. Finish one of them.`));
@@ -205,8 +222,8 @@ export class Guild {
       id: randomBytes(6).toString('base64url').replace(/^-/, '_'), title: title || titleOf(task) || (talk && clip(talk.title, 60)) || untitled(),
       project: place.name, path: shorten(cwd), branch: place.branch, worktree: place.worktree,
       species: leastUsed(LEADERS, this.quests.map((q) => q.species), cwd), color: leastUsed(BANNERS.map((_, i) => i), this.quests.map((q) => q.color), cwd),
-      state: 'asleep', stopped: null, model: null, mode: 'default', effort: null, sessionId: resume, context: null, cost: 0, objectives: [], unread: [], tests: null, xp: 0, touchedAt: Date.now(),
-    }, cwd);
+      state: 'asleep', stopped: null, model, mode, effort: null, sessionId: resume, context: null, cost: 0, objectives: [], unread: [], tests: null, xp: 0, touchedAt: Date.now(),
+    }, cwd, [], effort);
     emit({ type: 'quest', quest });
     for (const actor of world.snapshot().actors) emit({ type: 'actor', actor });
     this.remember();
@@ -300,9 +317,14 @@ export class Guild {
     store.save();
   }
 
+  private shareOutfit(): void {
+    const { outfit, models } = this.options.store.data;
+    this.options.emit({ type: 'outfit', outfit, models });
+  }
+
   private remember(): void {
     const { store } = this.options;
-    store.data.quests = [...this.bands.values()].map(({ quest, cwd, world }) => ({ quest, cwd, proofs: [...world.ledger.proofs] }));
+    store.data.quests = [...this.bands.values()].map(({ quest, cwd, world, session }) => ({ quest, cwd, proofs: [...world.ledger.proofs], effort: session.effort }));
     store.save();
   }
 

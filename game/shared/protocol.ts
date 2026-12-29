@@ -15,10 +15,20 @@ export const MAX_IMAGES = 8;
 export const MAX_IMAGE_BYTES = 5_000_000;
 
 /** Kiedy Claude pyta o zgodę. Trybu bez żadnych pytań gra celowo nie podaje. */
-export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
+export const MODES = ['default', 'acceptEdits', 'plan', 'auto'] as const;
+export type Mode = (typeof MODES)[number];
 export const MODE_LABEL: Record<Mode, string> = {
   default: tr('pyta o zgodę', 'asks for approval'), acceptEdits: tr('edytuje bez pytania', 'edits without asking'), plan: tr('najpierw plan', 'plan first'), auto: tr('sam ocenia ryzyko', 'judges the risk itself'),
 };
+
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type Effort = (typeof EFFORTS)[number];
+/** Z czym wyprawa rusza w drogę. null: tak, jak każą ustawienia Claude Code. */
+export interface Outfit {
+  model: string | null;
+  effort: Effort | null;
+  mode: Mode;
+}
 
 export interface Objective {
   text: string;
@@ -180,12 +190,23 @@ export interface Changes {
   hidden: number;
 }
 
+/** `id` to pełna nazwa modelu, do którego prowadzi skrót w rodzaju „opus”. */
+export interface Model {
+  value: string;
+  id: string;
+  name: string;
+  description: string;
+  /** Poziomy effort, które ten model zna. */
+  efforts: Effort[];
+  /** Czy umie sam oceniać ryzyko (tryb „auto”). */
+  auto: boolean;
+}
+
 /** Czym można się posłużyć w promptach tej wyprawy. */
 export interface Lore {
   commands: { name: string; description: string; hint: string }[];
   agents: { name: string; description: string; own: boolean }[];
-  /** `id` to pełna nazwa modelu, do którego prowadzi skrót w rodzaju „opus”. */
-  models: { value: string; id: string; name: string; description: string }[];
+  models: Model[];
 }
 
 export type EngineKind = 'installed' | 'bundled';
@@ -220,6 +241,8 @@ export interface Gives {
 export type ServerMessage =
   | {
     type: 'snapshot'; quests: Quest[]; actors: Actor[]; petitions: Petition[]; hero: Hero; engines: Engines; limit: Limit | null; allowance: Allowance; demo: boolean;
+    /** Ostatni wybór z tablicy wypraw i ostatnia znana lista modeli. */
+    outfit: Outfit; models: Model[];
     /** Wyprawa do otwarcia, gdy folder podał terminal albo ekran startowy. */
     invite: string | null;
   }
@@ -237,4 +260,5 @@ export type ServerMessage =
   | { type: 'engines'; engines: Engines }
   | { type: 'limit'; limit: Limit | null }
   | { type: 'allowance'; allowance: Allowance }
+  | { type: 'outfit'; outfit: Outfit; models: Model[] }
   | { type: 'reply'; id: number; data?: unknown; error?: string };

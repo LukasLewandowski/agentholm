@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { tr } from '../../shared/lang.ts';
-import type { Survey } from '../shared/protocol.ts';
+import { EFFORTS, type Survey } from '../shared/protocol.ts';
 import type { Guild } from './guild.ts';
 import { type Lands, parsePatch } from './lands.ts';
 import type { AgentStream, RunAgent } from './session.ts';
@@ -222,13 +222,13 @@ export const demoLands: Lands = {
 /** Trzy wyprawy na start: jedna czeka na Twój prompt, dwie już pracują. */
 export async function openDemo(guild: Guild): Promise<void> {
   const tale = told();
-  const embark = (path: string, title: string, task = '') => guild.act({ act: 'embark', path, title, task, branch: null, from: null, resume: null });
+  const embark = (path: string, title: string, task = '') => guild.act({ act: 'embark', path, title, task, branch: null, from: null, resume: null, model: null, effort: null, mode: 'default' });
   guild.invite = (await embark(`/demo/${tale.shop}`, tale.cart)) as string;
   await embark(`/demo/${tale.shop}${WORKTREES}${tale.exportPath}`, tale.exporter, tale.exportTask);
   await embark(`/demo/${tale.docs}`, tale.guide, tale.guideTask);
 }
 
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
 
 /** Zmyślone zużycie planu, wspólne dla wszystkich wypraw. Rośnie z każdym narzędziem, a okno odnawia się po dziesięciu minutach, żeby dało się zobaczyć i postój, i jego koniec. */
 class DemoPlan {
@@ -266,7 +266,7 @@ export function demoAgent(pace = 1): RunAgent {
     const out = new Channel<SDKMessage>();
     let turn = 0;
     let calls = 0;
-    let effort = 'high';
+    let effort: string = options.effort ?? 'high';
     /** Pamięć rozmowy: rośnie z każdą wypowiedzią i narzędziem, a /compact ją skraca. */
     let memory = 24_000;
     const weigh = (tokens: number) => ({ input_tokens: memory += tokens, output_tokens: 0 });
@@ -342,7 +342,7 @@ export function demoAgent(pace = 1): RunAgent {
         stop = new AbortController();
         const wanted = typeof message.content === 'string' ? /^\/effort\s+(\S+)/.exec(message.content)?.[1] : undefined;
         if (wanted) {
-          const known = EFFORTS.includes(wanted);
+          const known = EFFORTS.some((level) => level === wanted);
           if (known) effort = wanted;
           send({ type: 'result', subtype: 'success', result: known ? `Set effort level to ${wanted}` : `Unknown option: ${wanted}. Options: ${EFFORTS.join(', ')}`, is_error: false });
           continue;
@@ -365,7 +365,7 @@ export function demoAgent(pace = 1): RunAgent {
         );
       }
     })();
-    send({ type: 'system', subtype: 'init', model: 'demo', session_id: options.resume ?? `demo-${options.cwd}` });
+    send({ type: 'system', subtype: 'init', model: 'demo', permissionMode: options.permissionMode, session_id: options.resume ?? `demo-${options.cwd}` });
 
     const stream: AgentStream = {
       [Symbol.asyncIterator]: () => out[Symbol.asyncIterator](),
@@ -381,7 +381,7 @@ export function demoAgent(pace = 1): RunAgent {
           { name: 'review', description: tr('Przejrzyj zmiany', 'Review the changes'), argumentHint: '' },
           { name: 'init', description: tr('Opisz projekt w CLAUDE.md', 'Describe the project in CLAUDE.md'), argumentHint: '' },
         ],
-        models: [{ value: 'demo', displayName: 'Demo', description: tr('Udawany agent, nie zużywa limitu', 'A scripted agent, uses no plan limit') }],
+        models: [{ value: 'demo', displayName: 'Demo', description: tr('Udawany agent, nie zużywa limitu', 'A scripted agent, uses no plan limit'), supportsEffort: true, supportedEffortLevels: [...EFFORTS], supportsAutoMode: true }],
       }),
       interrupt: async () => stop.abort(),
       stopTask: async (id) => finish(id, 'stopped', tr('Odesłany', 'Sent away')),

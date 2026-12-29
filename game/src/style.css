@@ -312,6 +312,9 @@ dialog[open] { animation: unroll 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .places .fork[hidden] { display: none; }
 .places .reply { flex: 1 1 220px; font-family: var(--mono); font-size: 14px; }
 .resume { display: grid; gap: 5px; }
+.outfit { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 10px; color: var(--vellum-dim); }
+.outfit label { min-width: 0; display: grid; gap: 5px; }
+.outfit select { min-width: 0; width: 100%; }
 
 .menu { margin: 40px auto 40px 40px; }
 .menu[open] { width: 860px; height: min(720px, calc(100dvh - 80px)); display: grid; grid-template-columns: 210px 1fr; gap: 26px; }

@@ -40,7 +40,7 @@ export async function openGame(t: TestContext, hero: Partial<Hero> = {}, locale 
     localStorage.setItem('agentholm-gra', '{"muted":true}');
   });
 
-  const embark = (path: string, title: string, task = '') => guild.act({ act: 'embark', path, title, task, branch: null, from: null, resume: null });
+  const embark = (path: string, title: string, task = '') => guild.act({ act: 'embark', path, title, task, branch: null, from: null, resume: null, model: null, effort: null, mode: 'default' });
   const state = () => guild.snapshot() as Extract<ServerMessage, { type: 'snapshot' }>;
   /** Czeka, aż rycerz stanie przy czymś, co otwiera klawisz E. Patrzy co klatkę, bo w biegu mija to w pół sekundy. */
   const reach = (what: string) => page.waitForFunction((text) => {
