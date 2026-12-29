@@ -19,6 +19,7 @@ const use = (id: string, name: string, input: object, agent?: string) => ({ type
 const result = (id: string, content: string, agent?: string, is_error = false) => ({ type: 'user', agent_id: agent, parent_tool_use_id: agent ? 'x' : null, message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] } });
 const started = (id: string, kind: string, extra = {}) => ({ type: 'system', subtype: 'task_started', task_id: id, tool_use_id: `t-${id}`, subagent_type: kind, task_type: 'local_agent', description: `Zadanie ${id}`, ...extra });
 const ended = (id: string, status = 'completed') => ({ type: 'system', subtype: 'task_notification', task_id: id, status, summary: 'streszczenie' });
+const event = (e: object) => ({ type: 'stream_event', parent_tool_use_id: null, event: e });
 const success = (text = '') => ({ type: 'result', subtype: 'success', is_error: false, result: text });
 
 test('bohater idzie do budynku swojego narzędzia, a po turze wraca do ogniska z odpowiedzią', () => {
@@ -86,7 +87,6 @@ test('prośba subagenta woła gracza i znika po odpowiedzi', () => {
 
 test('słowa na żywo idą jako przyrosty, a gotowa wypowiedź nie dubluje wpisu', () => {
   const { sent, feed, entries } = game();
-  const event = (e: object) => ({ type: 'stream_event', parent_tool_use_id: null, event: e });
   feed(event({ type: 'message_start' }), event({ type: 'content_block_start', content_block: { type: 'text' } }),
     event({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Cz' } }), event({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'eść' } }), say('Cześć'));
   assert.deepEqual(sent.filter((m) => m.type === 'delta').map((m) => m.text), ['Cz', 'eść']);
@@ -99,12 +99,69 @@ test('wynik turn: komenda lokalna, przerwanie i błąd', () => {
   feed(success('Kontekst: 12%'));
   assert.deepEqual([last().type, last().text], ['say', 'Kontekst: 12%']);
   feed(use('1', 'Bash', { command: 'sleep 9' }));
-  world.markInterrupted();
+  world.stop('player');
   feed({ type: 'result', subtype: 'error_during_execution', errors: ['aborted'] });
   assert.deepEqual([last().text, last().urgent], ['Praca przerwana.', false]);
   assert.equal(entries().some((e) => e.type === 'tool' && e.state === 'running'), false);
   feed({ type: 'result', subtype: 'error_during_execution', errors: ['Brak limitu'] });
   assert.deepEqual([last().text, last().urgent], ['Brak limitu', true]);
+});
+
+test('potwierdzenie komendy lokalnej to nie zwój', () => {
+  const { world, feed, actor, entries } = game();
+  const local = (text: string, extra = {}) => ({ type: 'assistant', parent_tool_use_id: null, message: { model: '<synthetic>', content: [{ type: 'text', text }] }, ...extra });
+  world.prompt('/effort high', null);
+  feed(local('Set effort level to high'), success('Set effort level to high'));
+  // Starsza wersja odpowiada samym wynikiem.
+  world.prompt('/cost', null);
+  feed(success('Koszt: 0'));
+  assert.deepEqual(entries().map((e) => [e.type, 'final' in e && e.final]), [['prompt', false], ['say', false], ['prompt', false], ['say', false]], 'odpowiedź zostaje w rozmowie, raz');
+  assert.deepEqual([world.quest.state, world.quest.unread, actor('w1')!.bubble], ['ready', [], 'Koszt: 0']);
+  feed(say('Zrobione'), success('Zrobione'));
+  assert.equal(world.quest.unread.length, 1, 'słowa agenta nadal są zwojem');
+  feed(local('API Error', { error: 'server_error' }), { type: 'result', subtype: 'success', is_error: true, result: 'API Error' });
+  assert.equal(world.quest.unread.length, 2, 'błąd serwera nie jest potwierdzeniem');
+  const { world: later } = game();
+  later.recall([say('Zrobione'), local('Set effort level to high')].map((m) => ({ ...m, type: 'assistant' as const })));
+  assert.deepEqual(later.snapshot().entries.map((e) => 'final' in e && e.final), [true, false]);
+});
+
+test('komendy w tle: liczy się ostatnia lista, bez subagentów i zadań porządkowych', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { world, feed } = game();
+  const running = (...tasks: object[]) => feed({ type: 'system', subtype: 'background_tasks_changed', tasks });
+  const command = (id: string, extra = {}) => ({ task_id: id, task_type: 'local_bash', description: 'npm test', ...extra });
+  running(command('b1'), command('b2'), command('b3', { ambient: true }), { task_id: 'a1', task_type: 'local_agent', description: 'x' });
+  assert.equal(world.quest.errands, 2);
+  running(command('b2'));
+  assert.equal(world.quest.errands, 2, 'koniec komendy zaraz zacznie turę, więc nikt jeszcze nie woła, że skończył');
+  feed(event({ type: 'message_start' }));
+  t.mock.timers.tick(2000);
+  assert.equal(world.quest.errands, 1);
+  world.stop('limit');
+  world.rest();
+  assert.deepEqual([world.quest.stopped, world.quest.errands], ['limit', 1], 'postój nie zatrzymuje komend');
+  world.halt();
+  assert.equal(world.quest.errands, 0, 'nowy proces zaczyna bez nich');
+});
+
+test('przerwana praca nie woła do zwoju, a następna tura znosi znak postoju', () => {
+  const { world, feed, entries } = game();
+  const aborted = { type: 'result', subtype: 'error_during_execution', errors: [] };
+  const { quest } = world;
+  world.prompt('Zrób to', null);
+  feed(say('Zaczynam od'), started('a1', 'Explore'));
+  world.stop('player');
+  // Resztki tej samej tury nie mogą udawać nowej.
+  feed(event({ type: 'message_start' }), { type: 'system', subtype: 'task_notification', task_id: 'a1', status: 'stopped', summary: '' }, aborted);
+  assert.deepEqual([quest.state, quest.stopped, quest.unread], ['ready', 'player', []]);
+  assert.equal(entries().some((e) => e.type === 'say' && e.final), false);
+  // Turę zaczętą przez koniec komendy w tle też widać jako nową pracę.
+  feed(event({ type: 'message_start' }));
+  assert.deepEqual([quest.state, quest.stopped], ['busy', null]);
+  world.stop('player');
+  feed(say('Zdążyłem'), success('Zdążyłem'));
+  assert.deepEqual([quest.stopped, quest.unread.length], [null, 1], 'gotowa odpowiedź to zwykły zwój');
 });
 
 test('dymek dostaje pierwsze zdanie bez znaczników', () => {

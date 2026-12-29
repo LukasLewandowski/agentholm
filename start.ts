@@ -127,9 +127,9 @@ async function startScreen(): Promise<void> {
   process.on('SIGTERM', stop);
 }
 
-/** Gra sama wybiera wolny port, więc demo może działać obok prawdziwej. */
+/** Gra i demo mają własne stałe porty, więc działają obok siebie. */
 function startGame(params: string[], onExit: () => void): Promise<string> {
-  const child = run(GAME, [...params, '--port', '0', '--no-open'], ['ignore', 'inherit', 'pipe', 'ipc']);
+  const child = run(GAME, [...params, '--no-open'], ['ignore', 'inherit', 'pipe', 'ipc']);
   let complaint = '';
   child.stderr!.on('data', (data: Buffer) => {
     complaint = (complaint + data).slice(-600);

@@ -15,6 +15,7 @@ import { Village } from '../../src/world/village.ts';
 import type { Ask } from '../server/acts.ts';
 import { tr } from '../../shared/lang.ts';
 import { placeName } from '../../shared/protocol.ts';
+import { whyStopped } from '../shared/allowance.ts';
 import type { Actor, Quest, ServerMessage } from '../shared/protocol.ts';
 import { WORKS, growthOf, levelOf } from '../shared/rpg.ts';
 import { Sound } from './audio.ts';
@@ -24,7 +25,7 @@ import { Pointer } from './pointer.ts';
 import { Server } from './net.ts';
 import { Player } from './player.ts';
 import { VIEWS, type ViewName, onPrefs, prefs, setPrefs } from './prefs.ts';
-import { State, moodOf } from './state.ts';
+import { State, moodOf, scrollOf } from './state.ts';
 import { Trial } from './trial.ts';
 import { View } from './view.ts';
 import { Board } from './ui/board.ts';
@@ -130,15 +131,18 @@ const board = new Board({
     sound.play('depart');
   },
   quests: () => [...state.quests.values()],
+  outfit: () => state,
 });
 const sheet = new Sheet(knight, { learn: (talent) => act({ act: 'learn', talent }), wear: (slot, relic) => act({ act: 'wear', slot, relic }) });
 const start = startScreen();
 const menu = new Menu(stage, {
   engine: (kind) => act({ act: 'engine', kind }), engines: () => state.engines,
+  share: (window, share) => act({ act: 'share', window, share }), allowance: () => state.allowance,
   leave: start ? () => { location.href = start; } : null,
 });
-const hud = new Hud(face, { pick: (quest) => (quest === state.active ? greet(quest) : pick(quest)), embark, read: () => reader.openLatest(), trial: () => trial.begin(), sheet: () => sheet.open(state.hero), menu: () => menu.open() });
-const labels = new Labels(approach);
+const hud = new Hud(face, { pick: (quest) => (quest === state.active ? greet(quest) : pick(quest)), embark, read: () => reader.openLatest(), trial: () => trial.begin(), sheet: () => sheet.open(state.hero), menu: () => menu.open(), onward });
+const contest = trial.root.querySelectorAll('.tide, .vitals');
+const labels = new Labels(approach, () => [hud.root, composer.root, petitions.root, toasts.root, ...(trial.active ? contest : [])]);
 const speed = el('output', 'speed');
 document.body.append(labels.root, view.root, trial.root, hud.root, reader.root, petitions.root, composer.root, toasts.root, speed, board.root, sheet.root, menu.root);
 onPrefs(() => {
@@ -190,10 +194,15 @@ function interrupt(): void {
   if (state.quest?.state === 'busy') act({ act: 'interrupt', quest: state.quest.id });
 }
 
+/** Pracuj mimo progu zużycia planu, aż okno się odnowi. */
+function onward(): void {
+  if (state.allowance.stop) act({ act: 'onward' });
+}
+
 function finish(): void {
   const { quest } = state;
   if (!quest) return;
-  askFinish(quest, server.ask({ act: 'changes', quest: quest.id }), async (success, removeWorktree) => {
+  askFinish(quest, state.hero.relics, server.ask({ act: 'changes', quest: quest.id }), async (success, removeWorktree) => {
     const { relic } = await server.ask({ act: 'finish', quest: quest.id, success, removeWorktree });
     sound.play(relic ? 'relic' : 'depart');
     if (relic) showReward(relic, () => act({ act: 'wear', slot: relic.split('-')[0] as 'cloak' | 'blade' | 'aura', relic }));
@@ -219,9 +228,33 @@ function seat(actor: Actor, settled = false): void {
   village.upsert({ ...actor, kind: actor.role, location: free ? 'player' : actor.location }, settled);
 }
 
+// Po kliknięciu myszą przycisk trzymałby fokus, a wtedy Enter naciskałby go znowu, zamiast otworzyć pole do pisania.
+// Kto chodzi po przyciskach klawiaturą (detail === 0), nie traci swojego miejsca.
+for (const root of [hud.root, labels.root]) {
+  root.addEventListener('click', (e) => {
+    const focused = document.activeElement;
+    if (e.detail > 0 && focused instanceof HTMLElement && root.contains(focused)) focused.blur();
+  }, true);
+}
+
+/** Ostatni zwój każdej wyprawy, o którym już słyszałeś. */
+const called = new Map<string, number>();
+
+/** Zwój może czekać na koniec komend w tle, więc liczy się nie to, kiedy powstał, ale to, kiedy bohater zaczyna wołać. */
+function callToScrolls(): void {
+  for (const quest of state.quests.values()) {
+    const scroll = scrollOf(state, quest);
+    if (scroll === null || scroll <= (called.get(quest.id) ?? 0)) continue;
+    called.set(quest.id, scroll);
+    sound.play('scroll');
+    announce(quest.title, tr('ma dla Ciebie nowy zwój', 'has a new scroll for you'), quest.id);
+  }
+}
+
 function receive(message: ServerMessage): void {
   const before = levelOf(state.hero.xp).level;
-  const news = 'quest' in message && typeof message.quest === 'object' ? (state.quests.get(message.quest.id)?.unread.length ?? 0) : 0;
+  const stopped = state.allowance.stop !== null;
+  if (message.type === 'quest' && !state.quests.has(message.quest.id)) board.founded();
   state.apply(message);
   switch (message.type) {
     case 'snapshot': {
@@ -230,6 +263,8 @@ function receive(message: ServerMessage): void {
       const last = sessionStorage.getItem(ACTIVE);
       const active = [message.invite, state.active, last].find((id) => id && state.quests.has(id)) ?? state.quests.keys().next().value ?? null;
       state.active = active;
+      called.clear();
+      for (const quest of state.quests.values()) called.set(quest.id, quest.unread.at(-1) ?? 0);
       for (const actor of state.actors.values()) seat(actor, true);
       const hero = village.figures.get(active ?? '');
       if (hero?.agent.location === 'player') hero.root.position.copy(player.root.position).add(new THREE.Vector3(2.7, 0, -0.9));
@@ -237,12 +272,6 @@ function receive(message: ServerMessage): void {
       if (!active) embark();
       break;
     }
-    case 'quest':
-      if (message.quest.unread.length > news) {
-        sound.play('scroll');
-        announce(message.quest.title, tr('ma dla Ciebie nowy zwój', 'has a new scroll for you'), message.quest.id);
-      }
-      break;
     case 'invite': pick(message.quest); break;
     case 'farewell':
       talks.delete(message.id);
@@ -272,7 +301,12 @@ function receive(message: ServerMessage): void {
       break;
     }
     case 'engines': menu.refresh(); break;
+    case 'allowance':
+      menu.refreshUse();
+      if (state.allowance.stop && !stopped) announce(tr('Agentholm: praca zatrzymana', 'Agentholm: work stopped'), whyStopped(state.allowance.stop), null);
+      break;
   }
+  if (message.type === 'quest' || message.type === 'gone') callToScrolls();
   if (message.type === 'snapshot') growth.set(growthOf(state.hero));
   if ('hero' in message) {
     player.dress(state.hero.worn);
@@ -293,12 +327,12 @@ function expand(): void {
 }
 
 /** Systemowe powiadomienie, ale tylko gdy karta jest w tle i ktoś o nie prosił. */
-function announce(title: string, body: string, quest: string): void {
+function announce(title: string, body: string, quest: string | null): void {
   if (!prefs.notify || !document.hidden || Notification.permission !== 'granted') return;
-  const notice = new Notification(title, { body, tag: quest });
+  const notice = new Notification(title, { body, tag: quest ?? 'agentholm' });
   notice.onclick = () => {
     window.focus();
-    pick(quest);
+    if (quest) pick(quest);
     notice.close();
   };
 }
@@ -325,7 +359,8 @@ function refresh(): void {
   trial.setRed([...state.quests.values()].filter((q) => q.tests === 'red').length);
   for (const [id, figure] of village.figures) {
     const actor = state.actors.get(id);
-    figure.calling = actor?.attention || (actor?.role === 'hero' && actor.status === 'idle' && (state.quests.get(actor.quest)?.unread.length ?? 0) > 0);
+    const quest = state.quests.get(actor?.quest ?? '');
+    figure.calling = actor?.attention || (actor?.role === 'hero' && actor.status === 'idle' && !!quest && scrollOf(state, quest) !== null);
   }
   const waiting = [...state.quests.values()].filter((q) => ['call', 'news'].includes(moodOf(state, q).tone)).length;
   document.title = `${waiting ? `(${waiting}) ` : ''}${tr('Agentholm: gra', 'Agentholm: the game')}`;
@@ -427,6 +462,7 @@ function command(e: KeyboardEvent): boolean {
     case 'KeyB': embark(); return true;
     case 'KeyC': sheet.open(state.hero); return true;
     case 'KeyP': interrupt(); return true;
+    case 'KeyL': onward(); return true;
     case 'KeyM':
       setPrefs({ muted: !prefs.muted });
       toasts.news(prefs.muted ? tr('Dźwięk wyciszony', 'Sound off') : tr('Dźwięk włączony', 'Sound on'));

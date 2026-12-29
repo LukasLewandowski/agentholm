@@ -1,26 +1,33 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { tr } from '../../shared/lang.ts';
-import type { EngineKind, Quest } from '../shared/protocol.ts';
+import type { Effort, EngineKind, Model, Outfit, Quest } from '../shared/protocol.ts';
+import { type Tally, newTally } from './allowance.ts';
 import { type Hero, newHero } from '../shared/rpg.ts';
 
 export interface SavedQuest {
   quest: Quest;
   cwd: string;
   proofs: string[];
+  /** Poziom effort wybrany dla tej wyprawy; bez niego rządzą ustawienia Claude Code. */
+  effort?: Effort | null;
 }
 interface Saved {
   version: 1;
   hero: Hero;
   quests: SavedQuest[];
   engine: EngineKind;
+  allowance: Tally;
+  outfit: Outfit;
+  models: Model[];
 }
 
+const newOutfit = (): Outfit => ({ model: null, effort: null, mode: 'default' });
 const SAVE_DELAY_MS = 400;
 
 /** Stan gry na dysku. Bez pliku (demo i testy) żyje tylko w pamięci. */
 export class Store {
-  data: Saved = { version: 1, hero: newHero(), quests: [], engine: 'installed' };
+  data: Saved = { version: 1, hero: newHero(), quests: [], engine: 'installed', allowance: newTally(), outfit: newOutfit(), models: [] };
   /** Co powiedzieć graczowi, gdy zapisu nie dało się odczytać. */
   trouble: string | null = null;
   private file: string | null;
@@ -40,7 +47,7 @@ export class Store {
       if (saved.version !== 1) throw new Error(tr(`nieznana wersja zapisu: ${saved.version}`, `unknown save version: ${saved.version}`));
       const hero = { ...newHero(), ...saved.hero };
       hero.tally = { ...newHero().tally, ...hero.tally };
-      this.data = { ...this.data, ...saved, hero };
+      this.data = { ...this.data, ...saved, hero, allowance: newTally(saved.allowance), outfit: { ...newOutfit(), ...saved.outfit } };
     } catch (error) {
       // Uszkodzonego zapisu nie nadpisujemy: może da się go odratować.
       const aside = `${file}.uszkodzony-${Date.now()}`;

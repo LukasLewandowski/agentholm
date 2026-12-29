@@ -97,6 +97,43 @@ test('zmiany: na głównej od commita, na gałęzi od jej początku, razem z now
   assert.deepEqual([branch.base, branch.commits.map((c) => c.subject), branch.files.length], ['od gałęzi main', ['Zmień\ti dodaj'], 2]);
 });
 
+test('zmiany: gałąź porównujemy z tą, od której wyrosła', async (t) => {
+  const { cwd, git } = await repo(t);
+  const commit = (subject: string) => git('commit', '-q', '--allow-empty', '-m', subject);
+  const seen = async (path = cwd) => { const { base, commits } = await realLands.changes(path); return [base, ...commits.map((c) => c.subject)]; };
+  git('switch', '-q', '-c', 'feat/a+b');
+  commit('Praca A');
+  const tree = await realLands.fork(cwd, 'z-gry', 'feat/a+b');
+  assert.deepEqual(await seen(tree), ['od gałęzi feat/a+b']);
+  git('switch', '-q', '-c', 'fix/z-terminala');
+  commit('Praca B');
+  assert.deepEqual(await seen(), ['od gałęzi feat/a+b', 'Praca B']);
+
+  git('switch', '-q', 'main');
+  git('merge', '-q', '--ff-only', 'feat/a+b');
+  git('switch', '-q', 'fix/z-terminala');
+  assert.deepEqual(await seen(), ['od gałęzi feat/a+b', 'Praca B'], 'przy remisie wygrywa rodzic');
+  git('switch', '-q', 'main');
+  commit('Dalej na głównej');
+  git('switch', '-q', 'fix/z-terminala');
+  git('rebase', '-q', 'main');
+  assert.deepEqual(await seen(), ['od gałęzi main', 'Praca B'], 'po przeniesieniu liczy się nowe miejsce');
+  git('reset', '-q', '--hard', 'feat/a+b');
+  git('branch', '-q', '-D', 'feat/a+b');
+  assert.deepEqual(await seen(), ['od gałęzi main'], 'rodzica już nie ma');
+});
+
+test('zmian ponad miarę gra nie pokazuje, ale liczy wszystkie', async (t) => {
+  const { cwd, git } = await repo(t);
+  git('switch', '-q', '-c', 'feat');
+  await Promise.all(Array.from({ length: 150 }, (_, i) => writeFile(join(cwd, `a${i}.txt`), 'x\n')));
+  git('add', '.');
+  git('commit', '-q', '-m', 'Dużo');
+  await Promise.all(Array.from({ length: 100 }, (_, i) => writeFile(join(cwd, `b${i}.txt`), 'x\n')));
+  const { files, hidden } = await realLands.changes(cwd);
+  assert.deepEqual([files.length, files.length + hidden], [200, 250]);
+});
+
 test('wielkiego nowego pliku gra nie wczytuje, tylko o nim mówi', async (t) => {
   const { cwd } = await repo(t);
   // Dziurawy plik: 3 GB na papierze, na dysku nic. Node nie wczytałby go w całości.

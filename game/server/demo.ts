@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { PermissionUpdate, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { tr } from '../../shared/lang.ts';
-import type { Survey } from '../shared/protocol.ts';
+import { EFFORTS, type Survey } from '../shared/protocol.ts';
 import type { Guild } from './guild.ts';
 import { type Lands, parsePatch } from './lands.ts';
 import type { AgentStream, RunAgent } from './session.ts';
@@ -222,21 +222,54 @@ export const demoLands: Lands = {
 /** Trzy wyprawy na start: jedna czeka na Twój prompt, dwie już pracują. */
 export async function openDemo(guild: Guild): Promise<void> {
   const tale = told();
-  const embark = (path: string, title: string, task = '') => guild.act({ act: 'embark', path, title, task, branch: null, from: null, resume: null });
+  const embark = (path: string, title: string, task = '') => guild.act({ act: 'embark', path, title, task, branch: null, from: null, resume: null, model: null, effort: null, mode: 'default' });
   guild.invite = (await embark(`/demo/${tale.shop}`, tale.cart)) as string;
   await embark(`/demo/${tale.shop}${WORKTREES}${tale.exportPath}`, tale.exporter, tale.exportTask);
   await embark(`/demo/${tale.docs}`, tale.guide, tale.guideTask);
 }
 
-const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+
+/** Zmyślone zużycie planu, wspólne dla wszystkich wypraw. Rośnie z każdym narzędziem, a okno odnawia się po dziesięciu minutach, żeby dało się zobaczyć i postój, i jego koniec. */
+class DemoPlan {
+  private windows = { five_hour: { used: 62, length: 10 * 60_000, resetsAt: 0 }, seven_day: { used: 31, length: 3 * 24 * 3_600_000, resetsAt: 0 } };
+
+  constructor() {
+    for (const window of Object.values(this.windows)) window.resetsAt = Date.now() + window.length;
+  }
+
+  spend(): void {
+    this.windows.five_hour.used = Math.min(100, this.windows.five_hour.used + 1);
+    this.windows.seven_day.used = Math.min(100, this.windows.seven_day.used + 0.1);
+  }
+
+  /** To samo, co podaje `rate_limit_event`: części całości i sekundy. */
+  get event(): object {
+    return { status: 'allowed', unifiedWindows: this.read(({ used, resetsAt }) => ({ utilization: used / 100, resetsAt: Math.round(resetsAt / 1000), status: 'allowed' })) };
+  }
+
+  /** To samo, co odpowiada pytanie o zużycie: procenty i data w ISO. */
+  get answer(): object {
+    return { rate_limits_available: true, rate_limits: this.read(({ used, resetsAt }) => ({ utilization: Math.round(used), utilization_precise: used, resets_at: new Date(resetsAt).toISOString() })) };
+  }
+
+  private read<T>(show: (window: { used: number; resetsAt: number }) => T): Record<string, T> {
+    for (const window of Object.values(this.windows)) if (window.resetsAt <= Date.now()) Object.assign(window, { used: 0, resetsAt: Date.now() + window.length });
+    return Object.fromEntries(Object.entries(this.windows).map(([name, window]) => [name, show(window)]));
+  }
+}
 
 /** Udaje Claude Code tymi samymi wiadomościami, które wysyła SDK. Do pokazu i testów w przeglądarce. */
 export function demoAgent(pace = 1): RunAgent {
+  const plan = new DemoPlan();
   return ({ prompt, options }) => {
     const out = new Channel<SDKMessage>();
     let turn = 0;
     let calls = 0;
-    let effort = 'high';
+    let effort: string = options.effort ?? 'high';
+    /** Pamięć rozmowy: rośnie z każdą wypowiedzią i narzędziem, a /compact ją skraca. */
+    let memory = 24_000;
+    const weigh = (tokens: number) => ({ input_tokens: memory += tokens, output_tokens: 0 });
     /** Bieżąca tura. Przerwanie odrzuca wszystkie jej oczekiwania i wycofuje prośby, tak jak robi to SDK. */
     let stop = new AbortController();
     const tasks = new Set<string>();
@@ -245,9 +278,11 @@ export function demoAgent(pace = 1): RunAgent {
     const finish = (task: string, status: string, summary: string) => {
       if (tasks.delete(task)) send({ type: 'system', subtype: 'task_notification', task_id: task, status, summary });
     };
-    const began = (id: string, name: string, input: object, agent?: string) => send({
-      type: 'assistant', parent_tool_use_id: agent ? 'wezwanie' : null, agent_id: agent, message: { content: [{ type: 'tool_use', id, name, input }] },
-    });
+    const began = (id: string, name: string, input: object, agent?: string) => {
+      send({ type: 'assistant', parent_tool_use_id: agent ? 'wezwanie' : null, agent_id: agent, message: { content: [{ type: 'tool_use', id, name, input }], ...(agent ? {} : { usage: weigh(9000) }) } });
+      plan.spend();
+      send({ type: 'rate_limit_event', rate_limit_info: plan.event });
+    };
     const ended = (id: string, content: string, agent?: string, isError = false) => send({
       type: 'user', parent_tool_use_id: agent ? 'wezwanie' : null, agent_id: agent, message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] },
     });
@@ -262,7 +297,7 @@ export function demoAgent(pace = 1): RunAgent {
           send({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: word } } });
           await wait(0.03);
         }
-        send({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text }] } });
+        send({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text }], usage: weigh(1500) } });
       },
       async use(name, input, seconds, output = 'ok', failed = false) {
         const id = `narzedzie-${++calls}`;
@@ -307,9 +342,17 @@ export function demoAgent(pace = 1): RunAgent {
         stop = new AbortController();
         const wanted = typeof message.content === 'string' ? /^\/effort\s+(\S+)/.exec(message.content)?.[1] : undefined;
         if (wanted) {
-          const known = EFFORTS.includes(wanted);
+          const known = EFFORTS.some((level) => level === wanted);
           if (known) effort = wanted;
-          send({ type: 'result', subtype: 'success', result: known ? `Set effort level to ${wanted}` : `Unknown option: ${wanted}. Options: ${EFFORTS.join(', ')}`, is_error: false });
+          const text = known ? `Set effort level to ${wanted}` : `Unknown option: ${wanted}. Options: ${EFFORTS.join(', ')}`;
+          send({ type: 'assistant', parent_tool_use_id: null, message: { model: '<synthetic>', content: [{ type: 'text', text }], usage: { input_tokens: 0, output_tokens: 0 } } });
+          send({ type: 'result', subtype: 'success', result: text, is_error: false });
+          continue;
+        }
+        if (typeof message.content === 'string' && message.content.startsWith('/compact')) {
+          memory = 18_000;
+          send({ type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'manual', pre_tokens: 0 } });
+          send({ type: 'result', subtype: 'success', result: '', is_error: false });
           continue;
         }
         const land = landAt(options.cwd ?? '');
@@ -324,7 +367,7 @@ export function demoAgent(pace = 1): RunAgent {
         );
       }
     })();
-    send({ type: 'system', subtype: 'init', model: 'demo', session_id: options.resume ?? `demo-${options.cwd}` });
+    send({ type: 'system', subtype: 'init', model: 'demo', permissionMode: options.permissionMode, session_id: options.resume ?? `demo-${options.cwd}` });
 
     const stream: AgentStream = {
       [Symbol.asyncIterator]: () => out[Symbol.asyncIterator](),
@@ -340,14 +383,15 @@ export function demoAgent(pace = 1): RunAgent {
           { name: 'review', description: tr('Przejrzyj zmiany', 'Review the changes'), argumentHint: '' },
           { name: 'init', description: tr('Opisz projekt w CLAUDE.md', 'Describe the project in CLAUDE.md'), argumentHint: '' },
         ],
-        models: [{ value: 'demo', displayName: 'Demo', description: tr('Udawany agent, nie zużywa limitu', 'A scripted agent, uses no plan limit') }],
+        models: [{ value: 'demo', displayName: 'Demo', description: tr('Udawany agent, nie zużywa limitu', 'A scripted agent, uses no plan limit'), supportsEffort: true, supportedEffortLevels: [...EFFORTS], supportsAutoMode: true }],
       }),
       interrupt: async () => stop.abort(),
       stopTask: async (id) => finish(id, 'stopped', tr('Odesłany', 'Sent away')),
       setModel: async () => {},
       setPermissionMode: async () => {},
-      getContextUsage: async () => ({ totalTokens: 24_000 + turn * 18_000, maxTokens: 200_000 }),
+      getContextUsage: async () => ({ totalTokens: memory, maxTokens: 200_000 }),
       getSettings: async () => ({ applied: { effort } }),
+      usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => plan.answer,
       close: () => {
         stop.abort();
         out.end();

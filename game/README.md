@@ -21,7 +21,9 @@ npm start -- play ~/my-project # or skip the start screen
 npm run demo --prefix game     # only the demo: runs nothing, uses no tokens
 ```
 
-`npm start -- play` also takes `--resume <session id>` (also for a session started in the terminal), `--port` (4060 by default) and `--no-open`.
+`npm start -- play` also takes `--resume <session id>` (also for a session started in the terminal), `--port` and `--no-open`.
+
+The game always starts on port 4060 and the demo on 4061, because the browser keeps your view, sound, text size and graphics separately for each port. `AGENTHOLM_GAME_PORT=4070` moves them to 4070 and 4071. When the port is taken, the game takes a free one and that time starts with the default settings.
 
 One game runs at a time. When you start a second one with another folder, it opens a quest there in the game that is already running. Quests, conversations and your hero come back after a restart. They are saved in `~/.agentholm`, or in `AGENTHOLM_HOME`. Claude Code deletes conversations that were not used for 30 days, unless you change that in its settings. Such a quest starts a new conversation in the same folder and tells you so.
 
@@ -31,11 +33,12 @@ A quest is one Claude Code session in one folder. You can run many at once, in d
 
 1. Press `B` at any time and choose a project. The list comes from your earlier Claude Code sessions, and you can type any path.
 2. Choose where to work: the main folder, an existing worktree, or a **new worktree** from a branch you pick. You can also continue an earlier conversation.
-3. Write the task. The hero walks to the place that fits its tool: the tower for reading, the forge for editing, the arena for commands, the portal for subagents.
-4. The hero comes to you with a scroll when it is done, or runs to you when it needs a decision.
-5. Finish the quest at the portal or from the conversation. The game shows what is not committed and can remove the worktree. The branch and its commits stay.
+3. Write the task and choose the model, the effort level and when Claude asks for approval. All three hold from the first word of the task. The board offers what you chose last time. It knows the list of models once the first quest has started; until then there is only "default", which means your Claude Code settings.
+4. Set out. The hero walks to the place that fits its tool: the tower for reading, the forge for editing, the arena for commands, the portal for subagents.
+5. The hero comes to you with a scroll when it is done, also with the commands it left in the background, or runs to you when it needs a decision.
+6. Finish the quest at the portal or from the conversation. The game shows what is not committed and can remove the worktree. The branch and its commits stay.
 
-Each quest has its own model and permission mode, which you change above the conversation. The effort level in force is shown there and in the prompt field; `/effort` changes it.
+You can change the model and the permission mode later, above the conversation. The effort level in force is shown there and in the prompt field; `/effort` changes it. The memory gauge there and the thin line on the quest card move with every answer: the fuller the memory, the more each step costs, and `/compact` shortens it.
 
 ## Keys
 
@@ -49,6 +52,7 @@ Each quest has its own model and permission mode, which you change above the con
 | `G` | changes in files |
 | `T` / `N` | allow / deny the request on screen |
 | `P` | interrupt Claude |
+| `L` | go on after a stop at your plan limit |
 | `WASD`, `Shift` | walk, dodge |
 | `↑` `↓`, `←` `→` | walk forward or back, turn the knight and the view; `Shift` with a side arrow dodges to that side |
 | `E` or a click | talk to someone or use what is next to you |
@@ -108,6 +112,10 @@ Experience comes only from finished work that the game can see in Claude Code's 
 
 Both use the same login, settings and conversations. If the chosen one does not start, the game tries the other and tells you why.
 
+## Stop at a share of your plan
+
+In the same tab, "Stop at" sets a share of the Claude plan, for the five-hour window and for the week. When the use reaches it, all quests stop as with `P`, also with no browser tab open, and nothing starts until the window renews. `L` or "Go on anyway" lifts the stop until then. The use counts the whole account, also work in the terminal. Background commands keep running, because they use no tokens. The demo has made-up numbers to try it with.
+
 ## Graphics
 
 `Esc`, then "Graphics". Automatic quality starts from what your graphics card reports and goes down a level when the computer cannot keep up. You can also pick low, medium, high or ultra, or set these separately: scene resolution, edge smoothing, sun and fire shadows, fog, grass, textures, contact shadows, lens effects, a frame limit and the time of day. "Shakes and flashes" turns off camera shake and lightning flashes.
@@ -129,6 +137,7 @@ server/session.ts    one conversation through the Claude Agent SDK
 server/world.ts      its messages → characters, scrolls, requests
 server/deeds.ts      what counts as finished work
 server/lands.ts      repositories, worktrees, changes in files
+server/allowance.ts  when the use of the plan stops the work
 server/engine.ts     installed or bundled Claude Code
 server/app.ts        the page and the WebSocket
 shared/rpg.ts        experience, talents, relics, growth of the encampment

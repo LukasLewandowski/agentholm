@@ -2,10 +2,12 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { tr } from '../../shared/lang.ts';
 import { UNITS, UNIT_FOR_TYPE, leastUsed } from '../../shared/looks.ts';
 import { clip, describeInput, locationForTool, toolLabel } from '../../shared/tools.ts';
-import { type Actor, type Entry, type Limit, MAX_ENTRIES, type Objective, type Petition, type Preview, type Quest, type ServerMessage } from '../shared/protocol.ts';
+import { type Actor, type Entry, type Limit, MAX_ENTRIES, MODES, type Objective, type Petition, type Preview, type Quest, type ServerMessage } from '../shared/protocol.ts';
+import { type Readings, fromEvent } from './allowance.ts';
 import { type Feat, Ledger, makesCommit } from './deeds.ts';
 
 const MAX_RESULT = 4000;
+const WANE_MS = 2000;
 
 interface Call {
   tool: string;
@@ -30,6 +32,10 @@ export interface WorldHooks {
   /** Ukończona praca, za którą należą się punkty. */
   onFeat?: (feat: Feat) => void;
   onLimit?: (limit: Limit) => void;
+  /** Zużycie planu, które Claude Code podaje na początku tury. */
+  onUse?: (use: Readings) => void;
+  /** Tura zaczyna się bez promptu, bo skończyła się komenda w tle. */
+  onStir?: () => void;
   /** Agent użył gita albo skończył turę: gałąź mogła się zmienić. `since`: od kiedy szukać commita, którego nie widać w wyniku. */
   onGit?: (since: number | null) => void;
   now?: () => number;
@@ -55,7 +61,11 @@ export class World {
   /** Wypowiedź, do której właśnie spływają słowa. */
   private live: (Entry & { type: 'say' }) | null = null;
   private lastSay: (Entry & { type: 'say' }) | null = null;
-  private interrupted = false;
+  /** Odpowiedź komendy lokalnej w tej turze. Zostaje w rozmowie i w dymku, ale nie jest zwojem. */
+  private reply: string | null = null;
+  /** Przerwanie poszło, a wynik tej tury jeszcze nie wrócił. */
+  private stopping = false;
+  private waning: NodeJS.Timeout | undefined;
   private nextId = 1;
   private cwd: string;
   private hooks: Required<WorldHooks>;
@@ -63,7 +73,7 @@ export class World {
   constructor(quest: Quest, cwd: string, hooks: WorldHooks, proofs: string[] = []) {
     this.quest = quest;
     this.cwd = cwd;
-    this.hooks = { onFeat: () => {}, onLimit: () => {}, onGit: () => {}, now: Date.now, ...hooks };
+    this.hooks = { onFeat: () => {}, onLimit: () => {}, onUse: () => {}, onStir: () => {}, onGit: () => {}, now: Date.now, ...hooks };
     this.ledger = new Ledger(quest.tests, proofs);
     quest.objectives.forEach((objective, i) => this.objectives.set(String(i), objective));
     this.actors.set(quest.id, {
@@ -74,6 +84,11 @@ export class World {
 
   get busy(): boolean {
     return this.quest.state === 'busy';
+  }
+
+  /** Subagent w tle pracuje dalej także wtedy, gdy bohater skończył już swoją turę. */
+  get working(): boolean {
+    return this.busy || this.runs.size > 0;
   }
 
   snapshot(): { actors: Actor[]; entries: Entry[]; petitions: Petition[] } {
@@ -88,9 +103,9 @@ export class World {
   }
 
   prompt(text: string, to: string | null, images = 0): void {
-    this.interrupted = false;
+    this.stopping = false;
     this.add({ type: 'prompt', text, to, images });
-    this.update({ state: 'busy', touchedAt: this.hooks.now() });
+    this.update({ state: 'busy', stopped: null, touchedAt: this.hooks.now() });
     if (this.hero.status === 'idle') this.change(this.hero, { status: 'thinking', bubble: null });
   }
 
@@ -131,7 +146,9 @@ export class World {
             last = null;
             this.add({ type: 'prompt', text: block.text, to: null, images: blocks.filter((b) => b.type === 'image').length });
           } else {
-            last = this.add({ type: 'say', text: block.text, final: false });
+            const entry = this.add({ type: 'say', text: block.text, final: false });
+            // Potwierdzenie komendy lokalnej nie było zwojem, więc i w historii nim nie jest.
+            if (!isLocal(message)) last = entry;
           }
         } else if (block.type === 'tool_use' && block.name) {
           const entry = this.add({ type: 'tool', tool: toolLabel(block.name), detail: describeInput(block.input), preview: this.preview(block.name, block.input), result: null, state: 'done' });
@@ -148,15 +165,26 @@ export class World {
     this.calls.clear();
   }
 
-  markInterrupted(): void {
-    this.interrupted = true;
+  stop(by: NonNullable<Quest['stopped']>): void {
+    this.stopping = true;
+    this.update({ stopped: by });
+  }
+
+  /** Koniec przerwanej tury. O progu zużycia opowiada gildia, bo to ona zna powód. */
+  rest(): void {
+    if (this.quest.stopped === 'player') this.notice(tr('Praca przerwana.', 'Work interrupted.'));
+    this.stopping = false;
+    this.endTurn(null);
+    this.update({ state: 'ready', touchedAt: this.hooks.now() });
   }
 
   /** Proces Claude Code się skończył: nic już nie pracuje i nikt nie czeka na odpowiedź. */
   halt(): void {
     for (const run of [...this.runs.values()]) this.finish(run, false, tr('Praca przerwana, zanim powstał raport.', 'The work was interrupted before there was a report.'));
     this.endTurn(null);
-    this.update({ state: 'asleep', effort: null });
+    clearTimeout(this.waning);
+    // Komendy w tle giną razem z procesem, a nowy o nich nie wspomni.
+    this.update({ state: 'asleep', effort: null, errands: 0 });
   }
 
   petition(petition: Omit<Petition, 'actorId' | 'who' | 'quest'>, agentId: string | undefined): void {
@@ -189,6 +217,7 @@ export class World {
       case 'result': return this.result(message);
       case 'rate_limit_event': {
         const { status, resetsAt, utilization } = message.rate_limit_info;
+        this.hooks.onUse(fromEvent(message.rate_limit_info));
         return this.hooks.onLimit({ blocked: status === 'rejected', used: status === 'allowed' ? null : utilization ?? null, resetsAt: resetsAt ?? null });
       }
     }
@@ -198,6 +227,8 @@ export class World {
     switch (message.subtype) {
       case 'init':
         this.update({ model: message.model, sessionId: message.session_id, ...(isMode(message.permissionMode) ? { mode: message.permissionMode } : {}) });
+        // Pierwszy znak nowej tury, jeszcze zanim pójdzie zapytanie do modelu.
+        if (this.quest.state === 'ready') this.hooks.onStir();
         break;
       case 'task_started': {
         // W tle bywają też komendy i zadania porządkowe. Postaciami są tylko subagenci.
@@ -216,6 +247,10 @@ export class World {
         if (run) this.finish(run, message.status === 'completed', run.lastText || message.summary || tr('Bez raportu.', 'No report.'));
         break;
       }
+      case 'background_tasks_changed':
+        // Zawsze cały stan, a nie zmiana. Subagentów w tle widać jako postacie, a zadania porządkowe to nie praca.
+        this.awaitErrands(message.tasks.filter((task) => !task.ambient && task.task_type !== 'local_agent').length);
+        break;
       case 'compact_boundary':
         this.notice(tr('Kontekst rozmowy został skrócony.', 'The conversation context was shortened.'));
         break;
@@ -228,13 +263,25 @@ export class World {
     }
   }
 
+  /** Koniec komendy zaczyna nową turę dopiero po chwili. Bez tej zwłoki bohater wołałby w przerwie, że skończył. */
+  private awaitErrands(errands: number): void {
+    clearTimeout(this.waning);
+    if (this.busy || errands >= this.quest.errands) return this.update({ errands });
+    this.waning = setTimeout(() => this.update({ errands }), WANE_MS).unref();
+  }
+
   /** Słowa głównego agenta na żywo. Subagenci przychodzą tylko całymi wypowiedziami. */
   private stream(message: Extract<SDKMessage, { type: 'stream_event' }>): void {
     if (message.parent_tool_use_id) return;
     const { event } = message;
     if (event.type === 'message_start') {
       this.live = null;
-      this.update({ state: 'busy' });
+      // Po przerwaniu mogą jeszcze dolecieć resztki tej samej tury. Dopiero nowa znosi znak postoju.
+      if (!this.busy) {
+        this.stopping = false;
+        this.update({ state: 'busy', stopped: null });
+        this.hooks.onStir();
+      }
       if (this.hero.status === 'idle') this.change(this.hero, { status: 'thinking', bubble: null });
     } else if (event.type === 'content_block_start' && event.content_block.type === 'text') {
       this.live = this.add({ type: 'say', text: '', final: false });
@@ -252,6 +299,7 @@ export class World {
     for (const block of message.message.content) {
       if (block.type === 'text' && block.text.trim()) {
         if (run) run.lastText = block.text;
+        else if (isLocal(message.message) && !message.error) this.answer(block.text);
         else this.say(block.text);
       } else if (block.type === 'tool_use') {
         const detail = describeInput(block.input);
@@ -300,23 +348,29 @@ export class World {
   }
 
   private result(message: Extract<SDKMessage, { type: 'result' }>): void {
+    if (message.subtype !== 'success' && this.stopping) {
+      this.update({ cost: message.total_cost_usd ?? this.quest.cost });
+      this.rest();
+      return this.hooks.onGit(null);
+    }
+    // Zdążył skończyć, zanim dotarło przerwanie: to zwykły, gotowy zwój.
+    this.stopping = false;
+    this.update({ stopped: null });
     if (message.subtype === 'success') {
       if (message.is_error) this.notice(message.result || tr('Claude Code zgłosił błąd.', 'Claude Code reported an error.'), true);
-      // Komendy lokalne (np. /context) odpowiadają tylko tutaj, bez wypowiedzi agenta.
-      else if (!this.lastSay && message.result.trim()) this.say(message.result);
-    } else if (this.interrupted) {
-      this.notice(tr('Praca przerwana.', 'Work interrupted.'));
+      // Starsze Claude Code odpowiada na komendy lokalne (np. /context) tylko tutaj, bez wypowiedzi.
+      else if (!this.lastSay && !this.reply && message.result.trim()) this.answer(message.result);
     } else {
       this.notice(message.errors.join('\n') || tr('Praca skończyła się błędem.', 'The work ended with an error.'), true);
     }
-    this.interrupted = false;
-    this.endTurn(this.lastSay?.text ?? null);
+    this.endTurn(this.lastSay?.text ?? this.reply);
     this.update({ state: 'ready', cost: message.total_cost_usd ?? this.quest.cost, touchedAt: this.hooks.now() });
     this.hooks.onGit(null);
   }
 
   private endTurn(text: string | null): void {
-    if (this.lastSay) {
+    // Urwane zdanie to nie zwój: zostaje w rozmowie, ale bohater nikogo do niego nie woła.
+    if (this.lastSay && !this.quest.stopped) {
       this.lastSay.final = true;
       this.publish(this.lastSay);
       this.update({ unread: [...this.quest.unread, this.lastSay.id] });
@@ -329,6 +383,7 @@ export class World {
     this.calls.clear();
     this.live = null;
     this.lastSay = null;
+    this.reply = null;
     this.change(this.hero, { status: 'idle', location: 'tavern', bubble: text && headline(text) });
   }
 
@@ -341,6 +396,11 @@ export class World {
     } else {
       this.lastSay = this.add({ type: 'say', text, final: false });
     }
+  }
+
+  private answer(text: string): void {
+    this.reply = text;
+    this.add({ type: 'say', text, final: false });
   }
 
   private begin(taskId: string, toolUseId: string | null, kind: string, title: string): void {
@@ -357,7 +417,7 @@ export class World {
     const actor = this.actors.get(run.actorId);
     if (!actor) return;
     const { id } = this.add({ type: 'report', who: actor.name, title: run.title, text, ok });
-    this.update({ unread: [...this.quest.unread, id] });
+    if (ok || !this.quest.stopped) this.update({ unread: [...this.quest.unread, id] });
     this.actors.delete(actor.id);
     this.hooks.emit({ type: 'gone', id: actor.id });
   }
@@ -452,7 +512,10 @@ export class World {
   }
 }
 
-export const isMode = (mode: unknown): mode is Quest['mode'] => ['default', 'acceptEdits', 'plan', 'auto'].includes(mode as string);
+export const isMode = (mode: unknown): mode is Quest['mode'] => MODES.some((known) => known === mode);
+
+/** Tak Claude Code podpisuje wypowiedzi, których nie napisał model: odpowiedzi komend lokalnych i błędy API. */
+const isLocal = (message: unknown): boolean => (message as { model?: unknown } | null)?.model === '<synthetic>';
 
 /** Co pokazać przy narzędziu. `before` dla Write uzupełnia sesja, bo tylko ona czyta dysk. */
 export function previewOf(tool: string, input: unknown): Preview | null {

@@ -11,7 +11,7 @@ function setup(t: TestContext, pace: number) {
   const guild = new Guild({ run: demoAgent(pace), lands: demoLands, store: new Store(null), engines: { chosen: 'installed', installed: null, bundled: null }, emit: () => {}, demo: true });
   t.after(() => guild.close());
   const now = () => guild.snapshot() as Extract<ServerMessage, { type: 'snapshot' }>;
-  const embark = async () => (await guild.act({ act: 'embark', path: '/demo/sklep', title: '', task: 'Napraw sumę', branch: null, from: null, resume: null })) as string;
+  const embark = async () => (await guild.act({ act: 'embark', path: '/demo/sklep', title: '', task: 'Napraw sumę', branch: null, from: null, resume: null, model: null, effort: null, mode: 'default' })) as string;
   return { guild, now, embark };
 }
 

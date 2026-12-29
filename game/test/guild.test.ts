@@ -16,10 +16,11 @@ async function setup(t: TestContext, lands: Partial<Lands> = {}) {
   const file = join(folder, 'gra.json');
   const sent: ServerMessage[] = [];
   const resumed: (string | undefined)[] = [];
+  const started: { model?: string; effort?: unknown; permissionMode?: string }[] = [];
   const open = () => {
     const run = demoAgent(0.001);
     const guild = new Guild({
-      run: (params) => { resumed.push(params.options.resume); return run(params); },
+      run: (params) => { resumed.push(params.options.resume); started.push(params.options); return run(params); },
       lands: { ...demoLands, ...lands }, store: new Store(file), engines: { chosen: 'installed', installed: { version: '1.0.0', path: '/bin/claude' }, bundled: '1.0.0' },
       emit: (m) => sent.push(structuredClone(m)), demo: true,
     });
@@ -28,8 +29,8 @@ async function setup(t: TestContext, lands: Partial<Lands> = {}) {
   };
   const now = (guild: Guild) => guild.snapshot() as Extract<ServerMessage, { type: 'snapshot' }>;
   const embark = async (guild: Guild, patch: object = {}) =>
-    (await guild.act({ act: 'embark', path: '/demo/sklep', title: '', task: '', branch: null, from: null, resume: null, ...patch })) as string;
-  return { open, now, embark, sent, resumed };
+    (await guild.act({ act: 'embark', path: '/demo/sklep', title: '', task: '', branch: null, from: null, resume: null, model: null, effort: null, mode: 'default', ...patch })) as string;
+  return { open, now, embark, sent, resumed, started };
 }
 
 test('każda wyprawa ma własnego bohatera, barwę, folder i rozmowę', { timeout: 10_000 }, async (t) => {
@@ -100,6 +101,32 @@ test('podpis wyprawy idzie za gałęzią, także zmienioną poza grą', { timeou
   branch = 'z-terminala';
   const later = open();
   await until(() => now(later).quests[0]!.branch === 'z-terminala');
+});
+
+test('model, effort i zgody z tablicy działają od pierwszego słowa, a gra pamięta wybór i modele', { timeout: 10_000 }, async (t) => {
+  const { open, now, embark, started } = await setup(t);
+  const before = open();
+  assert.deepEqual([now(before).outfit, now(before).models], [{ model: null, effort: null, mode: 'default' }, []]);
+  const outfit = { model: 'demo', effort: 'xhigh', mode: 'plan' };
+  const id = await embark(before, { task: 'Zaplanuj', ...outfit });
+  const wanted = ({ model, effort, permissionMode }: (typeof started)[number]) => ({ model, effort, mode: permissionMode });
+  assert.deepEqual(wanted(started[0]!), outfit);
+  await until(() => now(before).quests[0]!.effort === 'xhigh');
+  assert.equal(now(before).quests[0]!.mode, 'plan');
+  assert.deepEqual([now(before).outfit, now(before).models.map((m) => m.value)], [outfit, ['demo']]);
+  before.close();
+
+  const after = open();
+  assert.deepEqual([now(after).outfit, now(after).models.map((m) => m.value)], [outfit, ['demo']]);
+  const prompt = (text: string) => after.act({ act: 'prompt', quest: id, text, to: null, images: [] });
+  await prompt('/effort low');
+  assert.deepEqual(wanted(started[1]!), outfit, 'po pobudce to samo');
+  await until(() => now(after).quests[0]!.effort === 'low');
+  after.close();
+
+  const later = open();
+  await later.act({ act: 'lore', quest: id });
+  assert.equal(started[2]!.effort, 'low', 'komenda /effort jest nowsza niż tablica');
 });
 
 test('tytuł wyprawy to pierwsze zdanie zadania, o ile coś mówi', () => {

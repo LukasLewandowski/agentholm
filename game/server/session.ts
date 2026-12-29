@@ -5,7 +5,8 @@ import type {
   AgentInfo, CanUseTool, ModelInfo, Options, PermissionResult, PermissionUpdate, SDKMessage, SDKUserMessage, SlashCommand,
 } from '@anthropic-ai/claude-agent-sdk';
 import { tr } from '../../shared/lang.ts';
-import type { Lore, Mode, Preview, Question } from '../shared/protocol.ts';
+import type { Effort, Lore, Mode, Model, Preview, Question } from '../shared/protocol.ts';
+import { EFFORTS } from '../shared/protocol.ts';
 import type { ActOf, Verdict } from './acts.ts';
 import { World, previewOf } from './world.ts';
 
@@ -21,6 +22,8 @@ export interface AgentStream extends AsyncIterable<SDKMessage> {
   getContextUsage(options?: { detail?: 'summary' | 'full' }): Promise<{ totalTokens: number; maxTokens: number }>;
   /** SDK ma tę metodę, ale nie opisuje jej w typach. Gdyby zniknęła, gra po prostu nie pokaże poziomu effort. */
   getSettings?(): Promise<{ applied?: { effort?: string | null } }>;
+  /** Zużycie planu, bez tokenów. Nazwa sama ostrzega, że metoda może zniknąć: wtedy zostają liczby z początku tury. */
+  usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?(options?: { skipBehaviors?: boolean }): Promise<unknown>;
   close(): void;
 }
 export type RunAgent = (params: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) => AgentStream;
@@ -31,6 +34,10 @@ export interface SessionOptions {
   cwd: string;
   /** Ścieżka do zainstalowanego Claude Code; undefined to wbudowane w SDK. Pytamy przy każdym starcie, bo wybór może się zmienić. */
   engine?: () => string | undefined;
+  /** Poziom effort wybrany na tablicy wypraw; null: z ustawień Claude Code. */
+  effort?: Effort | null;
+  /** Lista modeli, którą zna dopiero działający proces. */
+  onModels?: (models: Model[]) => void;
 }
 
 interface Pending {
@@ -54,18 +61,31 @@ export class Session {
   private pending = new Map<string, Pending>();
   private knowledge: Lore | null = null;
   private closing = false;
+  /** Rozmiar okna pamięci Claude Code zna na pewno dopiero po pierwszej odpowiedzi modelu; wcześniej zgaduje. */
+  private sized = false;
+  /** Z tym poziomem effort proces wstaje, także po drzemce. */
+  effort: Effort | null;
+  /** Poszła komenda /effort, więc to jej poziom ma przetrwać drzemkę, a nie ten z tablicy. */
+  private retuned = false;
 
   constructor(options: SessionOptions) {
     this.options = options;
+    this.effort = options.effort ?? null;
   }
 
   private get world(): World {
     return this.options.world;
   }
 
-  /** Nic nie robi i nikt na nic nie czeka, więc proces można uśpić. */
+  /** Nic nie robi, także w tle, i nikt na nic nie czeka, więc proces można uśpić. */
   get idle(): boolean {
-    return this.stream !== null && this.world.quest.state === 'ready' && this.pending.size === 0;
+    const { quest, working } = this.world;
+    return this.stream !== null && quest.state === 'ready' && !working && quest.errands === 0 && this.pending.size === 0;
+  }
+
+  /** Pyta działające Claude Code o zużycie planu; null, gdy nie ma kogo zapytać albo nie zna odpowiedzi. */
+  async usage(): Promise<unknown> {
+    return (await this.stream?.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?.({ skipBehaviors: true }).catch(() => null)) ?? null;
   }
 
   /** Budzi Claude Code. Równoległe wywołania czekają na ten sam start. */
@@ -78,12 +98,12 @@ export class Session {
     const { run, cwd } = this.options;
     const { quest } = this.world;
     const inbox = new Inbox();
-    this.closing = false;
+    this.closing = this.sized = false;
     if (quest.state === 'asleep') this.world.update({ state: 'waking' });
     const stream = run({
       prompt: inbox,
       options: {
-        cwd, model: quest.model ?? undefined, permissionMode: quest.mode, resume: quest.sessionId ?? undefined, pathToClaudeCodeExecutable: engine,
+        cwd, model: quest.model ?? undefined, effort: this.effort ?? undefined, permissionMode: quest.mode, resume: quest.sessionId ?? undefined, pathToClaudeCodeExecutable: engine,
         env: cleanEnv(process.env), canUseTool: this.ask,
         includePartialMessages: true, forwardSubagentText: true, agentProgressSummaries: true,
         // Bez tego SDK zaczyna z pustym promptem systemowym, a ma być jak w Claude Code.
@@ -100,8 +120,9 @@ export class Session {
       this.knowledge = {
         commands: commands.map((c) => ({ name: c.name, description: c.description, hint: c.argumentHint })),
         agents: agents.map(({ name, description }) => ({ name, description, own: own.has(name) })).toSorted((a, b) => Number(b.own) - Number(a.own)),
-        models: models.map((m) => ({ value: m.value, id: m.resolvedModel ?? m.value, name: m.value === 'default' ? tr('Domyślny', 'Default') : m.displayName, description: m.description })),
+        models: models.map((m) => ({ value: m.value, id: m.resolvedModel ?? m.value, name: m.value === 'default' ? tr('Domyślny', 'Default') : m.displayName, description: m.description, efforts: m.supportedEffortLevels ?? [], auto: m.supportsAutoMode ?? false })),
       };
+      this.options.onModels?.(this.knowledge.models);
       if (quest.state === 'waking') this.world.update({ state: 'ready' });
       void this.gauge(stream);
     } catch (error) {
@@ -135,10 +156,13 @@ export class Session {
     } catch {
       return; // Powód jest już w rozmowie.
     }
+    // Przerwane, zanim Claude Code wstało: prompt zostaje w rozmowie, ale już nie rusza.
+    if (this.world.quest.stopped) return this.world.rest();
     const words = to ? tr(`Użyj subagenta "${to}" do tego zadania i przekaż mu je w całości:\n\n${text}`, `Use the "${to}" subagent for this task and pass it on in full:\n\n${text}`) : text;
     const content = images.length
       ? [...images.map(({ type, data }) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: type, data } })), ...(words.trim() ? [{ type: 'text' as const, text: words }] : [])]
       : words;
+    if (/^\/effort\b/.test(text)) this.retuned = true;
     this.inbox?.push({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
   }
 
@@ -147,6 +171,7 @@ export class Session {
     if (this.stream) {
       await this.start();
       if (model) await this.stream.setModel(model);
+      if (model) this.sized = false;
       if (mode) await this.stream.setPermissionMode(mode);
       // Każdy model ma własny poziom effort.
       if (model) void this.gauge(this.stream);
@@ -172,10 +197,23 @@ export class Session {
     }
   }
 
-  async interrupt(): Promise<void> {
-    if (!this.stream || !this.world.busy) return;
-    this.world.markInterrupted();
-    await this.stream.interrupt();
+  get working(): boolean {
+    return this.stream !== null && this.world.working;
+  }
+
+  /** Czy proces już wstał i odpowiada na pytania. */
+  get awake(): boolean {
+    return this.stream !== null && this.starting === null;
+  }
+
+  /**
+   * Kończy turę razem z subagentami, także tymi w tle: Claude Code zatrzymuje ich samo, dopóki nie zgłosimy
+   * `perTaskStopAffordance`. Komendy w tle żyją dalej, a koniec każdej z nich zaczyna nową turę.
+   */
+  async interrupt(by: 'player' | 'limit' = 'player'): Promise<void> {
+    if (!this.stream || (by === 'player' && !this.world.busy)) return;
+    this.world.stop(by);
+    if (!this.starting) await this.stream.interrupt();
   }
 
   async dismiss(actorId: string): Promise<void> {
@@ -201,6 +239,7 @@ export class Session {
         // Wynik przed końcem startu to tylko powód porażki. O niej opowie wake().
         if (message.type === 'result' && this.starting) continue;
         this.world.handle(message);
+        this.follow(stream, message);
         if (message.type !== 'result') continue;
         void this.measure(stream);
         void this.gauge(stream);
@@ -222,15 +261,33 @@ export class Session {
     for (const request of [...this.pending.values()]) request.settle({ behavior: 'deny', message: tr('Sesja się skończyła.', 'The session is over.') });
   }
 
+  /** Pamięć rośnie z każdą odpowiedzią, a nie dopiero na koniec tury, która potrafi trwać pół godziny. */
+  private follow(stream: AgentStream, message: SDKMessage): void {
+    if (message.type === 'system' && message.subtype === 'compact_boundary') return void this.measure(stream);
+    const used = weightOf(message);
+    if (!used) return;
+    const { context } = this.world.quest;
+    if (context && context.used !== used) this.world.update({ context: { used, max: context.max } });
+    if (this.sized) return;
+    this.sized = true;
+    void this.measure(stream);
+  }
+
   private async measure(stream: AgentStream): Promise<void> {
     const usage = await stream.getContextUsage({ detail: 'summary' }).catch(() => null);
-    if (usage && this.stream === stream) this.world.update({ context: { used: usage.totalTokens, max: usage.maxTokens } });
+    if (!usage || this.stream !== stream) return;
+    const known = this.sized ? null : this.world.quest.context;
+    this.world.update({ context: { used: usage.totalTokens, max: known?.max ?? usage.maxTokens } });
   }
 
   /** Pytamy samo Claude Code, zamiast czytać komendę /effort: tylko ono wie, co naprawdę obowiązuje. */
   private async gauge(stream: AgentStream): Promise<void> {
     const settings = await stream.getSettings?.().catch(() => null);
-    if (settings && this.stream === stream) this.world.update({ effort: settings.applied?.effort ?? null });
+    if (!settings || this.stream !== stream) return;
+    const effort = settings.applied?.effort ?? null;
+    if (this.retuned && this.effort) this.effort = EFFORTS.find((level) => level === effort) ?? this.effort;
+    this.retuned = false;
+    this.world.update({ effort });
   }
 
   private ask: CanUseTool = async (tool, input, { signal, suggestions = [], suppressAlwaysAllowRule, defaultToNo, decisionReason, requestId, agentID }) => {
@@ -282,6 +339,15 @@ class Inbox implements AsyncIterable<SDKUserMessage> {
       else await new Promise<void>((wake) => { this.wake = wake; });
     }
   }
+}
+
+/** Ile tokenów ma rozmowa po tej odpowiedzi głównego agenta. 0: to nie odpowiedź modelu albo mówi subagent. */
+function weightOf(message: SDKMessage): number {
+  if ((message.type !== 'assistant' && message.type !== 'stream_event') || message.parent_tool_use_id || ('agent_id' in message && message.agent_id)) return 0;
+  // Wypowiedź przychodzi, zanim policzono jej słowa. Pełną liczbę podaje dopiero koniec strumienia.
+  const usage = message.type === 'assistant' ? message.message.usage : message.event.type === 'message_delta' ? message.event.usage : null;
+  if (usage?.input_tokens == null) return 0;
+  return usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.output_tokens ?? 0);
 }
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

@@ -72,6 +72,7 @@ export class Reader {
       el('nav', 'scrolls', ...Object.values(this.tabs), this.list), this.page,
     );
     this.list.setAttribute('aria-label', tr('Zwoje', 'Scrolls'));
+    this.page.dataset.waiting = tr('Otwieram rozmowę…', 'Opening the conversation…');
   }
 
   get isOpen(): boolean {
@@ -187,7 +188,8 @@ export class Reader {
       if (!still()) return;
       const total = files.reduce((sum, f) => [sum[0]! + f.added, sum[1]! + f.removed], [0, 0]);
       const node = el('div', 'changes',
-        el('div', 'summary', el('p', '', files.length ? `${plural(files.length + hidden, ...FILES)} ${base}, ` : `${tr('Bez zmian', 'No changes')} ${base}.`, ...(files.length ? [el('b', 'plus', `+${total[0]}`), ' ', el('b', 'minus', `−${total[1]}`)] : [])), button(tr('Odśwież', 'Refresh'), null, () => void this.drawChanges())),
+        el('div', 'summary', el('p', '', files.length ? `${plural(files.length + hidden, ...FILES)} ${base}${hidden ? '.' : ', '}` : `${tr('Bez zmian', 'No changes')} ${base}.`, // Suma linii bez pominiętych plików byłaby nieprawdziwa.
+          ...(files.length && !hidden ? [el('b', 'plus', `+${total[0]}`), ' ', el('b', 'minus', `−${total[1]}`)] : [])), button(tr('Odśwież', 'Refresh'), null, () => void this.drawChanges())),
         ...(commits.length ? [el('ul', 'commits', ...commits.map((c) => el('li', '', el('code', '', c.hash), ` ${c.subject}`)))] : []),
         ...files.map((file) => fileNode(file, files.length <= 3)));
       if (hidden) node.append(el('p', 'empty', `${tr('Pominięto', 'Left out')} ${plural(hidden, ...FILES)}, ${tr('bo zmian jest za dużo na jeden ekran', 'because there are too many changes for one screen')}.`));
@@ -228,8 +230,11 @@ export class Reader {
     input.value = quest.title;
     input.maxLength = 200;
     input.setAttribute('aria-label', tr('Nazwa wyprawy', 'Quest name'));
+    let done = false;
+    // Zabranie pola ze strony samo wywołuje jego blur, więc drugie wołanie przychodzi w środku pierwszego.
     const finish = (save: boolean) => {
-      if (!input.isConnected) return;
+      if (done) return;
+      done = true;
       const title = input.value.trim();
       input.replaceWith(this.title);
       if (save && title && title !== quest.title) this.actions.rename(quest.id, title);

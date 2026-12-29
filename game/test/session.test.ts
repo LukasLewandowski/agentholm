@@ -16,6 +16,7 @@ async function setup(t: TestContext, engine?: string) {
   const world = new World(questOf({ state: 'asleep' }), cwd, { emit: () => {} });
   const tuned: unknown[] = [];
   const applied: { effort: string | null } = { effort: 'high' };
+  const memory = { totalTokens: 50, maxTokens: 200 };
   const runs: { options: Options; prompts: string[]; say: (m: object) => void; crash: (e: Error) => void }[] = [];
   const session = new Session({
     world, cwd, engine: () => engine,
@@ -46,13 +47,13 @@ async function setup(t: TestContext, engine?: string) {
         },
         interrupt: async () => {}, stopTask: async () => {}, close: () => put(new Error('zamknięte')),
         setModel: async (model) => { tuned.push(model); }, setPermissionMode: async (mode) => { tuned.push(mode); },
-        getContextUsage: async () => ({ totalTokens: 50, maxTokens: 200 }),
+        getContextUsage: async () => ({ ...memory }),
         getSettings: async () => ({ applied: { ...applied } }),
       };
       return stream;
     },
   });
-  return { cwd, world, session, runs, tuned, applied };
+  return { cwd, world, session, runs, tuned, applied, memory };
 }
 const context = (extra: object = {}) => ({ signal: new AbortController().signal, toolUseID: 't', requestId: 'r1', ...extra }) as Parameters<CanUseTool>[2];
 
@@ -131,6 +132,16 @@ test('po awarii następny prompt wznawia tę samą sesję', async (t) => {
   assert.deepEqual(runs[1]!.prompts, ['dwa']);
 });
 
+test('prompt przerwany, zanim Claude Code wstało, już nie rusza', async (t) => {
+  const { world, session, runs } = await setup(t);
+  const sent = session.prompt('Zrób to', null);
+  await session.interrupt('limit');
+  await sent;
+  await tick();
+  assert.deepEqual(runs[0]!.prompts, []);
+  assert.deepEqual([world.quest.state, world.quest.stopped], ['ready', 'limit']);
+});
+
 test('obrazki idą przed tekstem, a sam obrazek też jest promptem', async (t) => {
   const { world, session, runs } = await setup(t);
   await session.prompt('Co tu widać?', null, [{ type: 'image/png', data: 'aGVq' }]);
@@ -160,6 +171,9 @@ test('uśpienie zamyka proces po cichu, a prompt budzi go z tą samą rozmową',
   runs[0]!.say({ type: 'system', subtype: 'init', model: 'm', session_id: 'abc' });
   while (!world.quest.sessionId) await tick();
   assert.equal(session.idle, true);
+  world.update({ errands: 1 });
+  assert.equal(session.idle, false, 'sen zabiłby komendę, która pracuje w tle');
+  world.update({ errands: 0 });
   session.close();
   await tick();
   assert.deepEqual([world.quest.state, session.idle, world.snapshot().entries], ['asleep', false, []]);
@@ -204,6 +218,44 @@ test('po turze widać, ile pamięci zajmuje rozmowa', async (t) => {
   runs[0]!.say({ type: 'result', subtype: 'success', is_error: false, result: 'ok', total_cost_usd: 0.5 });
   while (!world.quest.context) await tick();
   assert.deepEqual([world.quest.context, world.quest.cost], [{ used: 50, max: 200 }, 0.5]);
+});
+
+test('pamięć rośnie w trakcie tury z każdą odpowiedzią głównego agenta, a po /compact od razu spada', async (t) => {
+  const { world, session, runs, memory } = await setup(t);
+  await session.prompt('Długa praca', null);
+  const { say } = runs[0]!;
+  const usage = (input_tokens: number | null, output_tokens = 0) => ({ input_tokens, cache_read_input_tokens: 100, cache_creation_input_tokens: 20, output_tokens });
+  const answer = (used: object, extra: object = {}) => say({ type: 'assistant', parent_tool_use_id: null, message: { content: [], usage: used }, ...extra });
+  const used = () => world.quest.context?.used;
+  // Pierwsza odpowiedź: rozmiar okna poda dopiero Claude Code.
+  Object.assign(memory, { totalTokens: 130, maxTokens: 400 });
+  answer(usage(10));
+  await until(() => used() === 130);
+  assert.deepEqual([world.quest.context, world.quest.state], [{ used: 130, max: 400 }, 'busy']);
+  answer(usage(50, 1));
+  await until(() => used() === 171);
+  say({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_delta', delta: {}, usage: usage(50, 30) } });
+  await until(() => used() === 200);
+  // Subagent ma własną pamięć, a komenda lokalna żadnej nie zużywa.
+  answer(usage(9000), { parent_tool_use_id: 'wezwanie' });
+  answer({ input_tokens: 0, output_tokens: 0 });
+  say({ type: 'stream_event', parent_tool_use_id: null, event: { type: 'message_delta', delta: {}, usage: usage(null, 5) } });
+  await tick();
+  assert.deepEqual(world.quest.context, { used: 200, max: 400 });
+  memory.totalTokens = 40;
+  say({ type: 'system', subtype: 'compact_boundary' });
+  await until(() => used() === 40);
+  assert.equal(world.quest.state, 'busy', 'bez czekania na koniec tury');
+});
+
+test('dopóki model nie odpowie, zostaje znany rozmiar okna', async (t) => {
+  const { world, session, runs, memory } = await setup(t);
+  world.update({ context: { used: 90, max: 400 } });
+  memory.maxTokens = 1000;
+  await session.prompt('/effort', null);
+  runs[0]!.say({ type: 'result', subtype: 'success', is_error: false, result: 'Usage' });
+  await until(() => world.quest.context!.used === 50);
+  assert.equal(world.quest.context!.max, 400);
 });
 
 test('effort pochodzi od Claude Code: po starcie, po komendzie i po zmianie modelu, a we śnie znika', async (t) => {

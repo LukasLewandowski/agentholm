@@ -90,13 +90,18 @@ const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary'];
 /** Im więcej dowodów ukończonej pracy w wyprawie, tym rzadszy relikt. */
 export const rarityFor = (xp: number): Rarity => (xp >= 500 ? 'legendary' : xp >= 250 ? 'epic' : xp >= 100 ? 'rare' : 'common');
 
-/** Relikt, którego jeszcze nie masz. Gdy w tej klasie masz wszystko, schodzi o klasę niżej. */
+const missing = (owned: string[], rarity: Rarity): string[] => Object.keys(RELICS).filter((id) => RELICS[id]!.rarity === rarity && !owned.includes(id));
+
+/** Klasa reliktu, który naprawdę dostaniesz: gdy w należnej masz już wszystko, liczy się niższa. null: nie ma już czego dać. */
+export const rarityLeft = (owned: string[], rarity: Rarity): Rarity | null =>
+  RARITIES.slice(0, RARITIES.indexOf(rarity) + 1).findLast((r) => missing(owned, r).length) ?? null;
+
+/** Relikt, którego jeszcze nie masz. */
 export function pickRelic(owned: string[], rarity: Rarity, roll: number): string | null {
-  for (let i = RARITIES.indexOf(rarity); i >= 0; i--) {
-    const free = Object.keys(RELICS).filter((id) => RELICS[id]!.rarity === RARITIES[i] && !owned.includes(id));
-    if (free.length) return free[Math.floor(roll * free.length) % free.length]!;
-  }
-  return null;
+  const left = rarityLeft(owned, rarity);
+  if (!left) return null;
+  const free = missing(owned, left);
+  return free[Math.floor(roll * free.length) % free.length]!;
 }
 
 /** Odmiana rzeczownika przy liczbie: 1 zwój, 2 zwoje, 5 zwojów; 1 scroll, 2 scrolls. */
