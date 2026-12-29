@@ -18,6 +18,10 @@ interface Saved {
   quests: SavedQuest[];
   engine: EngineKind;
   allowance: Tally;
+  /** Kogo zatrzymał ostatni postój. Tylko oni ruszają sami po odnowieniu. */
+  halted: string[];
+  /** Nie usypiaj Maca, gdy ktoś pracuje. */
+  awake: boolean;
   outfit: Outfit;
   models: Model[];
 }
@@ -27,7 +31,7 @@ const SAVE_DELAY_MS = 400;
 
 /** Stan gry na dysku. Bez pliku (demo i testy) żyje tylko w pamięci. */
 export class Store {
-  data: Saved = { version: 1, hero: newHero(), quests: [], engine: 'installed', allowance: newTally(), outfit: newOutfit(), models: [] };
+  data: Saved = { version: 1, hero: newHero(), quests: [], engine: 'installed', allowance: newTally(), halted: [], awake: true, outfit: newOutfit(), models: [] };
   /** Co powiedzieć graczowi, gdy zapisu nie dało się odczytać. */
   trouble: string | null = null;
   private file: string | null;

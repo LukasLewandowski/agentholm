@@ -91,6 +91,11 @@ export class World {
     return this.busy || this.runs.size > 0;
   }
 
+  /** Wszyscy, którzy pracowali, stoją i czekają na decyzję gracza. */
+  get waiting(): boolean {
+    return this.petitions.size >= this.runs.size + Number(this.busy);
+  }
+
   snapshot(): { actors: Actor[]; entries: Entry[]; petitions: Petition[] } {
     return { actors: [...this.actors.values()], entries: this.entries, petitions: [...this.petitions.values()] };
   }
@@ -348,7 +353,10 @@ export class World {
   }
 
   private result(message: Extract<SDKMessage, { type: 'result' }>): void {
-    if (message.subtype !== 'success' && this.stopping) {
+    // Spóźnione echo przerwania na progu: tura już się skończyła, więc znak postoju zostaje.
+    if (message.subtype === 'error_during_execution' && !this.busy && this.quest.stopped === 'limit') return;
+    // Gdy plan się skończył, tura kończy się „sukcesem” z błędem. To też postój, a nie gotowa praca.
+    if (this.stopping && (message.subtype !== 'success' || (message.is_error && this.quest.stopped === 'limit'))) {
       this.update({ cost: message.total_cost_usd ?? this.quest.cost });
       this.rest();
       return this.hooks.onGit(null);

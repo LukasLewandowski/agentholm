@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { CanUseTool, SDKMessage, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 import { demoLands } from '../server/demo.ts';
 import { Guild } from '../server/guild.ts';
 import type { AgentStream } from '../server/session.ts';
@@ -15,7 +15,7 @@ import { until } from './helpers.ts';
 const HOUR = 3_600_000;
 
 /** Claude Code, które robi tylko to, co każe test. Przerwane kończy turę błędem, tak jak prawdziwe. */
-interface Puppet { path: string; prompts: string[]; interrupts: number; asked: number; closed: boolean; say: (message: object) => void }
+interface Puppet { path: string; prompts: string[]; interrupts: number; asked: number; closed: boolean; say: (message: object) => void; ask: CanUseTool }
 
 async function setup(t: TestContext) {
   const folder = await mkdtemp(join(tmpdir(), 'agentholm-limit-'));
@@ -25,14 +25,16 @@ async function setup(t: TestContext) {
   const sent: ServerMessage[] = [];
   let answer: unknown = null;
   let deaf = false;
+  /** Czy gra trzyma teraz komputer na nogach. */
+  const mac = { awake: false };
   const open = () => {
     const guild = new Guild({
       lands: demoLands, store: new Store(file), engines: { chosen: 'installed', installed: { version: '1.0.0', path: '/bin/claude' }, bundled: null },
-      emit: (m) => sent.push(structuredClone(m)), demo: true,
+      emit: (m) => sent.push(structuredClone(m)), demo: true, resumeAfterMs: 40, awake: (on) => { mac.awake = on; },
       run: ({ prompt, options }) => {
         const queue: SDKMessage[] = [];
         let wake: (() => void) | null = null;
-        const puppet: Puppet = { path: options.cwd!, prompts: [], interrupts: 0, asked: 0, closed: false, say: (m) => { queue.push(m as SDKMessage); wake?.(); } };
+        const puppet: Puppet = { path: options.cwd!, prompts: [], interrupts: 0, asked: 0, closed: false, say: (m) => { queue.push(m as SDKMessage); wake?.(); }, ask: options.canUseTool! };
         puppets.push(puppet);
         void (async () => { for await (const m of prompt as AsyncIterable<SDKUserMessage>) puppet.prompts.push(String(m.message.content)); })();
         const stream: AgentStream = {
@@ -64,7 +66,7 @@ async function setup(t: TestContext) {
   const prompt = (guild: Guild, quest: string, text = 'Dalej') => guild.act({ act: 'prompt', quest, text, to: null, images: [] });
   const stopAt = (guild: Guild, share: 50 | 80 | 90 | null) => guild.act({ act: 'share', window: 'fiveHour', share });
   const notices = async (guild: Guild, quest: string) => ((await guild.act({ act: 'read', quest })) as { type: string; text?: string }[]).filter((e) => e.type === 'notice').map((e) => e.text!);
-  return { file, puppets, sent, open, now, embark, prompt, stopAt, notices, replies: (next: unknown) => { answer = next; }, deafen: () => { deaf = true; } };
+  return { mac, file, puppets, sent, open, now, embark, prompt, stopAt, notices, replies: (next: unknown) => { answer = next; }, deafen: () => { deaf = true; } };
 }
 /** Zdarzenie z początku tury. */
 const used = (share: number, resetsAt = Date.now() + 2 * HOUR) => ({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: { five_hour: { utilization: share, resetsAt: resetsAt / 1000 } } } });
@@ -153,14 +155,16 @@ test('tura, która zaczyna się sama, kończy się, zanim ruszy', { timeout: 10_
   assert.equal((await notices(guild, quest)).length, 1, 'jeden postój, jedno wyjaśnienie');
 });
 
-test('po odnowieniu okna postój znika sam, a wyprawy czekają na prompt', { timeout: 10_000 }, async (t) => {
+test('po odnowieniu okna postój znika sam, a z wyłączonym wznawianiem wyprawy czekają na prompt', { timeout: 10_000 }, async (t) => {
   const { puppets, open, now, embark, prompt, stopAt } = await setup(t);
   const guild = open();
+  await guild.act({ act: 'resume', on: false });
   await stopAt(guild, 80);
   const quest = await embark(guild, 'Zadanie');
   puppets[0]!.say(used(0.9, Date.now() + 150));
   await until(() => now(guild).allowance.stop);
   await until(() => !now(guild).allowance.stop);
+  await sleep(80);
   assert.deepEqual([puppets[0]!.prompts, now(guild).quests[0]!.stopped], [['Zadanie'], 'limit']);
   await prompt(guild, quest);
   assert.equal(now(guild).quests[0]!.stopped, null);
@@ -235,4 +239,86 @@ test('próg i postój przeżywają restart, a zapis bez nich nadal się wczytuje
   await prompt(old, quest);
   await sleep(5);
   assert.deepEqual(puppets.at(-1)!.prompts, ['Dalej']);
+});
+
+test('po odnowieniu ruszają sami tylko ci, których zatrzymał ten postój, a Mac czeka razem z nimi', { timeout: 10_000 }, async (t) => {
+  const { mac, puppets, open, now, embark, stopAt } = await setup(t);
+  const guild = open();
+  await stopAt(guild, 80);
+  const [, , idle] = [await embark(guild, 'Pierwsze'), await embark(guild, 'Drugie'), await embark(guild)];
+  assert.equal(mac.awake, true, 'ktoś pracuje');
+  puppets[0]!.say(used(0.9, Date.now() + 300));
+  await until(() => now(guild).quests.filter((q) => q.stopped === 'limit' && q.state === 'ready').length === 2);
+  assert.equal(mac.awake, true, 'zaraz ruszą dalej');
+  await until(() => !now(guild).allowance.stop);
+  assert.equal(mac.awake, true, 'okno już nowe, a prompt jeszcze w drodze');
+  await until(() => puppets[0]!.prompts.length === 2 && puppets[1]!.prompts.length === 2);
+  assert.match(puppets[0]!.prompts[1]!, /Limit planu się odnowił/);
+  assert.deepEqual(puppets[2]!.prompts, []);
+  assert.equal(now(guild).quests.find((q) => q.id === idle)!.state, 'ready');
+  for (const puppet of puppets.slice(0, 2)) puppet.say(done);
+  await until(() => !mac.awake);
+});
+
+test('plan skończył się bez wybranego progu: tura z odmową to postój, a po odnowieniu praca rusza', { timeout: 10_000 }, async (t) => {
+  const { puppets, open, now, embark, notices } = await setup(t);
+  const guild = open();
+  const quest = await embark(guild, 'Zadanie');
+  puppets[0]!.say({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour', resetsAt: (Date.now() + 300) / 1000 } });
+  puppets[0]!.say({ type: 'result', subtype: 'success', is_error: true, result: 'You have hit your limit' });
+  await until(() => now(guild).quests[0]!.state === 'ready');
+  assert.deepEqual([now(guild).quests[0]!.stopped, now(guild).allowance.stop?.share], ['limit', 100]);
+  assert.match((await notices(guild, quest))[0]!, /zużyty w całości.*ruszą same/);
+  await until(() => puppets[0]!.prompts.length === 2);
+});
+
+test('zniesiony postój, wyłączone ustawienie i dalekie odnowienie nikogo nie ruszają i nie trzymają Maca', { timeout: 10_000 }, async (t) => {
+  const { mac, puppets, open, now, embark, stopAt } = await setup(t);
+  const guild = open();
+  await guild.act({ act: 'resume', on: false });
+  await stopAt(guild, 80);
+  await embark(guild, 'Zadanie');
+  puppets[0]!.say(used(0.9, Date.now() + 6 * HOUR));
+  await until(() => now(guild).quests[0]!.state === 'ready');
+  assert.equal(mac.awake, false, 'nikt nie ruszy sam, więc nie ma na co czekać');
+  await guild.act({ act: 'resume', on: true });
+  assert.equal(mac.awake, false, 'sześć godzin to za długo');
+  await guild.act({ act: 'onward' });
+  await sleep(80);
+  assert.equal(puppets[0]!.prompts.length, 1);
+});
+
+test('restart w czasie postoju: po odnowieniu wyprawa i tak rusza sama', { timeout: 10_000 }, async (t) => {
+  const { mac, puppets, open, now, embark, stopAt, notices } = await setup(t);
+  const before = open();
+  await stopAt(before, 80);
+  const quest = await embark(before, 'Zadanie');
+  puppets[0]!.say(used(0.9, Date.now() + 700));
+  await until(() => now(before).quests[0]!.state === 'ready');
+  before.close();
+  assert.equal(mac.awake, false, 'zamknięta gra puszcza Maca');
+  const after = open();
+  assert.equal(mac.awake, true);
+  await until(() => puppets.at(-1)!.prompts[0]?.includes('Limit planu się odnowił'));
+  assert.deepEqual((await notices(after, quest)).filter((text) => text.startsWith('Zatrzymane')), []);
+});
+
+test('Mac może zasnąć, gdy gracz tak wybrał albo gdy wszyscy czekają na jego zgodę', { timeout: 10_000 }, async (t) => {
+  const { mac, puppets, open, now, embark } = await setup(t);
+  const guild = open();
+  assert.equal(mac.awake, false);
+  const quest = await embark(guild, 'Zadanie');
+  assert.equal(mac.awake, true);
+  await guild.act({ act: 'awake', on: false });
+  assert.equal(mac.awake, false);
+  await guild.act({ act: 'awake', on: true });
+  assert.equal(mac.awake, true);
+  const answer = puppets[0]!.ask('Bash', { command: 'ls' }, { signal: new AbortController().signal, requestId: 'r1', toolUseID: 't1' });
+  await until(() => now(guild).petitions[0]);
+  assert.equal(mac.awake, false, 'bez gracza nic się tu nie ruszy');
+  await guild.act({ act: 'verdict', id: now(guild).petitions[0]!.id, verdict: { decision: 'allow' } });
+  await answer;
+  assert.equal(mac.awake, true);
+  await guild.act({ act: 'finish', quest, success: false, removeWorktree: false });
+  assert.equal(mac.awake, false);
 });

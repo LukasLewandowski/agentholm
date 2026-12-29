@@ -242,7 +242,7 @@ export interface Gives {
 
 export type ServerMessage =
   | {
-    type: 'snapshot'; quests: Quest[]; actors: Actor[]; petitions: Petition[]; hero: Hero; engines: Engines; limit: Limit | null; allowance: Allowance; demo: boolean;
+    type: 'snapshot'; quests: Quest[]; actors: Actor[]; petitions: Petition[]; hero: Hero; engines: Engines; limit: Limit | null; allowance: Allowance; awake: boolean; demo: boolean;
     /** Ostatni wybór z tablicy wypraw i ostatnia znana lista modeli. */
     outfit: Outfit; models: Model[];
     /** Wyprawa do otwarcia, gdy folder podał terminal albo ekran startowy. */
@@ -262,5 +262,6 @@ export type ServerMessage =
   | { type: 'engines'; engines: Engines }
   | { type: 'limit'; limit: Limit | null }
   | { type: 'allowance'; allowance: Allowance }
+  | { type: 'awake'; awake: boolean }
   | { type: 'outfit'; outfit: Outfit; models: Model[] }
   | { type: 'reply'; id: number; data?: unknown; error?: string };

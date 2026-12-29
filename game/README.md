@@ -116,6 +116,14 @@ Both use the same login, settings and conversations. If the chosen one does not 
 
 In the same tab, "Stop at" sets a share of the Claude plan, for the five-hour window and for the week. When the use reaches it, all quests stop as with `P`, also with no browser tab open, and nothing starts until the window renews. `L` or "Go on anyway" lifts the stop until then. The use counts the whole account, also work in the terminal. Background commands keep running, because they use no tokens. The demo has made-up numbers to try it with.
 
+Quests that the stop interrupted go on by themselves about half a minute after the window renews, as long as the game is running. With no share chosen, the same happens when Claude refuses to work because the plan is used up. Turn off "Go on after it renews" and they wait for your prompt instead.
+
+## Long work on a Mac
+
+A Mac on battery falls asleep soon after its screen turns off, and that would pause your quests. So the game keeps it awake while a quest works, and while quests wait up to five hours for the limit to renew before they go on by themselves. The rest of the time the Mac sleeps as usual: also when every working quest waits for your approval, and when a background command has run for more than an hour after the last answer.
+
+The screen may still turn off, and closing the lid still puts the Mac to sleep. You can turn this off with "Keep the Mac awake" in the same tab. It uses the system's own `caffeinate` and works only on macOS.
+
 ## Graphics
 
 `Esc`, then "Graphics". Automatic quality starts from what your graphics card reports and goes down a level when the computer cannot keep up. You can also pick low, medium, high or ultra, or set these separately: scene resolution, edge smoothing, sun and fire shadows, fog, grass, textures, contact shadows, lens effects, a frame limit and the time of day. "Shakes and flashes" turns off camera shake and lightning flashes.
@@ -138,6 +146,7 @@ server/world.ts      its messages → characters, scrolls, requests
 server/deeds.ts      what counts as finished work
 server/lands.ts      repositories, worktrees, changes in files
 server/allowance.ts  when the use of the plan stops the work
+server/awake.ts      keeps the Mac awake
 server/engine.ts     installed or bundled Claude Code
 server/app.ts        the page and the WebSocket
 shared/rpg.ts        experience, talents, relics, growth of the encampment

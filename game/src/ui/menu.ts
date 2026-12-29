@@ -36,6 +36,11 @@ export interface MenuActions {
   engines: () => Engines;
   allowance: () => Allowance;
   share: (window: WindowKey, share: Share) => void;
+  /** Czy przerwane wyprawy ruszają same po odnowieniu limitu. */
+  resume: (on: boolean) => void;
+  /** Czy pracujące wyprawy trzymają Maca na nogach. */
+  awake: (on: boolean) => void;
+  isAwake: () => boolean;
   /** Powrót na ekran startowy; null, gdy gra ruszyła bez niego. */
   leave: (() => void) | null;
 }
@@ -78,8 +83,8 @@ export class Menu {
 
   /** Zużycie rośnie co chwilę. Przerysowanie zamknęłoby listę, z której ktoś właśnie wybiera, więc zmieniamy tylko liczby. */
   refreshUse(): void {
-    const { choice, metered } = this.actions.allowance();
-    if (this.root.open && this.current === ENGINE_TAB && this.drawn !== JSON.stringify([choice, metered])) this.refresh();
+    const { choice, metered, resume } = this.actions.allowance();
+    if (this.root.open && this.current === ENGINE_TAB && this.drawn !== JSON.stringify([choice, metered, resume])) this.refresh();
     else this.writeUse();
   }
 
@@ -165,23 +170,35 @@ export class Menu {
       option('bundled', tr('Wbudowane w grę', 'Bundled with the game'), bundled, tr('Wersja sprawdzona z tą grą. Zmienia się tylko razem z nią, więc nic Cię nie zaskoczy.', 'The version tested with this game. It changes only together with it, so there are no surprises.')),
       el('p', 'note', tr('Oba czytają te same ustawienia, logowanie i rozmowy. Zmiana działa od następnego promptu; kto właśnie pracuje, dokończy po staremu. Gdy wybrane nie ruszy, gra spróbuje drugiego i powie, dlaczego.', 'Both use the same settings, login and conversations. A change takes effect with the next prompt; whoever is working now finishes the old way. If the chosen one does not start, the game tries the other and tells you why.')),
       ...this.shares(),
+      ...this.vigil(),
     ];
   }
 
   private shares(): Node[] {
-    const { choice, metered } = this.actions.allowance();
-    this.drawn = JSON.stringify([choice, metered]);
+    const { choice, metered, resume } = this.actions.allowance();
+    this.drawn = JSON.stringify([choice, metered, resume]);
     const title = tr('Zatrzymaj przy', 'Stop at');
     if (!metered) return [el('h3', '', title), el('p', 'note', tr('To konto nie ma limitów planu (na przykład używa klucza API), więc nie ma przy czym się zatrzymać.', 'This account has no plan limits (it uses an API key, for example), so there is nothing to stop at.'))];
     this.writeUse();
     const label: Record<WindowKey, string> = { fiveHour: tr('Okno pięciogodzinne', 'Five-hour window'), week: tr('Tydzień', 'Week') };
     return [
       el('h3', '', title),
-      el('p', 'note', tr('Gdy zużycie planu Claude dojdzie do progu, wszystkie wyprawy staną, a po odnowieniu zaczekają na prompt. Liczy się całe konto, także praca w terminalu.', 'When the use of your Claude plan reaches this share, all quests stop, and after it renews they wait for a prompt. The whole account counts, also work in the terminal.')),
+      el('p', 'note', tr('Gdy zużycie planu Claude dojdzie do progu, wszystkie wyprawy staną. Liczy się całe konto, także praca w terminalu.', 'When the use of your Claude plan reaches this share, all quests stop. The whole account counts, also work in the terminal.')),
       ...WINDOWS.map((key) => {
         const pick = select(`${title}: ${label[key]}`, [['', tr('nigdy', 'never')], ...SHARES.map((share): [string, string] => [String(share), `${share}%`])], String(choice[key] ?? ''), (value) => this.actions.share(key, (Number(value) || null) as Share));
         return el('div', 'row', el('span', '', label[key], this.uses[key]), pick);
       }),
+      row(tr('Pracuj dalej po odnowieniu', 'Go on after it renews'), tr('Przerwane wyprawy ruszą same. Działa też bez progu, gdy plan się skończy. Wyłączone: zaczekają na prompt.', 'Interrupted quests go on by themselves. Also with no share chosen, when the plan runs out. Off: they wait for a prompt.'), toggle(tr('Pracuj dalej po odnowieniu', 'Go on after it renews'), resume, this.actions.resume)),
+    ];
+  }
+
+  /** Serwer gry działa na tym samym komputerze co przeglądarka. */
+  private vigil(): Node[] {
+    if (!navigator.platform.startsWith('Mac')) return [];
+    const label = tr('Nie usypiaj Maca', 'Keep the Mac awake');
+    return [
+      el('h3', '', tr('Długa praca', 'Long work')),
+      row(label, tr('Gdy ktoś pracuje albo czeka na odnowienie limitu, żeby ruszyć dalej. Także na baterii. Ekran może zgasnąć, a zamknięcie klapy i tak usypia Maca.', 'While someone works, or waits for the limit to renew before going on. Also on battery. The screen may turn off, and closing the lid still puts the Mac to sleep.'), toggle(label, this.actions.isAwake(), this.actions.awake)),
     ];
   }
 

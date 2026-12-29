@@ -86,7 +86,8 @@ test('zużycie planu pod rycerzem: tylko gdy jest próg albo ostrzeżenie Claude
   assert.equal(put({ use, choice: { fiveHour: 80, week: 90 } })?.text, 'Plan Claude w tym tygodniu: 88%, stop przy 90%', 'mówi o progu, do którego bliżej');
   assert.equal(put({ use, choice, lifted: { fiveHour: at, week: null } })?.text, `Plan Claude: 62%, próg 80% pominięty do ${moment(at)}`);
   assert.equal(put({ choice, metered: false }), null);
-  assert.deepEqual(put({ choice, stop: { window: 'fiveHour', used: 80, share: 80, until: at } }), { text: `Zatrzymane. Plan Claude zużyty w 80%, a Twój próg to 80%. Limit ${renews(at)}.`, stopped: true });
+  assert.deepEqual(put({ choice, stop: { window: 'fiveHour', used: 80, share: 80, until: at } }), { text: `Zatrzymane. Plan Claude zużyty w 80%, a Twój próg to 80%. Limit ${renews(at)}. Wtedy przerwane wyprawy ruszą same.`, stopped: true });
+  assert.equal(put({ choice, resume: false, stop: { window: 'fiveHour', used: 80, share: 80, until: at } })?.text, `Zatrzymane. Plan Claude zużyty w 80%, a Twój próg to 80%. Limit ${renews(at)}.`);
   put({});
   state.apply({ type: 'limit', limit: { used: 0.91, resetsAt: null, blocked: false } });
   assert.equal(limitOf(state)?.text, 'Limit planu Claude: 91%');

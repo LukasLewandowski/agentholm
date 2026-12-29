@@ -8,7 +8,7 @@ import type { Deed, Effort, Engines, Gives, Limit, Quest, Reward, ServerMessage 
 import { DEEDS, RELICS, canLearn, pickRelic, rarityFor } from '../shared/rpg.ts';
 import { type Stop, whyStopped } from '../shared/allowance.ts';
 import type { Act, ActOf } from './acts.ts';
-import { type Tally, allowanceOf, choose, fromUsage, lift, observe, unmetered } from './allowance.ts';
+import { type Tally, allowanceOf, choose, decide, fromUsage, lift, observe, unmetered } from './allowance.ts';
 import type { Feat } from './deeds.ts';
 import { enginePath } from './engine.ts';
 import { type Lands, checkFolder, searchFiles, shorten } from './lands.ts';
@@ -20,6 +20,12 @@ import { World, headline } from './world.ts';
 const SLEEP_AFTER_MS = 15 * 60_000;
 const MINUTE = 60_000;
 const FILES_FRESH_MS = 8000;
+/** Zegary Claude i tego komputera mogą się trochę różnić, a zbyt wczesny prompt zostałby odrzucony. */
+const RESUME_AFTER_MS = 30_000;
+/** Na dłuższe czekanie szkoda baterii: praca ruszy, gdy Mac się obudzi. */
+const LONGEST_WAIT_MS = 5 * 60 * MINUTE;
+/** Komenda w tle bywa serwerem, który nigdy się nie kończy. */
+const LONGEST_ERRAND_MS = 60 * MINUTE;
 const MAX_QUESTS = 24;
 const MAX_CHRONICLE = 300;
 const untitled = () => tr('Nowa wyprawa', 'New quest');
@@ -35,6 +41,9 @@ export interface GuildOptions {
   engines: Engines;
   emit: (message: ServerMessage) => void;
   demo?: boolean;
+  /** Trzyma komputer na nogach albo pozwala mu zasnąć. */
+  awake?: (on: boolean) => void;
+  resumeAfterMs?: number;
 }
 
 interface Band {
@@ -57,13 +66,18 @@ export class Guild {
   /** Postój na progu zużycia planu. Dopóki trwa, nikt nie zaczyna pracy. */
   private stop: Stop | null = null;
   /** Kto już przeczytał w rozmowie, dlaczego stoi. */
-  private told = new Set<string>();
+  private told: Set<string>;
   private renewal: NodeJS.Timeout | undefined;
+  /** Okno się odnowiło i zaraz ruszą ci, których zatrzymał próg. */
+  private resuming: NodeJS.Timeout | undefined;
   private shown = '';
   private askedAt = 0;
 
   constructor(options: GuildOptions) {
     this.options = options;
+    this.told = new Set(options.store.data.halted);
+    // Postój sprzed restartu trwa dalej, a nie zaczyna się od nowa.
+    this.stop = decide(options.store.data.allowance, Date.now());
     for (const { quest, cwd, proofs, effort } of options.store.data.quests) {
       // Numery wpisów liczą się od nowa, więc dawne „nieprzeczytane” nic już nie znaczą.
       const { world } = this.enlist({ ...quest, stopped: quest.stopped ?? null, state: 'asleep', effort: null, errands: 0, unread: [] }, cwd, proofs, effort);
@@ -73,6 +87,7 @@ export class Guild {
       this.lull();
       this.reckon();
       void this.gauge();
+      this.guard();
     }, MINUTE);
     this.nightWatch.unref();
     this.reckon(true);
@@ -91,7 +106,7 @@ export class Guild {
     const worlds = [...this.bands.values()].map(({ world }) => world.snapshot());
     return {
       type: 'snapshot', quests: this.quests, actors: worlds.flatMap((w) => w.actors), petitions: worlds.flatMap((w) => w.petitions),
-      hero: this.options.store.data.hero, engines: this.options.engines, limit: this.limit, allowance: allowanceOf(this.options.store.data.allowance, Date.now()), demo: this.options.demo ?? false, outfit, models, invite: this.invite,
+      hero: this.options.store.data.hero, engines: this.options.engines, limit: this.limit, allowance: allowanceOf(this.options.store.data.allowance, Date.now()), awake: this.options.store.data.awake, demo: this.options.demo ?? false, outfit, models, invite: this.invite,
     };
   }
 
@@ -154,6 +169,12 @@ export class Guild {
         return this.options.emit({ type: 'engines', engines: this.options.engines });
       }
       case 'share': return this.note(choose(store.data.allowance, message.window, message.share));
+      case 'resume': return this.note({ ...store.data.allowance, resume: message.on });
+      case 'awake':
+        store.data.awake = message.on;
+        store.save();
+        this.guard();
+        return this.options.emit({ type: 'awake', awake: message.on });
       case 'onward': return this.note(lift(store.data.allowance, Date.now()));
     }
   }
@@ -161,8 +182,10 @@ export class Guild {
   close(): void {
     clearInterval(this.nightWatch);
     clearTimeout(this.renewal);
+    clearTimeout(this.resuming);
     for (const { session } of this.bands.values()) session.close();
     this.remember();
+    this.options.awake?.(false);
     this.options.store.flush();
   }
 
@@ -177,6 +200,7 @@ export class Guild {
     const world = new World(quest, cwd, {
       emit: (message) => {
         this.options.emit(message);
+        this.guard();
         if (message.type !== 'quest') return;
         this.remember();
         if (message.quest.state === 'busy') void this.gauge();
@@ -294,6 +318,7 @@ export class Guild {
     if (this.invite === id) this.invite = null;
     emit({ type: 'farewell', id });
     this.remember();
+    this.guard();
     return { xp: quest.xp - before, relic };
   }
 
@@ -340,19 +365,58 @@ export class Guild {
     const now = Date.now();
     const allowance = allowanceOf(this.options.store.data.allowance, now);
     const { stop } = allowance;
+    const ended = stop ? null : this.stop;
     if (stop && !this.stop) this.told.clear();
     this.stop = stop;
+    // Tylko odnowienie rusza wyprawy. Kto sam zniósł postój, sam też decyduje, co dalej.
+    if (ended?.until && ended.until <= now && allowance.resume) this.resumeSoon();
     const seen = JSON.stringify(allowance);
     if (seen !== this.shown && !quiet) this.options.emit({ type: 'allowance', allowance });
     this.shown = seen;
     if (stop) for (const band of this.bands.values()) if (band.session.working && band.quest.stopped !== 'limit') this.halt(band);
     clearTimeout(this.renewal);
     if (stop?.until) this.renewal = setTimeout(() => this.reckon(), stop.until - now).unref();
+    this.guard();
+  }
+
+  private resumeSoon(): void {
+    clearTimeout(this.resuming);
+    this.resuming = setTimeout(() => {
+      this.resuming = undefined;
+      if (this.options.store.data.allowance.resume) {
+        for (const { quest, world } of this.halted()) {
+          this.prompt({ act: 'prompt', quest: quest.id, text: tr('Limit planu się odnowił. Dokończ przerwaną pracę.', 'The plan limit has renewed. Go on with the interrupted work.'), to: null, images: [] })
+            .catch((error: unknown) => world.notice(error instanceof Error ? error.message : String(error), true));
+        }
+      }
+      this.guard();
+    }, this.options.resumeAfterMs ?? RESUME_AFTER_MS).unref();
+  }
+
+  /** Zatrzymani przez ostatni postój, których gracz nie wziął jeszcze w swoje ręce. */
+  private halted(): Band[] {
+    return [...this.bands.values()].filter(({ quest }) => quest.stopped === 'limit' && this.told.has(quest.id));
+  }
+
+  /** Wołane po każdej zmianie w obozie, bo decyzja jest tania, a komputer zasypia minutę po ostatnim ruchu. */
+  private guard(): void {
+    this.options.awake?.(this.options.store.data.awake && this.needed());
+  }
+
+  private needed(): boolean {
+    const now = Date.now();
+    if (this.resuming) return true;
+    const { stop } = this;
+    if (stop?.until && this.options.store.data.allowance.resume && stop.until - now <= LONGEST_WAIT_MS && this.halted().length) return true;
+    return [...this.bands.values()].some(({ quest, session, world }) =>
+      (session.working && !world.waiting) || (quest.errands > 0 && now - quest.touchedAt < LONGEST_ERRAND_MS));
   }
 
   private halt({ quest, world, session }: Band): void {
-    if (!this.told.has(quest.id)) world.notice(whyStopped(this.stop!), true);
+    if (!this.told.has(quest.id)) world.notice(whyStopped(this.stop!, this.options.store.data.allowance.resume), true);
     this.told.add(quest.id);
+    this.options.store.data.halted = [...this.told];
+    this.options.store.save();
     // Kto nie reaguje na przerwanie, nie może po cichu zużywać planu dalej. Rozmowa zostaje na dysku.
     session.interrupt('limit').catch(() => session.close());
   }
@@ -360,7 +424,7 @@ export class Guild {
   /** Wyjątek trafia na ekran gracza, a jego tekst zostaje w polu. */
   private refuse(): void {
     this.reckon();
-    if (this.stop) throw new Error(`${whyStopped(this.stop)} ${tr('Esc, a potem L: pracuj mimo to.', 'To go on anyway, press Esc and then L.')}`);
+    if (this.stop) throw new Error(`${whyStopped(this.stop, this.options.store.data.allowance.resume)} ${tr('Esc, a potem L: pracuj mimo to.', 'To go on anyway, press Esc and then L.')}`);
   }
 
   /** Raz na minutę, dopóki ktoś pracuje, i tylko przez proces, który już działa. */
