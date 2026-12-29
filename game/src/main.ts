@@ -15,6 +15,7 @@ import { Village } from '../../src/world/village.ts';
 import type { Ask } from '../server/acts.ts';
 import { tr } from '../../shared/lang.ts';
 import { placeName } from '../../shared/protocol.ts';
+import { whyStopped } from '../shared/allowance.ts';
 import type { Actor, Quest, ServerMessage } from '../shared/protocol.ts';
 import { WORKS, growthOf, levelOf } from '../shared/rpg.ts';
 import { Sound } from './audio.ts';
@@ -135,9 +136,10 @@ const sheet = new Sheet(knight, { learn: (talent) => act({ act: 'learn', talent 
 const start = startScreen();
 const menu = new Menu(stage, {
   engine: (kind) => act({ act: 'engine', kind }), engines: () => state.engines,
+  share: (window, share) => act({ act: 'share', window, share }), allowance: () => state.allowance,
   leave: start ? () => { location.href = start; } : null,
 });
-const hud = new Hud(face, { pick: (quest) => (quest === state.active ? greet(quest) : pick(quest)), embark, read: () => reader.openLatest(), trial: () => trial.begin(), sheet: () => sheet.open(state.hero), menu: () => menu.open() });
+const hud = new Hud(face, { pick: (quest) => (quest === state.active ? greet(quest) : pick(quest)), embark, read: () => reader.openLatest(), trial: () => trial.begin(), sheet: () => sheet.open(state.hero), menu: () => menu.open(), onward });
 const labels = new Labels(approach);
 const speed = el('output', 'speed');
 document.body.append(labels.root, view.root, trial.root, hud.root, reader.root, petitions.root, composer.root, toasts.root, speed, board.root, sheet.root, menu.root);
@@ -190,6 +192,11 @@ function interrupt(): void {
   if (state.quest?.state === 'busy') act({ act: 'interrupt', quest: state.quest.id });
 }
 
+/** Pracuj mimo progu zużycia planu, aż okno się odnowi. */
+function onward(): void {
+  if (state.allowance.stop) act({ act: 'onward' });
+}
+
 function finish(): void {
   const { quest } = state;
   if (!quest) return;
@@ -222,6 +229,7 @@ function seat(actor: Actor, settled = false): void {
 function receive(message: ServerMessage): void {
   const before = levelOf(state.hero.xp).level;
   const news = 'quest' in message && typeof message.quest === 'object' ? (state.quests.get(message.quest.id)?.unread.length ?? 0) : 0;
+  const stopped = state.allowance.stop !== null;
   state.apply(message);
   switch (message.type) {
     case 'snapshot': {
@@ -272,6 +280,10 @@ function receive(message: ServerMessage): void {
       break;
     }
     case 'engines': menu.refresh(); break;
+    case 'allowance':
+      menu.refreshUse();
+      if (state.allowance.stop && !stopped) announce(tr('Agentholm: praca zatrzymana', 'Agentholm: work stopped'), whyStopped(state.allowance.stop), null);
+      break;
   }
   if (message.type === 'snapshot') growth.set(growthOf(state.hero));
   if ('hero' in message) {
@@ -293,12 +305,12 @@ function expand(): void {
 }
 
 /** Systemowe powiadomienie, ale tylko gdy karta jest w tle i ktoś o nie prosił. */
-function announce(title: string, body: string, quest: string): void {
+function announce(title: string, body: string, quest: string | null): void {
   if (!prefs.notify || !document.hidden || Notification.permission !== 'granted') return;
-  const notice = new Notification(title, { body, tag: quest });
+  const notice = new Notification(title, { body, tag: quest ?? 'agentholm' });
   notice.onclick = () => {
     window.focus();
-    pick(quest);
+    if (quest) pick(quest);
     notice.close();
   };
 }
@@ -427,6 +439,7 @@ function command(e: KeyboardEvent): boolean {
     case 'KeyB': embark(); return true;
     case 'KeyC': sheet.open(state.hero); return true;
     case 'KeyP': interrupt(); return true;
+    case 'KeyL': onward(); return true;
     case 'KeyM':
       setPrefs({ muted: !prefs.muted });
       toasts.news(prefs.muted ? tr('Dźwięk wyciszony', 'Sound off') : tr('Dźwięk włączony', 'Sound on'));

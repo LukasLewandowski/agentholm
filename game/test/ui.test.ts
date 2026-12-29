@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Actor, Petition } from '../shared/protocol.ts';
-import { State, moodOf } from '../src/state.ts';
+import { State, limitOf, moodOf } from '../src/state.ts';
+import { type Allowance, moment } from '../shared/allowance.ts';
 import { slug } from '../src/ui/board.ts';
 import { setLang } from '../../shared/lang.ts';
 import { plural } from '../src/ui/dom.ts';
@@ -45,6 +46,24 @@ test('stan wyprawy na liście: najpierw to, co czeka na człowieka', () => {
   state.apply({ type: 'petition', petition: petitionOf({ kind: 'raw', text: '' }) });
   state.apply({ type: 'farewell', id: 'w1' });
   assert.deepEqual([state.quests.size, state.petitions, [...state.actors.keys()]], [0, [], ['w2/a']], 'po końcu wyprawy nic po niej nie zostaje');
+});
+
+test('zużycie planu pod rycerzem: tylko gdy jest próg albo ostrzeżenie Claude', () => {
+  const state = new State();
+  const at = Date.now() + 60_000;
+  const put = (patch: Partial<Allowance>) => { state.apply({ type: 'allowance', allowance: { ...new State().allowance, ...patch } }); return limitOf(state); };
+  const use = { fiveHour: { used: 62.9, resetsAt: at }, week: { used: 88, resetsAt: at } };
+  const choice = { fiveHour: 80, week: null } as const;
+  assert.equal(put({ use }), null, 'bez progu gra nie zagaduje o limicie');
+  assert.deepEqual(put({ use, choice }), { text: 'Plan Claude: 62%, stop przy 80%', stopped: false });
+  assert.equal(put({ choice })?.text, 'Plan Claude: stop przy 80%');
+  assert.equal(put({ use, choice: { fiveHour: 80, week: 90 } })?.text, 'Plan Claude w tym tygodniu: 88%, stop przy 90%', 'mówi o progu, do którego bliżej');
+  assert.equal(put({ use, choice, lifted: { fiveHour: at, week: null } })?.text, `Plan Claude: 62%, próg 80% pominięty do ${moment(at)}`);
+  assert.equal(put({ choice, metered: false }), null);
+  assert.deepEqual(put({ choice, stop: { window: 'fiveHour', used: 80, share: 80, until: at } }), { text: `Zatrzymane. Plan Claude zużyty w 80%, a Twój próg to 80%. Odnowi się: ${moment(at)}.`, stopped: true });
+  put({});
+  state.apply({ type: 'limit', limit: { used: 0.91, resetsAt: null, blocked: false } });
+  assert.equal(limitOf(state)?.text, 'Limit planu Claude: 91%');
 });
 
 test('nazwa gałęzi z polskiego zdania', () => {

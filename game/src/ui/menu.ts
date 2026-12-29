@@ -2,6 +2,7 @@ import { LANGS, type Lang, lang, switchLang, tr } from '../../../shared/lang.ts'
 import { supportLink } from '../../../shared/support.ts';
 import { QUALITIES, type Quality, type QualityName } from '../../../src/world/render/quality.ts';
 import type { SceneSettings, Stage } from '../../../src/world/stage.ts';
+import { type Allowance, SHARES, type Share, WINDOWS, type WindowKey, moment, percent } from '../../shared/allowance.ts';
 import type { EngineKind, Engines } from '../../shared/protocol.ts';
 import { type Prefs, VIEWS, type ViewName, prefs, setPrefs } from '../prefs.ts';
 import { button, el, modal, select, write } from './dom.ts';
@@ -20,16 +21,21 @@ export const KNOBS: { key: Exclude<keyof Quality, 'ao' | 'lens'>; label: string;
 const DAYTIMES: [SceneSettings['daytime'], string][] = [['auto', tr('jak za oknem', 'as outside your window')], ['dawn', tr('świt', 'dawn')], ['day', tr('dzień', 'day')], ['dusk', tr('zmierzch', 'dusk')], ['night', tr('noc', 'night')]];
 const KEYS: [string, string][] = [
   ['Enter', tr('napisz do wybranej wyprawy', 'write to the chosen quest')], ['1–9', tr('przejdź do wyprawy', 'go to a quest')], ['Q', tr('następna wyprawa, która czeka na Ciebie', 'the next quest that waits for you')], ['B', tr('tablica: nowa wyprawa', 'quest board: a new quest')],
-  ['R', tr('rozmowa albo najnowszy zwój', 'the conversation or the newest scroll')], ['G', tr('zmiany w plikach', 'changes in files')], ['T / N', tr('pozwól / odmów', 'allow / deny')], ['P', tr('przerwij pracę Claude', 'interrupt Claude')],
+  ['R', tr('rozmowa albo najnowszy zwój', 'the conversation or the newest scroll')], ['G', tr('zmiany w plikach', 'changes in files')], ['T / N', tr('pozwól / odmów', 'allow / deny')], ['P', tr('przerwij pracę Claude', 'interrupt Claude')], ['L', tr('pracuj mimo osiągniętego progu planu', 'go on past the plan limit you chose')],
   ['W A S D', tr('chodzenie, a Shift to unik', 'walk, and Shift to dodge')], ['↑ ↓', tr('idź do przodu albo do tyłu', 'walk forward or back')], ['← →', tr('obróć rycerza razem z widokiem, a z Shiftem odskocz w bok', 'turn the knight and the view, with Shift dodge to that side')],
   ['E', tr('porozmawiaj albo użyj tego, co obok', 'talk, or use what is next to you')], [tr('Klik', 'Click'), tr('idź tam, zagadaj albo uderz', 'go there, talk or strike')], [tr('Mysz', 'Mouse'), tr('przeciągnij, żeby obrócić kamerę, kółko przybliża', 'drag to turn the camera, wheel to zoom')],
   ['V', tr('widok z góry, zza pleców albo z pierwszej osoby. W dwóch ostatnich mysz obraca rycerza, klik zagaduje albo uderza, a Esc oddaje kursor', 'view from above, from behind or first person. In the last two the mouse turns the knight, a click talks or strikes, and Esc frees the cursor')],
   ['X', tr('próba na arenie', 'arena trial')], [tr('Spacja, F', 'Space, F'), tr('cios mieczem i wir ostrzy', 'sword strike and whirlwind')], ['C', tr('karta postaci', 'character sheet')], ['M', tr('wycisz dźwięk', 'mute the sound')], ['Esc', tr('zamknij, zakończ próbę albo otwórz to menu', 'close, end the trial or open this menu')],
 ];
 
+/** Zakładka „Claude Code”. */
+const ENGINE_TAB = 2;
+
 export interface MenuActions {
   engine: (kind: EngineKind) => void;
   engines: () => Engines;
+  allowance: () => Allowance;
+  share: (window: WindowKey, share: Share) => void;
   /** Powrót na ekran startowy; null, gdy gra ruszyła bez niego. */
   leave: (() => void) | null;
 }
@@ -43,6 +49,9 @@ export class Menu {
   private tabs: HTMLButtonElement[];
   private current = 0;
   private speed = el('b');
+  /** Zużycie okien na zakładce Claude Code. */
+  private uses: Record<WindowKey, HTMLElement> = { fiveHour: el('small', 'block'), week: el('small', 'block') };
+  private drawn = '';
 
   constructor(stage: Stage, actions: MenuActions) {
     this.stage = stage;
@@ -65,6 +74,21 @@ export class Menu {
   /** Po zmianie z zewnątrz, na przykład silnika. */
   refresh(): void {
     if (this.root.open) this.show(this.current);
+  }
+
+  /** Zużycie rośnie co chwilę. Przerysowanie zamknęłoby listę, z której ktoś właśnie wybiera, więc zmieniamy tylko liczby. */
+  refreshUse(): void {
+    const { choice, metered } = this.actions.allowance();
+    if (this.root.open && this.current === ENGINE_TAB && this.drawn !== JSON.stringify([choice, metered])) this.refresh();
+    else this.writeUse();
+  }
+
+  private writeUse(): void {
+    const { use } = this.actions.allowance();
+    for (const key of WINDOWS) {
+      const now = use[key];
+      write(this.uses[key], now ? `${tr('teraz', 'now')} ${percent(now.used)}${now.resetsAt ? `, ${tr('odnowi się', 'renews')} ${moment(now.resetsAt)}` : ''}` : tr('Zużycie pokaże się, gdy Claude zacznie pracować.', 'The use shows up when Claude starts to work.'));
+    }
   }
 
   private show(index: number): void {
@@ -115,7 +139,7 @@ export class Menu {
       // Podpis w obu językach: kto trafił na obcy, ma go znaleźć.
       row('Język / Language', tr('Gra wczyta się od nowa, a wyprawy pracują dalej.', 'The game reloads and your quests keep working.'), select('Język / Language', Object.entries(LANGS) as [Lang, string][], lang(), switchLang)),
       row(tr('Wielkość tekstu', 'Text size'), tr('W rozmowie, zwojach i zmianach.', 'In conversations, scrolls and changes.'), select(tr('Wielkość tekstu', 'Text size'), [['0.9', tr('mała', 'small')], ['1', tr('zwykła', 'normal')], ['1.15', tr('duża', 'large')], ['1.3', tr('największa', 'largest')]], String(prefs.text), (v) => setPrefs({ text: Number(v) }))),
-      row(tr('Powiadomienia systemowe', 'System notifications'), tr('Gdy gra jest w tle, a ktoś kończy pracę albo prosi o zgodę.', 'When the game is in the background and someone finishes or asks for approval.'), toggle(tr('Powiadomienia systemowe', 'System notifications'), prefs.notify, (notify) => void this.allowNotices(notify))),
+      row(tr('Powiadomienia systemowe', 'System notifications'), tr('Gdy gra jest w tle, a ktoś kończy pracę, prosi o zgodę albo staje na progu planu.', 'When the game is in the background and someone finishes, asks for approval or stops at your plan limit.'), toggle(tr('Powiadomienia systemowe', 'System notifications'), prefs.notify, (notify) => void this.allowNotices(notify))),
     ];
   }
 
@@ -140,6 +164,24 @@ export class Menu {
       option('installed', tr('Zainstalowane na tym komputerze', 'Installed on this computer'), installed?.version, tr(`To samo, co w terminalu: aktualizuje się samo, niezależnie od gry.${installed ? ` ${installed.path}` : ''}`, `The same one as in your terminal: it updates itself, independently of the game.${installed ? ` ${installed.path}` : ''}`)),
       option('bundled', tr('Wbudowane w grę', 'Bundled with the game'), bundled, tr('Wersja sprawdzona z tą grą. Zmienia się tylko razem z nią, więc nic Cię nie zaskoczy.', 'The version tested with this game. It changes only together with it, so there are no surprises.')),
       el('p', 'note', tr('Oba czytają te same ustawienia, logowanie i rozmowy. Zmiana działa od następnego promptu; kto właśnie pracuje, dokończy po staremu. Gdy wybrane nie ruszy, gra spróbuje drugiego i powie, dlaczego.', 'Both use the same settings, login and conversations. A change takes effect with the next prompt; whoever is working now finishes the old way. If the chosen one does not start, the game tries the other and tells you why.')),
+      ...this.shares(),
+    ];
+  }
+
+  private shares(): Node[] {
+    const { choice, metered } = this.actions.allowance();
+    this.drawn = JSON.stringify([choice, metered]);
+    const title = tr('Zatrzymaj przy', 'Stop at');
+    if (!metered) return [el('h3', '', title), el('p', 'note', tr('To konto nie ma limitów planu (na przykład używa klucza API), więc nie ma przy czym się zatrzymać.', 'This account has no plan limits (it uses an API key, for example), so there is nothing to stop at.'))];
+    this.writeUse();
+    const label: Record<WindowKey, string> = { fiveHour: tr('Okno pięciogodzinne', 'Five-hour window'), week: tr('Tydzień', 'Week') };
+    return [
+      el('h3', '', title),
+      el('p', 'note', tr('Gdy zużycie planu Claude dojdzie do progu, wszystkie wyprawy staną, a po odnowieniu zaczekają na prompt. Liczy się całe konto, także praca w terminalu.', 'When the use of your Claude plan reaches this share, all quests stop, and after it renews they wait for a prompt. The whole account counts, also work in the terminal.')),
+      ...WINDOWS.map((key) => {
+        const pick = select(`${title}: ${label[key]}`, [['', tr('nigdy', 'never')], ...SHARES.map((share): [string, string] => [String(share), `${share}%`])], String(choice[key] ?? ''), (value) => this.actions.share(key, (Number(value) || null) as Share));
+        return el('div', 'row', el('span', '', label[key], this.uses[key]), pick);
+      }),
     ];
   }
 
