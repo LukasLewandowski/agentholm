@@ -21,6 +21,8 @@ export interface AgentStream extends AsyncIterable<SDKMessage> {
   getContextUsage(options?: { detail?: 'summary' | 'full' }): Promise<{ totalTokens: number; maxTokens: number }>;
   /** SDK ma tę metodę, ale nie opisuje jej w typach. Gdyby zniknęła, gra po prostu nie pokaże poziomu effort. */
   getSettings?(): Promise<{ applied?: { effort?: string | null } }>;
+  /** Zużycie planu, bez tokenów. Nazwa sama ostrzega, że metoda może zniknąć: wtedy zostają liczby z początku tury. */
+  usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?(options?: { skipBehaviors?: boolean }): Promise<unknown>;
   close(): void;
 }
 export type RunAgent = (params: { prompt: AsyncIterable<SDKUserMessage>; options: Options }) => AgentStream;
@@ -66,6 +68,11 @@ export class Session {
   /** Nic nie robi i nikt na nic nie czeka, więc proces można uśpić. */
   get idle(): boolean {
     return this.stream !== null && this.world.quest.state === 'ready' && this.pending.size === 0;
+  }
+
+  /** Pyta działające Claude Code o zużycie planu; null, gdy nie ma kogo zapytać albo nie zna odpowiedzi. */
+  async usage(): Promise<unknown> {
+    return (await this.stream?.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?.({ skipBehaviors: true }).catch(() => null)) ?? null;
   }
 
   /** Budzi Claude Code. Równoległe wywołania czekają na ten sam start. */
@@ -176,6 +183,11 @@ export class Session {
 
   get working(): boolean {
     return this.stream !== null && this.world.working;
+  }
+
+  /** Czy proces już wstał i odpowiada na pytania. */
+  get awake(): boolean {
+    return this.stream !== null && this.starting === null;
   }
 
   /**

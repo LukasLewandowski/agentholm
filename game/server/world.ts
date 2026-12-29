@@ -3,6 +3,7 @@ import { tr } from '../../shared/lang.ts';
 import { UNITS, UNIT_FOR_TYPE, leastUsed } from '../../shared/looks.ts';
 import { clip, describeInput, locationForTool, toolLabel } from '../../shared/tools.ts';
 import { type Actor, type Entry, type Limit, MAX_ENTRIES, type Objective, type Petition, type Preview, type Quest, type ServerMessage } from '../shared/protocol.ts';
+import { type Readings, fromEvent } from './allowance.ts';
 import { type Feat, Ledger, makesCommit } from './deeds.ts';
 
 const MAX_RESULT = 4000;
@@ -30,6 +31,10 @@ export interface WorldHooks {
   /** Ukończona praca, za którą należą się punkty. */
   onFeat?: (feat: Feat) => void;
   onLimit?: (limit: Limit) => void;
+  /** Zużycie planu, które Claude Code podaje na początku tury. */
+  onUse?: (use: Readings) => void;
+  /** Tura zaczyna się bez promptu, bo skończyła się komenda w tle. */
+  onStir?: () => void;
   /** Agent użył gita albo skończył turę: gałąź mogła się zmienić. `since`: od kiedy szukać commita, którego nie widać w wyniku. */
   onGit?: (since: number | null) => void;
   now?: () => number;
@@ -64,7 +69,7 @@ export class World {
   constructor(quest: Quest, cwd: string, hooks: WorldHooks, proofs: string[] = []) {
     this.quest = quest;
     this.cwd = cwd;
-    this.hooks = { onFeat: () => {}, onLimit: () => {}, onGit: () => {}, now: Date.now, ...hooks };
+    this.hooks = { onFeat: () => {}, onLimit: () => {}, onUse: () => {}, onStir: () => {}, onGit: () => {}, now: Date.now, ...hooks };
     this.ledger = new Ledger(quest.tests, proofs);
     quest.objectives.forEach((objective, i) => this.objectives.set(String(i), objective));
     this.actors.set(quest.id, {
@@ -204,6 +209,7 @@ export class World {
       case 'result': return this.result(message);
       case 'rate_limit_event': {
         const { status, resetsAt, utilization } = message.rate_limit_info;
+        this.hooks.onUse(fromEvent(message.rate_limit_info));
         return this.hooks.onLimit({ blocked: status === 'rejected', used: status === 'allowed' ? null : utilization ?? null, resetsAt: resetsAt ?? null });
       }
     }
@@ -213,6 +219,8 @@ export class World {
     switch (message.subtype) {
       case 'init':
         this.update({ model: message.model, sessionId: message.session_id, ...(isMode(message.permissionMode) ? { mode: message.permissionMode } : {}) });
+        // Pierwszy znak nowej tury, jeszcze zanim pójdzie zapytanie do modelu.
+        if (this.quest.state === 'ready') this.hooks.onStir();
         break;
       case 'task_started': {
         // W tle bywają też komendy i zadania porządkowe. Postaciami są tylko subagenci.
@@ -253,6 +261,7 @@ export class World {
       if (!this.busy) {
         this.stopping = false;
         this.update({ state: 'busy', stopped: null });
+        this.hooks.onStir();
       }
       if (this.hero.status === 'idle') this.change(this.hero, { status: 'thinking', bubble: null });
     } else if (event.type === 'content_block_start' && event.content_block.type === 'text') {

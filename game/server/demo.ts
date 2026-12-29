@@ -230,8 +230,38 @@ export async function openDemo(guild: Guild): Promise<void> {
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
+/** Zmyślone zużycie planu, wspólne dla wszystkich wypraw. Rośnie z każdym narzędziem, a okno odnawia się po dziesięciu minutach, żeby dało się zobaczyć i postój, i jego koniec. */
+class DemoPlan {
+  private windows = { five_hour: { used: 62, length: 10 * 60_000, resetsAt: 0 }, seven_day: { used: 31, length: 3 * 24 * 3_600_000, resetsAt: 0 } };
+
+  constructor() {
+    for (const window of Object.values(this.windows)) window.resetsAt = Date.now() + window.length;
+  }
+
+  spend(): void {
+    this.windows.five_hour.used = Math.min(100, this.windows.five_hour.used + 1);
+    this.windows.seven_day.used = Math.min(100, this.windows.seven_day.used + 0.1);
+  }
+
+  /** To samo, co podaje `rate_limit_event`: części całości i sekundy. */
+  get event(): object {
+    return { status: 'allowed', unifiedWindows: this.read(({ used, resetsAt }) => ({ utilization: used / 100, resetsAt: Math.round(resetsAt / 1000), status: 'allowed' })) };
+  }
+
+  /** To samo, co odpowiada pytanie o zużycie: procenty i data w ISO. */
+  get answer(): object {
+    return { rate_limits_available: true, rate_limits: this.read(({ used, resetsAt }) => ({ utilization: Math.round(used), utilization_precise: used, resets_at: new Date(resetsAt).toISOString() })) };
+  }
+
+  private read<T>(show: (window: { used: number; resetsAt: number }) => T): Record<string, T> {
+    for (const window of Object.values(this.windows)) if (window.resetsAt <= Date.now()) Object.assign(window, { used: 0, resetsAt: Date.now() + window.length });
+    return Object.fromEntries(Object.entries(this.windows).map(([name, window]) => [name, show(window)]));
+  }
+}
+
 /** Udaje Claude Code tymi samymi wiadomościami, które wysyła SDK. Do pokazu i testów w przeglądarce. */
 export function demoAgent(pace = 1): RunAgent {
+  const plan = new DemoPlan();
   return ({ prompt, options }) => {
     const out = new Channel<SDKMessage>();
     let turn = 0;
@@ -245,9 +275,11 @@ export function demoAgent(pace = 1): RunAgent {
     const finish = (task: string, status: string, summary: string) => {
       if (tasks.delete(task)) send({ type: 'system', subtype: 'task_notification', task_id: task, status, summary });
     };
-    const began = (id: string, name: string, input: object, agent?: string) => send({
-      type: 'assistant', parent_tool_use_id: agent ? 'wezwanie' : null, agent_id: agent, message: { content: [{ type: 'tool_use', id, name, input }] },
-    });
+    const began = (id: string, name: string, input: object, agent?: string) => {
+      send({ type: 'assistant', parent_tool_use_id: agent ? 'wezwanie' : null, agent_id: agent, message: { content: [{ type: 'tool_use', id, name, input }] } });
+      plan.spend();
+      send({ type: 'rate_limit_event', rate_limit_info: plan.event });
+    };
     const ended = (id: string, content: string, agent?: string, isError = false) => send({
       type: 'user', parent_tool_use_id: agent ? 'wezwanie' : null, agent_id: agent, message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] },
     });
@@ -348,6 +380,7 @@ export function demoAgent(pace = 1): RunAgent {
       setPermissionMode: async () => {},
       getContextUsage: async () => ({ totalTokens: 24_000 + turn * 18_000, maxTokens: 200_000 }),
       getSettings: async () => ({ applied: { effort } }),
+      usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => plan.answer,
       close: () => {
         stop.abort();
         out.end();

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SHARES, WINDOWS } from '../shared/allowance.ts';
 import { MAX_IMAGES } from '../shared/protocol.ts';
 
 const id = z.string().min(1).max(200);
@@ -54,6 +55,10 @@ export const ACT = z.discriminatedUnion('act', [
   z.object({ act: z.literal('wear'), slot: z.enum(['cloak', 'blade', 'aura']), relic: id.nullable() }),
   z.object({ act: z.literal('trial'), wave: z.number().int().min(0).max(999) }),
   z.object({ act: z.literal('engine'), kind: z.enum(['installed', 'bundled']) }),
+  /** Przy jakim zużyciu planu wszyscy stają; null: nigdy. */
+  z.object({ act: z.literal('share'), window: z.enum(WINDOWS), share: z.literal(SHARES).nullable() }),
+  /** Pracuj mimo osiągniętego progu, aż okno się odnowi. */
+  z.object({ act: z.literal('onward') }),
 ]);
 
 export type Act = z.output<typeof ACT>;

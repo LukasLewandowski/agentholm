@@ -2,6 +2,7 @@
 
 import { tr } from '../../shared/lang.ts';
 import type { LocationId, Species } from '../../shared/protocol.ts';
+import type { Allowance } from './allowance.ts';
 import type { DeedKind, Hero } from './rpg.ts';
 
 export { BANNERS, placeName } from '../../shared/protocol.ts';
@@ -218,7 +219,7 @@ export interface Gives {
 
 export type ServerMessage =
   | {
-    type: 'snapshot'; quests: Quest[]; actors: Actor[]; petitions: Petition[]; hero: Hero; engines: Engines; limit: Limit | null; demo: boolean;
+    type: 'snapshot'; quests: Quest[]; actors: Actor[]; petitions: Petition[]; hero: Hero; engines: Engines; limit: Limit | null; allowance: Allowance; demo: boolean;
     /** Wyprawa do otwarcia, gdy folder podał terminal albo ekran startowy. */
     invite: string | null;
   }
@@ -235,4 +236,5 @@ export type ServerMessage =
   | { type: 'deed'; deed: Deed; hero: Hero }
   | { type: 'engines'; engines: Engines }
   | { type: 'limit'; limit: Limit | null }
+  | { type: 'allowance'; allowance: Allowance }
   | { type: 'reply'; id: number; data?: unknown; error?: string };
