@@ -111,14 +111,15 @@ select:hover { border-color: var(--brass); }
 .reading .face kbd { position: absolute; right: 3px; bottom: 5px; padding: 0 4px; }
 
 /* Imiona i dymki */
-.labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.labels { position: fixed; inset: 0; isolation: isolate; overflow: hidden; pointer-events: none; }
 .labels > * { position: absolute; top: 0; left: 0; }
 .name { max-width: 190px; padding: 0 8px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15.5px; background: #111012d9; border: 0; border-bottom: 2px solid var(--banner); pointer-events: auto; }
 .name.active { color: var(--gilt); }
 .name.near { background: #4a3816; outline: 1px solid var(--gilt); }
 .name.near::after { content: ' [E]'; color: var(--gilt); }
-.bubble { width: max-content; max-width: 250px; padding: 5px 11px 6px; font-size: 16px; line-height: 1.2; text-wrap: balance; color: var(--ink); background: var(--paper); border-radius: 10px; box-shadow: 0 3px 12px #000a; }
-.bubble::after { content: ''; position: absolute; left: 50%; bottom: -6px; border: 6px solid transparent; border-top-color: var(--paper); border-bottom: 0; translate: -50% 0; }
+.bubble { z-index: 1; width: max-content; max-width: 250px; padding: 5px 11px 6px; font-size: 16px; line-height: 1.2; text-wrap: balance; color: var(--ink); background: var(--paper); border-left: 5px solid var(--banner); border-radius: 10px; box-shadow: 0 3px 12px #000a; }
+.bubble::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -6px; border: 6px solid transparent; border-top-color: var(--paper); border-bottom: 0; translate: -50% 0; }
+.bubble.low::after { display: none; }
 .bubble.attention { color: #fff3e2; background: #a5380f; font-weight: 600; }
 .bubble.attention::after { border-top-color: #a5380f; }
 

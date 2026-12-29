@@ -141,7 +141,8 @@ const menu = new Menu(stage, {
   leave: start ? () => { location.href = start; } : null,
 });
 const hud = new Hud(face, { pick: (quest) => (quest === state.active ? greet(quest) : pick(quest)), embark, read: () => reader.openLatest(), trial: () => trial.begin(), sheet: () => sheet.open(state.hero), menu: () => menu.open(), onward });
-const labels = new Labels(approach);
+const contest = trial.root.querySelectorAll('.tide, .vitals');
+const labels = new Labels(approach, () => [hud.root, composer.root, petitions.root, toasts.root, ...(trial.active ? contest : [])]);
 const speed = el('output', 'speed');
 document.body.append(labels.root, view.root, trial.root, hud.root, reader.root, petitions.root, composer.root, toasts.root, speed, board.root, sheet.root, menu.root);
 onPrefs(() => {
