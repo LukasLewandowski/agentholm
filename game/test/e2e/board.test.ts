@@ -72,3 +72,26 @@ test('nowa nazwa wyprawy: Enter zapisuje, Esc cofa, a strona nie zgłasza błęd
   }
   assert.deepEqual(problems, []);
 });
+
+test('po kliknięciu myszą Enter otwiera pole do pisania, a z klawiatury naciska przycisk', { timeout: 60_000 }, async (t) => {
+  const { page, embark, problems, base, token } = await openGame(t);
+  await embark('/demo/sklep', 'Suma koszyka to NaN');
+  await embark('/demo/dokumentacja', 'Krótszy przewodnik');
+  await page.goto(`${base}#${token}`);
+  await page.locator('.quest .face').nth(1).click();
+  await page.locator('.quest.active', { hasText: 'Krótszy przewodnik' }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
+  // Zamknięte okno oddaje fokus temu, kto je otworzył. Po kliknięciu nie ma komu.
+  await page.getByRole('button', { name: 'Nowa wyprawa' }).click();
+  await page.locator('.board').waitFor();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await page.locator('.composer textarea').waitFor();
+  assert.equal(await page.locator('.board').isVisible(), false);
+  await page.keyboard.press('Escape');
+
+  await page.locator('.quest .face').first().focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.quest.active', { hasText: 'Suma koszyka to NaN' }).waitFor();
+  assert.deepEqual(problems, []);
+});

@@ -227,6 +227,15 @@ function seat(actor: Actor, settled = false): void {
   village.upsert({ ...actor, kind: actor.role, location: free ? 'player' : actor.location }, settled);
 }
 
+// Po kliknięciu myszą przycisk trzymałby fokus, a wtedy Enter naciskałby go znowu, zamiast otworzyć pole do pisania.
+// Kto chodzi po przyciskach klawiaturą (detail === 0), nie traci swojego miejsca.
+for (const root of [hud.root, labels.root]) {
+  root.addEventListener('click', (e) => {
+    const focused = document.activeElement;
+    if (e.detail > 0 && focused instanceof HTMLElement && root.contains(focused)) focused.blur();
+  }, true);
+}
+
 /** Ostatni zwój każdej wyprawy, o którym już słyszałeś. */
 const called = new Map<string, number>();
 
