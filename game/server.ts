@@ -16,12 +16,14 @@ import { realLands } from './server/lands.ts';
 import { Store } from './server/store.ts';
 
 followSystem();
+/** Stały port, bo przeglądarka trzyma ustawienia gry osobno dla każdego. Demo ma swój, żeby nie zająć go prawdziwej grze. */
+const GAME_PORT = Number(process.env.AGENTHOLM_GAME_PORT ?? 4060);
 const HELP = tr(`Użycie: node server.ts [folder projektu] [opcje]
 
 Bez folderu gra wraca do zapisanych wypraw. Z folderem otwiera w nim wyprawę.
 
   --resume <id>   podejmij rozmowę z Claude Code, także zaczętą w terminalu
-  --port <numer>  domyślnie 4060
+  --port <numer>  domyślnie ${GAME_PORT}, demo ${GAME_PORT + 1}, a gdy zajęty, pierwszy wolny
   --no-open       nie otwieraj przeglądarki
   --demo          udawani agenci: niczego nie uruchamiają i nie zużywają limitu
 
@@ -30,7 +32,7 @@ Zapis gry leży w ~/.agentholm (zmienisz to przez AGENTHOLM_HOME).`, `Usage: nod
 Without a folder the game returns to your saved quests. With one, it opens a quest there.
 
   --resume <id>    pick up a Claude Code conversation, also one started in the terminal
-  --port <number>  4060 by default
+  --port <number>  ${GAME_PORT} by default, ${GAME_PORT + 1} for the demo, or any free one when taken
   --no-open        do not open the browser
   --demo           scripted agents: they run nothing and use no plan limit
 
@@ -39,7 +41,7 @@ The game is saved in ~/.agentholm (change it with AGENTHOLM_HOME).`);
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    resume: { type: 'string' }, port: { type: 'string', default: '4060' },
+    resume: { type: 'string' }, port: { type: 'string' },
     'no-open': { type: 'boolean', default: false }, demo: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' },
   },
 });
@@ -102,9 +104,11 @@ const { app, guild } = createGame({
 if (!values.demo && !guild.engines.installed && !guild.engines.bundled) console.error(tr('Nie widzę Claude Code. Zainstaluj je albo uruchom npm install w folderze gry.', 'Claude Code not found. Install it or run npm install in the game folder.'));
 
 app.server.on('error', (error: NodeJS.ErrnoException) => {
-  fail(error.code === 'EADDRINUSE' ? tr(`Port ${values.port} jest zajęty. Podaj inny: --port 4061`, `Port ${values.port} is taken. Try another one: --port 4061`) : String(error));
+  if (error.code !== 'EADDRINUSE') fail(String(error));
+  if (values.port !== undefined) fail(tr(`Port ${values.port} jest zajęty. Podaj inny albo pomiń --port.`, `Port ${values.port} is taken. Try another one or leave out --port.`));
+  app.server.listen(0, '127.0.0.1');
 });
-app.server.listen(Number(values.port), '127.0.0.1', async () => {
+app.server.on('listening', async () => {
   const url = `http://localhost:${(app.server.address() as AddressInfo).port}/#${app.token}`;
   if (values.demo) await openDemo(guild);
   else {
@@ -116,6 +120,7 @@ app.server.listen(Number(values.port), '127.0.0.1', async () => {
   if (!values['no-open']) openBrowser(url);
   process.send?.({ url }); // Ekran startowy czeka na link.
 });
+app.server.listen(Number(values.port ?? (values.demo ? GAME_PORT + 1 : GAME_PORT)), '127.0.0.1');
 
 let stopping = false;
 const stop = () => {

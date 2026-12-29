@@ -21,7 +21,9 @@ npm start -- play ~/my-project # or skip the start screen
 npm run demo --prefix game     # only the demo: runs nothing, uses no tokens
 ```
 
-`npm start -- play` also takes `--resume <session id>` (also for a session started in the terminal), `--port` (4060 by default) and `--no-open`.
+`npm start -- play` also takes `--resume <session id>` (also for a session started in the terminal), `--port` and `--no-open`.
+
+The game always starts on port 4060 and the demo on 4061, because the browser keeps your view, sound, text size and graphics separately for each port. `AGENTHOLM_GAME_PORT=4070` moves them to 4070 and 4071. When the port is taken, the game takes a free one and that time starts with the default settings.
 
 One game runs at a time. When you start a second one with another folder, it opens a quest there in the game that is already running. Quests, conversations and your hero come back after a restart. They are saved in `~/.agentholm`, or in `AGENTHOLM_HOME`. Claude Code deletes conversations that were not used for 30 days, unless you change that in its settings. Such a quest starts a new conversation in the same folder and tells you so.
 

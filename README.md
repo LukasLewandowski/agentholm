@@ -68,7 +68,7 @@ The interface comes in English and Polish. It follows the language of your brows
 
 | Command | What it does |
 |---|---|
-| `npm start` | start screen (4042) and the viewer (4040), which listens for hooks right away |
+| `npm start` | start screen (4042) and the viewer (4040), which listens for hooks right away; the game you choose there runs on 4060, the demo on 4061 |
 | `npm start -- play <folder>` | the game only, in the given project |
 | `npm run demo --prefix game` | the game's demo, without the start screen |
 | `npm start -- watch` | the viewer only |

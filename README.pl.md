@@ -68,7 +68,7 @@ Interfejs jest po polsku i po angielsku. Domyślnie wybiera go język przegląda
 
 | Polecenie | Co robi |
 |---|---|
-| `npm start` | ekran startowy (4042) i podgląd (4040), który od razu słucha hooków |
+| `npm start` | ekran startowy (4042) i podgląd (4040), który od razu słucha hooków; gra, którą tam wybierzesz, działa na 4060, a demo na 4061 |
 | `npm start -- play <folder>` | sama gra, w podanym projekcie |
 | `npm run demo --prefix game` | demo gry, bez ekranu startowego |
 | `npm start -- watch` | sam podgląd |
