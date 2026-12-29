@@ -244,6 +244,7 @@ function callToScrolls(): void {
 function receive(message: ServerMessage): void {
   const before = levelOf(state.hero.xp).level;
   const stopped = state.allowance.stop !== null;
+  if (message.type === 'quest' && !state.quests.has(message.quest.id)) board.founded();
   state.apply(message);
   switch (message.type) {
     case 'snapshot': {

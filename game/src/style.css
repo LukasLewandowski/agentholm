@@ -301,6 +301,8 @@ dialog[open] { animation: unroll 0.22s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .projects small:not(.when) { grid-column: 1 / -1; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; direction: rtl; text-align: left; }
 .plan { min-height: 0; overflow-y: auto; padding: 2px; display: flex; flex-direction: column; gap: 14px; }
 .plan h3 { font-size: 25px; }
+.progress { padding: 8px 12px; background: #1c2415; border-left: 3px solid var(--gilt); overflow-wrap: anywhere; animation: hint 0.3s; }
+.progress .clock { color: var(--vellum-dim); font-variant-numeric: tabular-nums; }
 .plan textarea { flex: none; min-height: 116px; }
 .places { display: grid; gap: 5px; padding: 0; border: 0; }
 .places legend, .resume { color: var(--vellum-dim); }

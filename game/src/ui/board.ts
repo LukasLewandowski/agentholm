@@ -1,7 +1,7 @@
 import { tr } from '../../../shared/lang.ts';
 import type { Ask } from '../../server/acts.ts';
 import { EFFORTS, type Effort, MODES, MODE_LABEL, type Mode, type Model, type Outfit, type Project, type Quest, type Survey } from '../../shared/protocol.ts';
-import { ago, button, el, modal, select } from './dom.ts';
+import { ago, button, el, modal, select, write } from './dom.ts';
 import { icon } from './icon.ts';
 
 export interface BoardActions {
@@ -29,6 +29,9 @@ export class Board {
   private fork = el('span', 'fork');
   private go = button(tr('Wyrusz', 'Set out'), '⌘ Enter', () => {}, 'yes');
   private problem = el('p', 'trouble');
+  /** Co się dzieje między kliknięciem „Wyrusz” a pierwszym słowem bohatera: worktree i start Claude Code potrafią trwać kilkanaście sekund. */
+  private progress = el('p', 'progress');
+  private ticking: ReturnType<typeof setInterval> | undefined;
   /** Zadanie, którego serwer nie przyjął. Czeka tu na następne otwarcie tablicy. */
   private refused = '';
   private known: Promise<Project[]> = Promise.resolve([]);
@@ -72,6 +75,8 @@ export class Board {
     this.branch.oninput = () => { this.named = this.branch.value !== ''; };
     this.go.type = 'submit';
     this.problem.setAttribute('role', 'alert');
+    this.progress.setAttribute('role', 'status');
+    this.progress.hidden = true;
     this.plan.onsubmit = (e) => {
       e.preventDefault();
       void this.embark();
@@ -186,7 +191,7 @@ export class Board {
       el('h3', '', chosen.name), this.task, this.knobs,
       el('fieldset', 'places', el('legend', '', tr('Gdzie', 'Where')), ...places),
       ...(talks.length ? [el('label', 'resume', tr('Rozmowa', 'Conversation'), select(tr('Rozmowa', 'Conversation'), [['', tr('zacznij nową', 'start a new one')], ...talks], '', (id) => { this.resume = id || null; }))] : []),
-      this.problem, el('div', 'actions', this.go, button(tr('Wróć', 'Back'), 'Esc', () => this.root.close())),
+      this.problem, this.progress, el('div', 'actions', this.go, button(tr('Wróć', 'Back'), 'Esc', () => this.root.close())),
     );
   }
 
@@ -228,6 +233,10 @@ export class Board {
     const fresh = this.place === NEW;
     const branch = fresh ? this.branch.value.trim() || slug(this.task.value) || `${tr('wyprawa', 'quest')}-${Date.now().toString(36).slice(-4)}` : null;
     this.go.disabled = true;
+    this.problem.hidden = true;
+    write(this.go.firstChild as unknown as Element, tr('Wyruszam…', 'Setting out…'));
+    if (branch) this.tell(this.from ? tr(`Zakładam worktree ${branch} od gałęzi ${this.from}`, `Creating the worktree ${branch} from branch ${this.from}`) : tr(`Zakładam worktree ${branch}`, `Creating the worktree ${branch}`));
+    else this.founded();
     try {
       await this.actions.embark({ act: 'embark', path: fresh ? this.chosen.path : this.place, task: this.task.value, branch, from: fresh ? this.from : null, resume: this.resume, ...fitting(this.outfit, this.actions.outfit().models) });
       this.refused = '';
@@ -237,7 +246,29 @@ export class Board {
       this.complain(error);
     } finally {
       this.go.disabled = false;
+      write(this.go.firstChild as unknown as Element, tr('Wyrusz', 'Set out'));
+      clearInterval(this.ticking);
+      this.progress.hidden = true;
     }
+  }
+
+  /** Serwer ma już folder nowej wyprawy, więc zostało tylko Claude Code. */
+  founded(): void {
+    if (this.go.disabled) this.tell(tr('Budzę Claude Code', 'Waking Claude Code'));
+  }
+
+  /** Sekundy biegną tylko dla oczu: czytnik ekranu mówi, co się dzieje, i nie liczy na głos. */
+  private tell(text: string): void {
+    const since = Date.now();
+    const clock = el('span', 'clock');
+    clock.ariaHidden = 'true';
+    const tick = () => write(clock, `${Math.round((Date.now() - since) / 1000)} s`);
+    tick();
+    clearInterval(this.ticking);
+    this.ticking = setInterval(tick, 1000);
+    this.progress.replaceChildren(`${text}… `, clock);
+    this.progress.hidden = false;
+    this.progress.scrollIntoView({ block: 'nearest' });
   }
 
   private complain(error: unknown): void {
