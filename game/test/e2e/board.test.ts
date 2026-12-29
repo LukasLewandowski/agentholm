@@ -54,3 +54,21 @@ test('na tablicy wygląda na wybrane tylko jedno miejsce', { timeout: 60_000 }, 
   assert.deepEqual(await lit(), ['Nowy worktree']);
   assert.deepEqual(problems, []);
 });
+
+test('nowa nazwa wyprawy: Enter zapisuje, Esc cofa, a strona nie zgłasza błędu', { timeout: 60_000 }, async (t) => {
+  const { page, embark, state, problems, base, token } = await openGame(t);
+  await embark('/demo/sklep', 'Suma koszyka to NaN');
+  await page.goto(`${base}#${token}`);
+  await page.locator('.quest').waitFor();
+  await page.keyboard.press('r');
+  const field = page.getByLabel('Nazwa wyprawy');
+  for (const [text, key, title] of [['Koszyk', 'Enter', 'Koszyk'], ['Pomyłka', 'Escape', 'Koszyk'], ['Kasa', 'Tab', 'Kasa']] as const) {
+    await page.getByRole('button', { name: 'Zmień nazwę wyprawy' }).click();
+    await field.fill(text);
+    await field.press(key);
+    await page.locator('.quest strong', { hasText: title }).waitFor({ state: 'attached' });
+    assert.equal(await field.count(), 0);
+    assert.equal(state().quests[0]!.title, title);
+  }
+  assert.deepEqual(problems, []);
+});

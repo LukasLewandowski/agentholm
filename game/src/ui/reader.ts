@@ -229,8 +229,11 @@ export class Reader {
     input.value = quest.title;
     input.maxLength = 200;
     input.setAttribute('aria-label', tr('Nazwa wyprawy', 'Quest name'));
+    let done = false;
+    // Zabranie pola ze strony samo wywołuje jego blur, więc drugie wołanie przychodzi w środku pierwszego.
     const finish = (save: boolean) => {
-      if (!input.isConnected) return;
+      if (done) return;
+      done = true;
       const title = input.value.trim();
       input.replaceWith(this.title);
       if (save && title && title !== quest.title) this.actions.rename(quest.id, title);
