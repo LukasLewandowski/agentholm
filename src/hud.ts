@@ -2,6 +2,7 @@ import { LANGS, locale, switchLang, tr } from '../shared/lang.ts';
 import {
   type AgentState, BANNERS, type LogEntry, placeName, speciesName,
 } from '../shared/protocol.ts';
+import { supportLink } from '../shared/support.ts';
 import { startScreen } from './token.ts';
 
 const LOG_ROWS = 7;
@@ -51,7 +52,7 @@ export class Hud {
       leave.href = start;
       header.append(leave);
     }
-    this.root.append(header, this.offline, this.empty, this.list, this.button, chronicle);
+    this.root.append(header, this.offline, this.empty, this.list, this.button, chronicle, supportLink());
     this.button.type = 'button';
     this.button.onclick = () => void this.startDemo();
   }

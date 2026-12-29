@@ -116,6 +116,13 @@ code{font:.82em/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere
 .guide h2+.notes{margin-top:26px}
 .guide .second{margin-top:64px}
 
+/* Wsparcie */
+.support{background:var(--clay);text-align:center}
+.support p{margin:12px auto 24px}
+.support a{display:inline-block;max-width:100%;transition:filter .2s}
+.support a:hover{filter:brightness(1.15)}
+.support img{width:auto}
+
 @media(max-width:1000px){.places{grid-template-columns:repeat(2,minmax(0,1fr))} .alert .in,.play .in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.steps,.notes{grid-template-columns:minmax(0,1fr)}.hero img{height:56vh}.hero .in{margin-top:-110px}}
 @media(max-width:560px){.places,.play .places{grid-template-columns:minmax(0,1fr)}.heroes,.units{grid-template-columns:repeat(2,minmax(0,1fr))}.heroes figure:nth-child(n){grid-column:auto}.heroes figure:first-child{grid-column:span 2}}
@@ -288,6 +295,14 @@ claude --settings ./claude-settings.local.json</pre></div>
       <li><b>Własne modele.</b> Pliki <code>.glb</code> wrzuć do <code>public/models/</code> i dopisz do <code>manifest.json</code>. Kod zostaje bez zmian.</li>
       <li><b>Zajęty port 4040.</b> Uruchom serwer z <code>AGENTHOLM_PORT=4050</code>, a hookom ustaw <code>AGENTHOLM_URL=http://localhost:4050</code>.</li>
     </ul>
+  </div>
+</section>
+
+<section class="band support" id="wsparcie">
+  <div class="in">
+    <h2>Wesprzyj projekt</h2>
+    <p>Agentholm jest darmowy, ma otwarty kod i powstaje po godzinach. Jeśli umila Ci pracę, możesz postawić mi kawę.</p>
+    <a href="https://buymeacoffee.com/lukaszl"><img src="media/kawa.svg" width="416" height="112" alt="Postaw mi kawę i dorzuć drew do ogniska"></a>
   </div>
 </section>
 </main>

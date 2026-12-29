@@ -11,7 +11,7 @@ Prefer to stay in the terminal? [Watch mode](#watch-mode) shows the sessions you
 
 [![Seven heroes around a campfire, a demon and an archangel in the middle](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/)
 
-**[See the full preview with video](https://lukaslewandowski.github.io/agentholm/)** · [Quick start](#quick-start) · [How to play](game/README.md) · [Watch mode](#watch-mode)
+**[See the full preview with video](https://lukaslewandowski.github.io/agentholm/)** · [Quick start](#quick-start) · [How to play](game/README.md) · [Watch mode](#watch-mode) · [Buy me a coffee](https://buymeacoffee.com/lukaszl)
 
 The look is inspired by Heroes of Might and Magic III and Disciples II. Every model is drawn procedurally in Three.js, so there are no assets to download. Everything runs on your machine.
 
@@ -250,6 +250,12 @@ hooks/send-event.sh     Claude Code hook
 docs/                   the preview page
 docs/direction.md       where the project is going and why
 ```
+
+## Support the project
+
+Agentholm is free and open source, built after hours. If it makes your work more fun, you can buy me a coffee.
+
+[![Buy me a coffee and keep the campfire burning](docs/media/coffee.svg)](https://buymeacoffee.com/lukaszl)
 
 ## License
 

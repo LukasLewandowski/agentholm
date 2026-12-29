@@ -1,6 +1,7 @@
 import '@fontsource/grenze/400.css';
 import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
+import '../shared/support.css';
 import './style.css';
 import type { AgentState, ServerMessage } from '../shared/protocol.ts';
 import { Hud } from './hud.ts';

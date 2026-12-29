@@ -1,8 +1,10 @@
 import '@fontsource/grenze/400.css';
 import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
+import '../../shared/support.css';
 import './start.css';
 import { LANGS, switchLang, tr } from '../../shared/lang.ts';
+import { supportLink } from '../../shared/support.ts';
 import type { PlayRequest, StartInfo } from '../../shared/start.ts';
 import { takeToken, withReturn } from '../token.ts';
 import { type View, createBackdrop } from './backdrop.ts';
@@ -22,6 +24,7 @@ const language = $<HTMLButtonElement>('language');
 language.textContent = LANGS[other];
 language.lang = other;
 language.addEventListener('click', () => switchLang(other));
+document.querySelector('main')!.append(supportLink());
 folder.placeholder = tr('~/moj-projekt', '~/my-project');
 
 async function api<T>(path: string, body?: PlayRequest): Promise<T> {
