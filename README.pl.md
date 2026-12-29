@@ -47,6 +47,31 @@ Przeczytaj, [jak grać](game/README.md) (po angielsku) i [dokąd zmierza projekt
 
 ## Uruchomienie
 
+### Niech Claude Code przygotuje wszystko za Ciebie
+
+Otwórz Claude Code w dowolnym folderze i wklej ten prompt (przycisk kopiowania jest w rogu ramki). Claude wszystko zainstaluje i sprawdzi, doda polecenie `agentholm` i da znać, kiedy można grać.
+
+```text
+Przygotuj mi na tym komputerze Agentholm i daj znać, kiedy będzie gotowy do użycia.
+Repozytorium: https://github.com/LukasLewandowski/agentholm
+
+1. Sprawdź, czy są git i Node.js 22.18 lub nowszy. Jeśli czegoś brakuje albo wersja jest za stara, napisz, jak chcesz to zainstalować, i poczekaj na moją zgodę.
+2. Sklonuj repozytorium do ~/agentholm. Jeśli w tym folderze jest już Agentholm, zaktualizuj go przez "git pull --ff-only". Jeśli jest tam coś innego, zapytaj mnie o inne miejsce.
+3. W tym folderze uruchom:
+   npm ci && npm run build
+   npm ci --prefix game --omit=optional && npm run build --prefix game
+   Opcja --omit=optional pomija wbudowane Claude Code, bo gra użyje tego, które już mam. Jeśli "claude --version" nie działa w moim terminalu, pomiń tę opcję.
+4. Dodaj polecenie "agentholm" do pliku startowego mojej powłoki (na przykład ~/.zshrc albo ~/.bashrc), z prawdziwą ścieżką:
+   alias agentholm='npm start --prefix "/pelna/sciezka/do/agentholm" --'
+   W innej powłoce, na przykład PowerShell albo fish, dodaj funkcję, która robi to samo i przekazuje argumenty dalej. Jeśli "agentholm" jest już zdefiniowane, popraw je zamiast dodawać drugie.
+5. Sprawdź to: wczytaj plik startowy w nowej powłoce, uruchom w tle "agentholm --no-open" i upewnij się, że wypisany adres http://localhost odpowiada. Potem zatrzymaj tylko to, co sam uruchomiłeś. Jeśli Agentholm już wcześniej działał, zostaw go w spokoju.
+6. Daj mi znać, że wszystko jest gotowe. Napisz, gdzie jest zainstalowany, że mam otworzyć nowy terminal i wpisać "agentholm", a "agentholm play <folder>" otwiera od razu wybrany projekt. Zaproponuj najpierw demo, bo nie zużywa tokenów.
+
+Bez pytania nie używaj sudo, nie zmieniaj moich ustawień Claude Code i nie dodawaj hooków. Jeśli któryś krok się nie uda, pokaż mi błąd i swoją propozycję.
+```
+
+### Samodzielna instalacja
+
 Wymagany Node.js 22.18 lub nowszy.
 
 ```bash

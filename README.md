@@ -48,6 +48,31 @@ Read [how to play](game/README.md) and [where the project is going](docs/directi
 
 ## Quick start
 
+### Let Claude Code set it up
+
+Open Claude Code in any folder and paste this prompt (the copy button is in the corner of the box). It installs and checks everything, adds an `agentholm` command and tells you when you can play.
+
+```text
+Set up Agentholm on this computer for me and tell me when it is ready to use.
+Repository: https://github.com/LukasLewandowski/agentholm
+
+1. Check that git and Node.js 22.18 or newer are available. If something is missing or too old, tell me how you want to install it and wait for my OK.
+2. Clone the repository to ~/agentholm. If that folder already holds Agentholm, update it with "git pull --ff-only". If it holds anything else, ask me for another place.
+3. In that folder run:
+   npm ci && npm run build
+   npm ci --prefix game --omit=optional && npm run build --prefix game
+   The --omit=optional flag skips the bundled Claude Code, because the game will use the one I already have. If "claude --version" does not work in my terminal, leave the flag out.
+4. Add an "agentholm" command to the startup file of my shell (for example ~/.zshrc or ~/.bashrc), using the real path:
+   alias agentholm='npm start --prefix "/full/path/to/agentholm" --'
+   In another shell, such as PowerShell or fish, add a function that does the same and passes its arguments on. If "agentholm" is already defined, update it instead of adding a second one.
+5. Check it: load the startup file in a new shell, run "agentholm --no-open" in the background and make sure that the http://localhost address it prints answers. Then stop only what you started. If Agentholm was already running, leave it alone.
+6. Tell me it is ready, in the language I write in. Say where it is installed, that I should open a new terminal and type "agentholm", and that "agentholm play <folder>" goes straight to a project. Suggest the demo first: it uses no tokens.
+
+Do not use sudo, change my Claude Code settings or add hooks without asking me. If a step fails, show me the error and what you suggest.
+```
+
+### Set it up yourself
+
 You need Node.js 22.18 or newer.
 
 ```bash
