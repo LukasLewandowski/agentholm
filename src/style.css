@@ -104,6 +104,8 @@ h2 { font: 600 19px/1 'Grenze Gotisch Variable', Grenze, serif; color: var(--gil
 .log b { font-weight: 600; color: color-mix(in oklab, var(--banner) 60%, #fff3dc); }
 .log .urgent { color: #ffb184; }
 
+.hud .support { flex: none; align-self: center; font-size: 15px; }
+
 .labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .labels span {
   position: absolute;

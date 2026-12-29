@@ -1,4 +1,5 @@
 import { LANGS, type Lang, lang, switchLang, tr } from '../../../shared/lang.ts';
+import { supportLink } from '../../../shared/support.ts';
 import { QUALITIES, type Quality, type QualityName } from '../../../src/world/render/quality.ts';
 import type { SceneSettings, Stage } from '../../../src/world/stage.ts';
 import type { EngineKind, Engines } from '../../shared/protocol.ts';
@@ -49,7 +50,7 @@ export class Menu {
     this.tabs = [tr('Grafika', 'Graphics'), tr('Dźwięk i tekst', 'Sound and text'), 'Claude Code', tr('Sterowanie', 'Controls')].map((label, i) => button(label, null, () => this.show(i)));
     const leave = actions.leave ? [button(tr('Wyjdź do menu startowego', 'Leave to the start menu'), null, actions.leave, 'leave')] : [];
     if (leave[0]) leave[0].title = tr('Wyprawy pracują dalej i czekają na Twój powrót.', 'Your quests keep working and wait for you to return.');
-    this.root = modal('menu', 'Menu', el('nav', '', el('h2', '', 'Agentholm'), ...this.tabs, ...leave, button(tr('Wróć do gry', 'Back to the game'), 'Esc', () => this.root.close(), 'yes')), this.page);
+    this.root = modal('menu', 'Menu', el('nav', '', el('h2', '', 'Agentholm'), ...this.tabs, supportLink(), ...leave, button(tr('Wróć do gry', 'Back to the game'), 'Esc', () => this.root.close(), 'yes')), this.page);
     setInterval(() => {
       if (this.root.open && this.speed.isConnected) write(this.speed, tr(`${Math.round(stage.speed)} kl./s`, `${Math.round(stage.speed)} fps`));
     }, 400);

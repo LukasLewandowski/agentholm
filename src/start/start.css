@@ -26,6 +26,9 @@ h1 { font: 600 clamp(56px, 9vw, 104px)/1 'Grenze Gotisch Variable', Grenze, seri
 header p { margin-top: 6px; font-size: 21px; }
 #language { position: absolute; top: 16px; right: 18px; padding: 4px 12px 6px; background: #111012d9; border: 1px solid var(--brass-dim); cursor: pointer; }
 #language:hover { border-color: var(--gilt); }
+/* Ten sam żelazny szyld co wybór języka, w przeciwnym rogu. */
+.support { position: absolute; top: 16px; left: 18px; padding: 4px 12px 6px; color: var(--vellum); background: #111012d9; border: 1px solid var(--brass-dim); }
+.support:hover { border-color: var(--gilt); }
 h2 { font: 600 28px/1.1 'Grenze Gotisch Variable', Grenze, serif; color: var(--gilt); }
 
 /* Dwie bramy: łuk u góry, żelazo i mosiądz jak w panelach obozu. */
@@ -59,6 +62,7 @@ pre { overflow-x: auto; user-select: all; }
 #trouble { width: min(686px, 100%); padding: 10px 14px; background: #5a1f1a; border-left: 4px solid var(--ember); overflow-wrap: anywhere; }
 
 @media (max-width: 640px) {
+  main { padding-top: 68px; }
   #gates { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   #gates button { padding: 20px 22px 22px; border-radius: 0; }
 }

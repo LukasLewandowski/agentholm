@@ -11,7 +11,7 @@ Wolisz zostać w terminalu? [Tryb oglądania](#tryb-oglądania) pokazuje uruchom
 
 [![Siedmiu bohaterów przy ognisku, w środku demon i archanioł](docs/media/hero.jpg)](https://lukaslewandowski.github.io/agentholm/pl.html)
 
-**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Jak grać](game/README.md) (po angielsku) · [Tryb oglądania](#tryb-oglądania)
+**[Pełna prezentacja z filmem](https://lukaslewandowski.github.io/agentholm/pl.html)** · [Uruchomienie](#uruchomienie) · [Jak grać](game/README.md) (po angielsku) · [Tryb oglądania](#tryb-oglądania) · [Postaw mi kawę](https://buymeacoffee.com/lukaszl)
 
 Klimat to ukłon w stronę Heroes of Might and Magic III i Disciples II. Wszystkie modele są rysowane proceduralnie w Three.js, więc nie trzeba niczego pobierać. Całość działa lokalnie.
 
@@ -250,6 +250,12 @@ hooks/send-event.sh     hook Claude Code
 docs/                   strona z prezentacją
 docs/direction.pl.md    dokąd zmierza projekt i dlaczego
 ```
+
+## Wesprzyj projekt
+
+Agentholm jest darmowy, ma otwarty kod i powstaje po godzinach. Jeśli umila Ci pracę, możesz postawić mi kawę.
+
+[![Postaw mi kawę i dorzuć drew do ogniska](docs/media/kawa.svg)](https://buymeacoffee.com/lukaszl)
 
 ## Licencja
 
