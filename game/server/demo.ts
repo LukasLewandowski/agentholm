@@ -344,7 +344,9 @@ export function demoAgent(pace = 1): RunAgent {
         if (wanted) {
           const known = EFFORTS.some((level) => level === wanted);
           if (known) effort = wanted;
-          send({ type: 'result', subtype: 'success', result: known ? `Set effort level to ${wanted}` : `Unknown option: ${wanted}. Options: ${EFFORTS.join(', ')}`, is_error: false });
+          const text = known ? `Set effort level to ${wanted}` : `Unknown option: ${wanted}. Options: ${EFFORTS.join(', ')}`;
+          send({ type: 'assistant', parent_tool_use_id: null, message: { model: '<synthetic>', content: [{ type: 'text', text }], usage: { input_tokens: 0, output_tokens: 0 } } });
+          send({ type: 'result', subtype: 'success', result: text, is_error: false });
           continue;
         }
         if (typeof message.content === 'string' && message.content.startsWith('/compact')) {

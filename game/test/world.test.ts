@@ -107,6 +107,25 @@ test('wynik turn: komenda lokalna, przerwanie i błąd', () => {
   assert.deepEqual([last().text, last().urgent], ['Brak limitu', true]);
 });
 
+test('potwierdzenie komendy lokalnej to nie zwój', () => {
+  const { world, feed, actor, entries } = game();
+  const local = (text: string, extra = {}) => ({ type: 'assistant', parent_tool_use_id: null, message: { model: '<synthetic>', content: [{ type: 'text', text }] }, ...extra });
+  world.prompt('/effort high', null);
+  feed(local('Set effort level to high'), success('Set effort level to high'));
+  // Starsza wersja odpowiada samym wynikiem.
+  world.prompt('/cost', null);
+  feed(success('Koszt: 0'));
+  assert.deepEqual(entries().map((e) => [e.type, 'final' in e && e.final]), [['prompt', false], ['say', false], ['prompt', false], ['say', false]], 'odpowiedź zostaje w rozmowie, raz');
+  assert.deepEqual([world.quest.state, world.quest.unread, actor('w1')!.bubble], ['ready', [], 'Koszt: 0']);
+  feed(say('Zrobione'), success('Zrobione'));
+  assert.equal(world.quest.unread.length, 1, 'słowa agenta nadal są zwojem');
+  feed(local('API Error', { error: 'server_error' }), { type: 'result', subtype: 'success', is_error: true, result: 'API Error' });
+  assert.equal(world.quest.unread.length, 2, 'błąd serwera nie jest potwierdzeniem');
+  const { world: later } = game();
+  later.recall([say('Zrobione'), local('Set effort level to high')].map((m) => ({ ...m, type: 'assistant' as const })));
+  assert.deepEqual(later.snapshot().entries.map((e) => 'final' in e && e.final), [true, false]);
+});
+
 test('przerwana praca nie woła do zwoju, a następna tura znosi znak postoju', () => {
   const { world, feed, entries } = game();
   const aborted = { type: 'result', subtype: 'error_during_execution', errors: [] };

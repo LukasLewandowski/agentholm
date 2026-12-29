@@ -60,6 +60,8 @@ export class World {
   /** Wypowiedź, do której właśnie spływają słowa. */
   private live: (Entry & { type: 'say' }) | null = null;
   private lastSay: (Entry & { type: 'say' }) | null = null;
+  /** Odpowiedź komendy lokalnej w tej turze. Zostaje w rozmowie i w dymku, ale nie jest zwojem. */
+  private reply: string | null = null;
   /** Przerwanie poszło, a wynik tej tury jeszcze nie wrócił. */
   private stopping = false;
   private nextId = 1;
@@ -142,7 +144,9 @@ export class World {
             last = null;
             this.add({ type: 'prompt', text: block.text, to: null, images: blocks.filter((b) => b.type === 'image').length });
           } else {
-            last = this.add({ type: 'say', text: block.text, final: false });
+            const entry = this.add({ type: 'say', text: block.text, final: false });
+            // Potwierdzenie komendy lokalnej nie było zwojem, więc i w historii nim nie jest.
+            if (!isLocal(message)) last = entry;
           }
         } else if (block.type === 'tool_use' && block.name) {
           const entry = this.add({ type: 'tool', tool: toolLabel(block.name), detail: describeInput(block.input), preview: this.preview(block.name, block.input), result: null, state: 'done' });
@@ -280,6 +284,7 @@ export class World {
     for (const block of message.message.content) {
       if (block.type === 'text' && block.text.trim()) {
         if (run) run.lastText = block.text;
+        else if (isLocal(message.message) && !message.error) this.answer(block.text);
         else this.say(block.text);
       } else if (block.type === 'tool_use') {
         const detail = describeInput(block.input);
@@ -338,12 +343,12 @@ export class World {
     this.update({ stopped: null });
     if (message.subtype === 'success') {
       if (message.is_error) this.notice(message.result || tr('Claude Code zgłosił błąd.', 'Claude Code reported an error.'), true);
-      // Komendy lokalne (np. /context) odpowiadają tylko tutaj, bez wypowiedzi agenta.
-      else if (!this.lastSay && message.result.trim()) this.say(message.result);
+      // Starsze Claude Code odpowiada na komendy lokalne (np. /context) tylko tutaj, bez wypowiedzi.
+      else if (!this.lastSay && !this.reply && message.result.trim()) this.answer(message.result);
     } else {
       this.notice(message.errors.join('\n') || tr('Praca skończyła się błędem.', 'The work ended with an error.'), true);
     }
-    this.endTurn(this.lastSay?.text ?? null);
+    this.endTurn(this.lastSay?.text ?? this.reply);
     this.update({ state: 'ready', cost: message.total_cost_usd ?? this.quest.cost, touchedAt: this.hooks.now() });
     this.hooks.onGit(null);
   }
@@ -363,6 +368,7 @@ export class World {
     this.calls.clear();
     this.live = null;
     this.lastSay = null;
+    this.reply = null;
     this.change(this.hero, { status: 'idle', location: 'tavern', bubble: text && headline(text) });
   }
 
@@ -375,6 +381,11 @@ export class World {
     } else {
       this.lastSay = this.add({ type: 'say', text, final: false });
     }
+  }
+
+  private answer(text: string): void {
+    this.reply = text;
+    this.add({ type: 'say', text, final: false });
   }
 
   private begin(taskId: string, toolUseId: string | null, kind: string, title: string): void {
@@ -487,6 +498,9 @@ export class World {
 }
 
 export const isMode = (mode: unknown): mode is Quest['mode'] => MODES.some((known) => known === mode);
+
+/** Tak Claude Code podpisuje wypowiedzi, których nie napisał model: odpowiedzi komend lokalnych i błędy API. */
+const isLocal = (message: unknown): boolean => (message as { model?: unknown } | null)?.model === '<synthetic>';
 
 /** Co pokazać przy narzędziu. `before` dla Write uzupełnia sesja, bo tylko ona czyta dysk. */
 export function previewOf(tool: string, input: unknown): Preview | null {
