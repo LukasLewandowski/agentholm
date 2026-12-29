@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Actor, Petition } from '../shared/protocol.ts';
-import { State, limitOf, moodOf } from '../src/state.ts';
+import { State, limitOf, moodOf, scrollOf } from '../src/state.ts';
 import { type Allowance, moment, renews } from '../shared/allowance.ts';
 import { fitting, slug } from '../src/ui/board.ts';
 import { setLang } from '../../shared/lang.ts';
@@ -46,6 +46,30 @@ test('stan wyprawy na liście: najpierw to, co czeka na człowieka', () => {
   state.apply({ type: 'petition', petition: petitionOf({ kind: 'raw', text: '' }) });
   state.apply({ type: 'farewell', id: 'w1' });
   assert.deepEqual([state.quests.size, state.petitions, [...state.actors.keys()]], [0, [], ['w2/a']], 'po końcu wyprawy nic po niej nie zostaje');
+});
+
+test('kto czeka na komendy w tle, mówi o nich i nie woła do zwoju', (t) => {
+  const state = new State();
+  const read = (patch: Parameters<typeof questOf>[0] = {}) => {
+    state.apply({ type: 'quest', quest: questOf(patch) });
+    const quest = state.quests.get('w1')!;
+    return [moodOf(state, quest).tone, moodOf(state, quest).text, scrollOf(state, quest)];
+  };
+  assert.deepEqual(read({ errands: 2, unread: [3] }), ['work', '2 komendy w tle, potem ruszy dalej', null]);
+  assert.deepEqual(read({ errands: 1, stopped: 'player' }), ['work', '1 komenda w tle, potem ruszy dalej', null], 'przerwanie nie zatrzymuje komend');
+  assert.deepEqual(read({ errands: 1, stopped: 'limit', unread: [3] }), ['calm', 'zatrzymane na limicie', null], 'na limicie nikt nie obiecuje, że ruszy');
+  assert.deepEqual(read({ unread: [3] }), ['news', 'skończone, przeczytaj', 3]);
+
+  state.apply({ type: 'actor', actor: actorOf({ id: 'w1/a', role: 'unit' }) });
+  assert.deepEqual(read({ errands: 5, unread: [3] }), ['work', '5 komend i 1 pomocnik w tle, potem ruszy dalej', null]);
+  state.apply({ type: 'gone', id: 'w1/a' });
+
+  state.apply({ type: 'allowance', allowance: { ...state.allowance, stop: { window: 'fiveHour', share: 80, used: 81, until: null } } });
+  assert.equal(read({ errands: 1 })[1], '1 komenda w tle, potem stop na limicie');
+  t.after(() => setLang('pl'));
+  setLang('en');
+  state.apply({ type: 'allowance', allowance: new State().allowance });
+  assert.equal(read({ errands: 2 })[1], '2 commands in the background, then goes on');
 });
 
 test('zużycie planu pod rycerzem: tylko gdy jest próg albo ostrzeżenie Claude', () => {

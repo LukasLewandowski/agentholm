@@ -171,6 +171,9 @@ test('uśpienie zamyka proces po cichu, a prompt budzi go z tą samą rozmową',
   runs[0]!.say({ type: 'system', subtype: 'init', model: 'm', session_id: 'abc' });
   while (!world.quest.sessionId) await tick();
   assert.equal(session.idle, true);
+  world.update({ errands: 1 });
+  assert.equal(session.idle, false, 'sen zabiłby komendę, która pracuje w tle');
+  world.update({ errands: 0 });
   session.close();
   await tick();
   assert.deepEqual([world.quest.state, session.idle, world.snapshot().entries], ['asleep', false, []]);

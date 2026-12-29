@@ -2,6 +2,7 @@ import { locale, tr } from '../../shared/lang.ts';
 import { type Allowance, WINDOWS, moment, percent, whyStopped } from '../shared/allowance.ts';
 import { type Actor, BANNERS, type Engines, type Limit, type Model, type Outfit, type Petition, type Quest, type ServerMessage, placeName } from '../shared/protocol.ts';
 import { type Hero, newHero } from '../shared/rpg.ts';
+import { plural } from './ui/dom.ts';
 
 /** Wszystko, co przeglądarka wie o obozie. Ekran i scena tylko stąd czytają. */
 export class State {
@@ -55,20 +56,46 @@ export class State {
 
 export const bannerOf = ({ color }: { color: number }): string => BANNERS[color % BANNERS.length]!;
 
+const crewOf = (state: State, { id }: Quest): number => [...state.actors.values()].filter((a) => a.quest === id && a.role === 'unit').length;
+
+/** Najnowszy zwój, do którego bohater woła. Dopóki coś jeszcze pracuje, także w tle, nie woła nikogo. */
+export const scrollOf = (state: State, quest: Quest): number | null =>
+  (quest.state === 'busy' || quest.errands || crewOf(state, quest) ? null : quest.unread.at(-1) ?? null);
+
+/** Co pracuje dalej, choć bohater skończył już mówić; null: nic. */
+export function backgroundOf(state: State, quest: Quest): string | null {
+  const crew = crewOf(state, quest);
+  if (quest.state === 'busy' || !(quest.errands || crew)) return null;
+  const { errands } = quest;
+  const what = [
+    errands && plural(errands, ['komenda', 'komendy', 'komend'], ['command', 'commands']),
+    crew && plural(crew, ['pomocnik', 'pomocników', 'pomocników'], ['helper', 'helpers']),
+  ].filter(Boolean).join(tr(' i ', ' and '));
+  return tr(`${what} w tle`, `${what} in the background`);
+}
+
 /** Jednym zdaniem: co słychać w wyprawie. Kolejność to waga: najpierw to, co czeka na Ciebie. */
 export function moodOf(state: State, quest: Quest): { tone: 'call' | 'news' | 'work' | 'calm'; text: string } {
   const petition = state.petitionOf(quest.id);
   if (petition) return { tone: 'call', text: petition.preview.kind === 'questions' ? tr('ma pytanie', 'has a question') : petition.preview.kind === 'plan' ? tr('pokazuje plan', 'shows a plan') : tr('prosi o zgodę', 'asks for approval') };
   if (quest.state === 'busy') {
-    const crew = [...state.actors.values()].filter((a) => a.quest === quest.id && a.role === 'unit').length;
+    const crew = crewOf(state, quest);
     const hero = state.actors.get(quest.id);
     const place = hero?.status === 'working' ? placeName(hero.location) : tr('rozmyśla', 'thinking');
     return { tone: 'work', text: crew ? tr(`${place}, pomocników: ${crew}`, `${place}, helpers: ${crew}`) : place };
   }
   const { stopped } = quest;
   // Przerwana praca nie udaje skończonej, nawet gdy leży tu jeszcze zwój z poprzedniej tury.
-  if (stopped) return { tone: quest.unread.length ? 'news' : 'calm', text: stopped === 'limit' ? tr('zatrzymane na limicie', 'stopped at the limit') : tr('przerwane, czeka na prompt', 'interrupted, waits for a prompt') };
-  if (quest.unread.length) return { tone: 'news', text: tr('skończone, przeczytaj', 'done, read it') };
+  const background = backgroundOf(state, quest);
+  const scroll = scrollOf(state, quest) !== null;
+  if (stopped === 'limit') return { tone: scroll ? 'news' : 'calm', text: tr('zatrzymane na limicie', 'stopped at the limit') };
+  if (background) {
+    // Komenda w tle przeżywa postój, ale tura, którą zacznie jej koniec, już nie.
+    if (state.allowance.stop) return { tone: 'work', text: `${background}, ${tr('potem stop na limicie', 'then the limit stops it')}` };
+    return { tone: 'work', text: `${background}, ${tr('potem ruszy dalej', 'then goes on')}` };
+  }
+  if (stopped) return { tone: scroll ? 'news' : 'calm', text: tr('przerwane, czeka na prompt', 'interrupted, waits for a prompt') };
+  if (scroll) return { tone: 'news', text: tr('skończone, przeczytaj', 'done, read it') };
   if (quest.state === 'waking') return { tone: 'calm', text: tr('budzi się', 'waking up') };
   return { tone: 'calm', text: quest.state === 'asleep' ? tr('śpi, obudzi go prompt', 'asleep, a prompt wakes it') : tr('czeka na zadanie', 'waiting for a task') };
 }

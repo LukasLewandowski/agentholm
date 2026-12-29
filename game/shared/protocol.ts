@@ -52,6 +52,8 @@ export interface Quest {
   state: 'asleep' | 'waking' | 'ready' | 'busy';
   /** Kto zatrzymał pracę w połowie: gracz klawiszem P albo jego próg zużycia planu. Mija z następną turą. */
   stopped: 'player' | 'limit' | null;
+  /** Komendy, które agent zostawił w tle. Koniec każdej z nich sam zaczyna nową turę. */
+  errands: number;
   model: string | null;
   mode: Mode;
   /** Poziom effort, z którym ruszy najbliższy prompt. null: proces śpi albo model go nie ma. */

@@ -3,7 +3,7 @@ import { tr } from '../../../shared/lang.ts';
 import type { Figure } from '../../../src/world/figure.ts';
 import type { Actor } from '../../shared/protocol.ts';
 import type { ViewName } from '../prefs.ts';
-import { type State, bannerOf } from '../state.ts';
+import { type State, backgroundOf, bannerOf, scrollOf } from '../state.ts';
 import { el, write } from './dom.ts';
 
 const point = new THREE.Vector3();
@@ -63,16 +63,18 @@ export class Labels {
     for (const [id, figure] of figures) {
       const actor = state.actors.get(id);
       if (!actor) continue;
-      const courier = actor.role === 'hero' && (state.quests.get(actor.quest)?.unread.length ?? 0) > 0;
+      const quest = actor.role === 'hero' && !actor.attention && actor.status === 'idle' ? state.quests.get(actor.quest) : null;
+      const courier = !!quest && scrollOf(state, quest) !== null;
+      const background = quest ? backgroundOf(state, quest) : null;
       const tag = this.tags.get(id) ?? this.create(id, actor);
       write(tag.name, actor.name);
-      const text = courier && !actor.attention && actor.status === 'idle' ? tr('Mam zwój dla Ciebie', 'I have a scroll for you') : actor.bubble;
+      const text = background ?? (courier ? tr('Mam zwój dla Ciebie', 'I have a scroll for you') : actor.bubble);
       if (text !== tag.text) {
         tag.text = text;
         tag.since = now;
         tag.bubble.textContent = text;
       }
-      const tired = actor.status === 'idle' && !courier && now - tag.since > FAREWELL_MS;
+      const tired = actor.status === 'idle' && !courier && !background && now - tag.since > FAREWELL_MS;
       tag.bubble.classList.toggle('attention', actor.attention);
       tag.name.classList.toggle('near', nearest === id);
       tag.name.classList.toggle('active', actor.quest === state.active);

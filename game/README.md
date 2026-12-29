@@ -33,7 +33,7 @@ A quest is one Claude Code session in one folder. You can run many at once, in d
 2. Choose where to work: the main folder, an existing worktree, or a **new worktree** from a branch you pick. You can also continue an earlier conversation.
 3. Write the task and choose the model, the effort level and when Claude asks for approval. All three hold from the first word of the task. The board offers what you chose last time. It knows the list of models once the first quest has started; until then there is only "default", which means your Claude Code settings.
 4. Set out. The hero walks to the place that fits its tool: the tower for reading, the forge for editing, the arena for commands, the portal for subagents.
-5. The hero comes to you with a scroll when it is done, or runs to you when it needs a decision.
+5. The hero comes to you with a scroll when it is done, also with the commands it left in the background, or runs to you when it needs a decision.
 6. Finish the quest at the portal or from the conversation. The game shows what is not committed and can remove the worktree. The branch and its commits stay.
 
 You can change the model and the permission mode later, above the conversation. The effort level in force is shown there and in the prompt field; `/effort` changes it. The memory gauge there and the thin line on the quest card move with every answer: the fuller the memory, the more each step costs, and `/compact` shortens it.

@@ -77,9 +77,10 @@ export class Session {
     return this.options.world;
   }
 
-  /** Nic nie robi i nikt na nic nie czeka, więc proces można uśpić. */
+  /** Nic nie robi, także w tle, i nikt na nic nie czeka, więc proces można uśpić. */
   get idle(): boolean {
-    return this.stream !== null && this.world.quest.state === 'ready' && this.pending.size === 0;
+    const { quest, working } = this.world;
+    return this.stream !== null && quest.state === 'ready' && !working && quest.errands === 0 && this.pending.size === 0;
   }
 
   /** Pyta działające Claude Code o zużycie planu; null, gdy nie ma kogo zapytać albo nie zna odpowiedzi. */

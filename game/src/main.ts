@@ -25,7 +25,7 @@ import { Pointer } from './pointer.ts';
 import { Server } from './net.ts';
 import { Player } from './player.ts';
 import { VIEWS, type ViewName, onPrefs, prefs, setPrefs } from './prefs.ts';
-import { State, moodOf } from './state.ts';
+import { State, moodOf, scrollOf } from './state.ts';
 import { Trial } from './trial.ts';
 import { View } from './view.ts';
 import { Board } from './ui/board.ts';
@@ -227,9 +227,22 @@ function seat(actor: Actor, settled = false): void {
   village.upsert({ ...actor, kind: actor.role, location: free ? 'player' : actor.location }, settled);
 }
 
+/** Ostatni zwój każdej wyprawy, o którym już słyszałeś. */
+const called = new Map<string, number>();
+
+/** Zwój może czekać na koniec komend w tle, więc liczy się nie to, kiedy powstał, ale to, kiedy bohater zaczyna wołać. */
+function callToScrolls(): void {
+  for (const quest of state.quests.values()) {
+    const scroll = scrollOf(state, quest);
+    if (scroll === null || scroll <= (called.get(quest.id) ?? 0)) continue;
+    called.set(quest.id, scroll);
+    sound.play('scroll');
+    announce(quest.title, tr('ma dla Ciebie nowy zwój', 'has a new scroll for you'), quest.id);
+  }
+}
+
 function receive(message: ServerMessage): void {
   const before = levelOf(state.hero.xp).level;
-  const news = 'quest' in message && typeof message.quest === 'object' ? (state.quests.get(message.quest.id)?.unread.length ?? 0) : 0;
   const stopped = state.allowance.stop !== null;
   state.apply(message);
   switch (message.type) {
@@ -239,6 +252,8 @@ function receive(message: ServerMessage): void {
       const last = sessionStorage.getItem(ACTIVE);
       const active = [message.invite, state.active, last].find((id) => id && state.quests.has(id)) ?? state.quests.keys().next().value ?? null;
       state.active = active;
+      called.clear();
+      for (const quest of state.quests.values()) called.set(quest.id, quest.unread.at(-1) ?? 0);
       for (const actor of state.actors.values()) seat(actor, true);
       const hero = village.figures.get(active ?? '');
       if (hero?.agent.location === 'player') hero.root.position.copy(player.root.position).add(new THREE.Vector3(2.7, 0, -0.9));
@@ -246,12 +261,6 @@ function receive(message: ServerMessage): void {
       if (!active) embark();
       break;
     }
-    case 'quest':
-      if (message.quest.unread.length > news) {
-        sound.play('scroll');
-        announce(message.quest.title, tr('ma dla Ciebie nowy zwój', 'has a new scroll for you'), message.quest.id);
-      }
-      break;
     case 'invite': pick(message.quest); break;
     case 'farewell':
       talks.delete(message.id);
@@ -286,6 +295,7 @@ function receive(message: ServerMessage): void {
       if (state.allowance.stop && !stopped) announce(tr('Agentholm: praca zatrzymana', 'Agentholm: work stopped'), whyStopped(state.allowance.stop), null);
       break;
   }
+  if (message.type === 'quest' || message.type === 'gone') callToScrolls();
   if (message.type === 'snapshot') growth.set(growthOf(state.hero));
   if ('hero' in message) {
     player.dress(state.hero.worn);
@@ -338,7 +348,8 @@ function refresh(): void {
   trial.setRed([...state.quests.values()].filter((q) => q.tests === 'red').length);
   for (const [id, figure] of village.figures) {
     const actor = state.actors.get(id);
-    figure.calling = actor?.attention || (actor?.role === 'hero' && actor.status === 'idle' && (state.quests.get(actor.quest)?.unread.length ?? 0) > 0);
+    const quest = state.quests.get(actor?.quest ?? '');
+    figure.calling = actor?.attention || (actor?.role === 'hero' && actor.status === 'idle' && !!quest && scrollOf(state, quest) !== null);
   }
   const waiting = [...state.quests.values()].filter((q) => ['call', 'news'].includes(moodOf(state, q).tone)).length;
   document.title = `${waiting ? `(${waiting}) ` : ''}${tr('Agentholm: gra', 'Agentholm: the game')}`;

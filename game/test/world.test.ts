@@ -126,6 +126,25 @@ test('potwierdzenie komendy lokalnej to nie zwój', () => {
   assert.deepEqual(later.snapshot().entries.map((e) => 'final' in e && e.final), [true, false]);
 });
 
+test('komendy w tle: liczy się ostatnia lista, bez subagentów i zadań porządkowych', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { world, feed } = game();
+  const running = (...tasks: object[]) => feed({ type: 'system', subtype: 'background_tasks_changed', tasks });
+  const command = (id: string, extra = {}) => ({ task_id: id, task_type: 'local_bash', description: 'npm test', ...extra });
+  running(command('b1'), command('b2'), command('b3', { ambient: true }), { task_id: 'a1', task_type: 'local_agent', description: 'x' });
+  assert.equal(world.quest.errands, 2);
+  running(command('b2'));
+  assert.equal(world.quest.errands, 2, 'koniec komendy zaraz zacznie turę, więc nikt jeszcze nie woła, że skończył');
+  feed(event({ type: 'message_start' }));
+  t.mock.timers.tick(2000);
+  assert.equal(world.quest.errands, 1);
+  world.stop('limit');
+  world.rest();
+  assert.deepEqual([world.quest.stopped, world.quest.errands], ['limit', 1], 'postój nie zatrzymuje komend');
+  world.halt();
+  assert.equal(world.quest.errands, 0, 'nowy proces zaczyna bez nich');
+});
+
 test('przerwana praca nie woła do zwoju, a następna tura znosi znak postoju', () => {
   const { world, feed, entries } = game();
   const aborted = { type: 'result', subtype: 'error_during_execution', errors: [] };

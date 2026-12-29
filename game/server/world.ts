@@ -7,6 +7,7 @@ import { type Readings, fromEvent } from './allowance.ts';
 import { type Feat, Ledger, makesCommit } from './deeds.ts';
 
 const MAX_RESULT = 4000;
+const WANE_MS = 2000;
 
 interface Call {
   tool: string;
@@ -64,6 +65,7 @@ export class World {
   private reply: string | null = null;
   /** Przerwanie poszło, a wynik tej tury jeszcze nie wrócił. */
   private stopping = false;
+  private waning: NodeJS.Timeout | undefined;
   private nextId = 1;
   private cwd: string;
   private hooks: Required<WorldHooks>;
@@ -180,7 +182,9 @@ export class World {
   halt(): void {
     for (const run of [...this.runs.values()]) this.finish(run, false, tr('Praca przerwana, zanim powstał raport.', 'The work was interrupted before there was a report.'));
     this.endTurn(null);
-    this.update({ state: 'asleep', effort: null });
+    clearTimeout(this.waning);
+    // Komendy w tle giną razem z procesem, a nowy o nich nie wspomni.
+    this.update({ state: 'asleep', effort: null, errands: 0 });
   }
 
   petition(petition: Omit<Petition, 'actorId' | 'who' | 'quest'>, agentId: string | undefined): void {
@@ -243,6 +247,10 @@ export class World {
         if (run) this.finish(run, message.status === 'completed', run.lastText || message.summary || tr('Bez raportu.', 'No report.'));
         break;
       }
+      case 'background_tasks_changed':
+        // Zawsze cały stan, a nie zmiana. Subagentów w tle widać jako postacie, a zadania porządkowe to nie praca.
+        this.awaitErrands(message.tasks.filter((task) => !task.ambient && task.task_type !== 'local_agent').length);
+        break;
       case 'compact_boundary':
         this.notice(tr('Kontekst rozmowy został skrócony.', 'The conversation context was shortened.'));
         break;
@@ -253,6 +261,13 @@ export class World {
         if (isMode(message.permissionMode)) this.update({ mode: message.permissionMode });
         break;
     }
+  }
+
+  /** Koniec komendy zaczyna nową turę dopiero po chwili. Bez tej zwłoki bohater wołałby w przerwie, że skończył. */
+  private awaitErrands(errands: number): void {
+    clearTimeout(this.waning);
+    if (this.busy || errands >= this.quest.errands) return this.update({ errands });
+    this.waning = setTimeout(() => this.update({ errands }), WANE_MS).unref();
   }
 
   /** Słowa głównego agenta na żywo. Subagenci przychodzą tylko całymi wypowiedziami. */

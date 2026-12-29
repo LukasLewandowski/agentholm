@@ -66,7 +66,7 @@ export class Guild {
     this.options = options;
     for (const { quest, cwd, proofs, effort } of options.store.data.quests) {
       // Numery wpisów liczą się od nowa, więc dawne „nieprzeczytane” nic już nie znaczą.
-      const { world } = this.enlist({ ...quest, stopped: quest.stopped ?? null, state: 'asleep', effort: null, unread: [] }, cwd, proofs, effort);
+      const { world } = this.enlist({ ...quest, stopped: quest.stopped ?? null, state: 'asleep', effort: null, errands: 0, unread: [] }, cwd, proofs, effort);
       void this.look(world, cwd);
     }
     this.nightWatch = setInterval(() => {
@@ -222,7 +222,7 @@ export class Guild {
       id: randomBytes(6).toString('base64url').replace(/^-/, '_'), title: title || titleOf(task) || (talk && clip(talk.title, 60)) || untitled(),
       project: place.name, path: shorten(cwd), branch: place.branch, worktree: place.worktree,
       species: leastUsed(LEADERS, this.quests.map((q) => q.species), cwd), color: leastUsed(BANNERS.map((_, i) => i), this.quests.map((q) => q.color), cwd),
-      state: 'asleep', stopped: null, model, mode, effort: null, sessionId: resume, context: null, cost: 0, objectives: [], unread: [], tests: null, xp: 0, touchedAt: Date.now(),
+      state: 'asleep', stopped: null, errands: 0, model, mode, effort: null, sessionId: resume, context: null, cost: 0, objectives: [], unread: [], tests: null, xp: 0, touchedAt: Date.now(),
     }, cwd, [], effort);
     emit({ type: 'quest', quest });
     for (const actor of world.snapshot().actors) emit({ type: 'actor', actor });

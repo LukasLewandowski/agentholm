@@ -141,13 +141,15 @@ test('tura, która zaczyna się sama, kończy się, zanim ruszy', { timeout: 10_
   puppets[0]!.say(done);
   await until(() => now(guild).quests[0]!.state === 'ready' && now(guild).allowance.use.fiveHour);
   await stopAt(guild, 80);
-  assert.equal(puppets[0]!.interrupts, 0);
+  puppets[0]!.say({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash', description: 'npm test' }] });
+  await until(() => now(guild).quests[0]!.errands === 1);
+  assert.equal(puppets[0]!.interrupts, 0, 'komendy w tle nie zużywają planu, więc próg ich nie rusza');
   for (const time of [1, 2]) {
     puppets[0]!.say(init);
     await until(() => puppets[0]!.interrupts === time);
     await until(() => now(guild).quests[0]!.state === 'ready');
   }
-  assert.equal(now(guild).quests[0]!.stopped, 'limit');
+  assert.deepEqual([now(guild).quests[0]!.stopped, now(guild).quests[0]!.errands], ['limit', 1]);
   assert.equal((await notices(guild, quest)).length, 1, 'jeden postój, jedno wyjaśnienie');
 });
 
