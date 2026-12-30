@@ -279,10 +279,12 @@ docs/direction.pl.md    dokąd zmierza projekt i dlaczego
 
 ## Wesprzyj projekt
 
-Agentholm jest darmowy, ma otwarty kod i powstaje po godzinach. Jeśli umila Ci pracę, możesz postawić mi kawę.
+Agentholm jest darmowy, ma publicznie dostępny kod i powstaje po godzinach. Jeśli umila Ci pracę, możesz postawić mi kawę.
 
 [![Postaw mi kawę i dorzuć drew do ogniska](docs/media/kawa.svg)](https://buymeacoffee.com/lukaszl)
 
 ## Licencja
 
-[MIT](LICENSE). Fonty Grenze i Grenze Gotisch są na licencji [SIL Open Font License](docs/fonts/LICENSE). To projekt fanowski, niezwiązany z Anthropic, Ubisoftem ani twórcami Disciples, i nie zawiera żadnych materiałów z tych gier.
+[PolyForm Shield 1.0.0](LICENSE). Możesz za darmo używać Agentholm, zmieniać go i udostępniać, także w pracy, ale nie po to, żeby oferować produkt, który z nim konkuruje. Dokładne warunki są w pliku licencji. Wersje do commita `36d69c1` wyszły na licencji MIT i na niej pozostają.
+
+Fonty Grenze i Grenze Gotisch są na licencji [SIL Open Font License](docs/fonts/LICENSE). To projekt fanowski, niezwiązany z Anthropic, Ubisoftem ani twórcami Disciples, i nie zawiera żadnych materiałów z tych gier.
