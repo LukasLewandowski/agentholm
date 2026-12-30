@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Gra na scenie Agentholm: Ty chodzisz po obozie, agenci Claude Code robią prawdziwą robotę",
-  "license": "MIT",
+  "license": "SEE LICENSE IN ../LICENSE",
   "bin": {
     "agentholm-game": "./server.ts"
   },
